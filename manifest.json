@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "dbVersion": "2026.11.28-1734",
- "generatedAt": "2026-11-28T17:34:26.781Z",
+ "dbVersion": "2026.11.28-2342",
+ "generatedAt": "2026-11-28T23:42:04.832Z",
  "minAppVersion": "0.1.0",
  "parserVersion": 1,
  "servers": [
@@ -336,12 +336,12 @@
    "scope": "project",
    "category": "Общие правила",
    "sourceUrl": "https://forum.nova-rp.com/threads/406242/",
-   "sha256": "e05664211b8130fc60c9120537df1d05781577285a6c0ee962bbf32d363f34f8",
-   "size": 86698,
-   "path": "docs/project_406242.435f6596db08.json",
+   "sha256": "c30885a7f44ef571dc03dd257929ae3fe06a82a0b64a92d53cdefe758fb52297",
+   "size": 102171,
+   "path": "docs/project_406242.7a629488bdbe.json",
    "stats": {
-    "nodes": 113,
-    "punishments": 99,
+    "nodes": 108,
+    "punishments": 97,
     "images": 0
    }
   },
@@ -1114,5 +1114,5 @@
    }
   }
  ],
- "changelog": "changelog/2026.11.28-1734.json"
+ "changelog": "changelog/2026.11.28-2342.json"
 }
