@@ -12,7 +12,7 @@ export interface AppRelease {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
-    version: '0.10.0',
+    version: '0.9.1',
     date: '2026-11-29',
     items: [
       'Правила обновляются сами: программа сверяется с форумом каждые 30 минут и ставит новую редакцию без вопроса. Что изменилось — в этом разделе.',
