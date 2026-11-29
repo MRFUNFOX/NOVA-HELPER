@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "dbVersion": "2026.11.28-2342",
- "generatedAt": "2026-11-28T23:42:04.832Z",
+ "dbVersion": "2026.11.29-0730",
+ "generatedAt": "2026-11-29T07:30:29.443Z",
  "minAppVersion": "0.1.0",
  "parserVersion": 1,
  "servers": [
@@ -336,9 +336,9 @@
    "scope": "project",
    "category": "Общие правила",
    "sourceUrl": "https://forum.nova-rp.com/threads/406242/",
-   "sha256": "c30885a7f44ef571dc03dd257929ae3fe06a82a0b64a92d53cdefe758fb52297",
-   "size": 102171,
-   "path": "docs/project_406242.7a629488bdbe.json",
+   "sha256": "89a5806a9fc73f8d6dbd7469f7a05b2eb6733866a5ae330a9d02661cfc1dcc8c",
+   "size": 103761,
+   "path": "docs/project_406242.ba75437b38c3.json",
    "stats": {
     "nodes": 108,
     "punishments": 97,
@@ -396,12 +396,12 @@
    "scope": "project",
    "category": "Общие правила",
    "sourceUrl": "https://forum.nova-rp.com/threads/404708/",
-   "sha256": "7e1161e23f11916da08cd2ba2dd445cd493fe96c4eef1e01f13d725e0077c0cb",
-   "size": 32997,
-   "path": "docs/project_404708.bb7ce43c243d.json",
+   "sha256": "a8f613331acf72b56f2500090be7d561c410d9559aed9c76210210e3a9874c13",
+   "size": 33842,
+   "path": "docs/project_404708.aa5eadb7b1e9.json",
    "stats": {
-    "nodes": 56,
-    "punishments": 42,
+    "nodes": 55,
+    "punishments": 41,
     "images": 1
    }
   },
@@ -1114,5 +1114,5 @@
    }
   }
  ],
- "changelog": "changelog/2026.11.28-2342.json"
+ "changelog": "changelog/2026.11.29-0730.json"
 }
