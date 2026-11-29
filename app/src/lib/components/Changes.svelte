@@ -9,6 +9,8 @@
   const SEEN = 'nova.seenAppVersion';
   const read = () => { try { return localStorage.getItem(SEEN) ?? ''; } catch { return ''; } };
   let tab = $state<'rules' | 'app'>('rules');
+  // Открыли раздел — бейдж с числом правок в меню гаснет до следующего обновления правил
+  $effect(() => { if (app.db.changelogs[0]) app.markChangesSeen(); });
   let seen = $state(read());
   const unseen = $derived(!!app.version && seen !== app.version);
   function openApp() {

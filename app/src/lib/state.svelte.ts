@@ -170,10 +170,27 @@ class AppState {
       .map(([category, docs]) => ({ category, label: categoryLabel(category), icon: categoryIcon(category), docs }));
   }
 
-  /** Сколько пунктов изменилось в последнем обновлении — бейдж «Что изменилось» */
-  recentChanges = $derived(
-    this.db.changelogs[0]?.documents.reduce((a, d) => a + (d.kind === 'modified' ? d.nodes.length : 1), 0) ?? 0,
-  );
+  /** Последнее обновление правил, которое игрок уже видел в «Что изменилось» */
+  seenChanges = $state(readStr('seenChanges'));
+  /** Бейдж «Что изменилось»: сколько пунктов изменилось с прошлого просмотра. Посмотрел — бейдж пропал,
+   *  пришли новые правки — появился снова (решение владельца 29.11.2026: раньше горел всегда) */
+  recentChanges = $derived.by(() => {
+    let n = 0;
+    for (const c of this.db.changelogs) {
+      if (c.dbVersion === this.seenChanges) break;
+      n += c.documents.reduce((a, d) => a + (d.kind === 'modified' ? d.nodes.length : 1), 0);
+      // Раньше не смотрел ни разу — считаем только последнее обновление, как было
+      if (!this.seenChanges) break;
+    }
+    return n;
+  });
+  /** Открыли «Что изменилось» — всё нынешнее просмотрено */
+  markChangesSeen() {
+    const v = this.db.changelogs[0]?.dbVersion;
+    if (!v || v === this.seenChanges) return;
+    this.seenChanges = v;
+    try { localStorage.setItem('nova.seenChanges', v); } catch { /* не страшно */ }
+  }
 
   get ready() { return this.db.docs.length > 0; }
 
@@ -501,6 +518,10 @@ class AppState {
     clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => (this.toast = null), ms ?? (tone === 'error' ? 7000 : 3500));
   }
+}
+
+function readStr(key: string): string {
+  try { return localStorage.getItem(`nova.${key}`) ?? ''; } catch { return ''; }
 }
 
 function readFlag(key: string): boolean {
