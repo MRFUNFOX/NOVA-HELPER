@@ -201,7 +201,7 @@
                       <span class="empty-ico"><Icon name="download" size={22} /></span>
                       <h1>Правила ещё не скачаны</h1>
                       <p>Нужен интернет, чтобы один раз скачать правила с сервера. Дальше они работают и без него.</p>
-                      <button class="btn primary" onclick={() => app.applyUpdate()} disabled={app.updating}>
+                      <button class="btn primary" onclick={() => app.applyUpdate(false)} disabled={app.updating}>
                         <Icon name="download" size={16} />{app.updating ? 'Скачиваю…' : 'Скачать правила'}
                       </button>
                       {#if app.updateError}<p class="error">{app.updateError}</p>{/if}

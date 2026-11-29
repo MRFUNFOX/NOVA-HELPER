@@ -109,6 +109,7 @@ class AppState {
   checking = $state(false);
   updating = $state(false);
   updateDialog = $state(false);
+  private tooOldShown = false;
   updateError = $state('');
   lastChecked = $state<Date | null>(null);
 
@@ -312,6 +313,9 @@ class AppState {
     // Мастер первого запуска сам скачает базу; иначе — тихая проверка при старте
     if (settings.firstRunDone && !quiet) {
       this.analyze(false);
+      // Сборщик обновляет базу с форума каждые несколько часов, а программа неделями висит в трее —
+      // сверяться и дальше, раз в 30 минут; новая редакция ставится сама
+      setInterval(() => void this.analyze(false), 30 * 60e3);
       checkAppUpdate(learn.staffHere).then((u) => this.offerAppUpdate(u)).catch(() => {});
       // Программа часто неделями висит в трее — проверять новую версию и дальше, раз в 30 минут.
       // Команде (Dev/Admin) приходят и тестовые сборки — до того, как их опубликуют игрокам.
@@ -360,18 +364,25 @@ class AppState {
   }
 
   /**
-   * «Анализ правил»: сверить базу с сервером. `manual` — пользователь нажал кнопку сам:
-   * тогда сообщаем и «всё актуально», и ошибки; при автопроверке молчим, если нового нет.
+   * «Анализ правил»: сверить базу с сервером. Новая редакция ставится сама, без вопроса
+   * (решение владельца 29.11.2026: «глупо об этом спрашивать» — обновляется только база правил).
+   * `manual` — пользователь нажал кнопку сам: тогда сообщаем и «всё актуально», и ошибки;
+   * при автопроверке молчим, если нового нет или сеть недоступна (попробуем в следующий раз).
    */
   async analyze(manual: boolean) {
-    if (this.checking) return;
+    if (this.checking || this.updating) return;
     this.checking = true;
     this.updateError = '';
     try {
       this.check = await backend.checkDb();
       this.lastChecked = new Date();
-      if (this.check.status === 'available' || this.check.status === 'firstInstall' || this.check.status === 'appTooOld') {
-        this.updateDialog = true;
+      if (this.check.status === 'appTooOld') {
+        // Новый формат базы — без новой версии программы не поставить; напоминаем один раз за запуск
+        if (manual || !this.tooOldShown) this.updateDialog = true;
+        this.tooOldShown = true;
+      } else if (this.check.status === 'available' || this.check.status === 'firstInstall') {
+        this.checking = false;
+        await this.applyUpdate(manual);
       } else if (manual) {
         this.notify('Правила актуальны — изменений на форуме нет', 'ok');
       }
@@ -382,23 +393,27 @@ class AppState {
     }
   }
 
-  async applyUpdate() {
+  /** Поставить новую редакцию правил. `loud` — сообщить и об ошибке (пользователь сам нажал «Анализ правил») */
+  async applyUpdate(loud = true) {
     this.updating = true;
     this.updateError = '';
     try {
       if (!this.check) this.check = await backend.checkDb();
+      const what = this.check.summary[0];
       const db = await backend.updateDb();
       this.setDb(db);
       void this.reconcilePins();
       this.updateDialog = false;
       this.check = { ...this.check, status: 'upToDate' };
+      this.lastChecked = new Date();
       if (this.view.kind === 'home' || (this.view.kind === 'doc' && !this.doc(this.view.docId))) {
         this.open(this.mainDocId(this.section));
       }
-      this.notify('Правила обновлены', 'ok');
+      this.notify(what ? `Правила обновлены с форума (${what}). Подробно — в «Что изменилось»` : 'Правила обновлены с форума', 'ok', 7000);
       return true;
     } catch (e) {
       this.updateError = String(e);
+      if (loud) this.notify(`Не удалось обновить правила: ${String(e)}`, 'error');
       return false;
     } finally {
       this.updating = false;
@@ -481,10 +496,10 @@ class AppState {
     writeFlag('sidebarCollapsed', this.sidebarCollapsed);
   }
 
-  notify(text: string, tone: 'ok' | 'error' = 'ok') {
+  notify(text: string, tone: 'ok' | 'error' = 'ok', ms?: number) {
     this.toast = { text, tone };
     clearTimeout(this.toastTimer);
-    this.toastTimer = setTimeout(() => (this.toast = null), tone === 'error' ? 7000 : 3500);
+    this.toastTimer = setTimeout(() => (this.toast = null), ms ?? (tone === 'error' ? 7000 : 3500));
   }
 }
 
