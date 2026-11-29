@@ -9,6 +9,9 @@
   const SEEN = 'nova.seenAppVersion';
   const read = () => { try { return localStorage.getItem(SEEN) ?? ''; } catch { return ''; } };
   let tab = $state<'rules' | 'app'>('rules');
+  // Сколько правок было новыми на момент открытия: число у вкладки «Правила» видно в этот раз,
+  // при следующем заходе гаснет до новых правок (решение владельца 29.11.2026)
+  const fresh = app.recentChanges;
   // Открыли раздел — бейдж с числом правок в меню гаснет до следующего обновления правил
   $effect(() => { if (app.db.changelogs[0]) app.markChangesSeen(); });
   let seen = $state(read());
@@ -55,7 +58,7 @@
 <div class="changes">
   <h1>Что изменилось</h1>
   <div class="tabs" role="tablist" aria-label="Что показывать">
-    <button role="tab" aria-selected={tab === 'rules'} class:on={tab === 'rules'} onclick={() => (tab = 'rules')}>Правила{#if app.lastChanges}<span class="count">{app.lastChanges}</span>{/if}</button>
+    <button role="tab" aria-selected={tab === 'rules'} class:on={tab === 'rules'} onclick={() => (tab = 'rules')}>Правила{#if fresh}<span class="count" title="Новых правок с прошлого просмотра">{fresh > 99 ? '99+' : fresh}</span>{/if}</button>
     <button role="tab" aria-selected={tab === 'app'} class:on={tab === 'app'} onclick={openApp}>Программа{#if unseen}<span class="new">новое</span>{/if}</button>
   </div>
 
