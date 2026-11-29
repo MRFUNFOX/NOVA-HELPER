@@ -170,6 +170,10 @@ class AppState {
       .map(([category, docs]) => ({ category, label: categoryLabel(category), icon: categoryIcon(category), docs }));
   }
 
+  /** Сколько пунктов изменилось в последнем обновлении — число у вкладки «Правила» в «Что изменилось» */
+  lastChanges = $derived(
+    this.db.changelogs[0]?.documents.reduce((a, d) => a + (d.kind === 'modified' ? d.nodes.length : 1), 0) ?? 0,
+  );
   /** Последнее обновление правил, которое игрок уже видел в «Что изменилось» */
   seenChanges = $state(readStr('seenChanges'));
   /** Бейдж «Что изменилось»: сколько пунктов изменилось с прошлого просмотра. Посмотрел — бейдж пропал,

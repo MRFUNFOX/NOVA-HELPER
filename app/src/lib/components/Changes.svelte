@@ -55,7 +55,7 @@
 <div class="changes">
   <h1>Что изменилось</h1>
   <div class="tabs" role="tablist" aria-label="Что показывать">
-    <button role="tab" aria-selected={tab === 'rules'} class:on={tab === 'rules'} onclick={() => (tab = 'rules')}>Правила{#if app.recentChanges}<span class="count">{app.recentChanges}</span>{/if}</button>
+    <button role="tab" aria-selected={tab === 'rules'} class:on={tab === 'rules'} onclick={() => (tab = 'rules')}>Правила{#if app.lastChanges}<span class="count">{app.lastChanges}</span>{/if}</button>
     <button role="tab" aria-selected={tab === 'app'} class:on={tab === 'app'} onclick={openApp}>Программа{#if unseen}<span class="new">новое</span>{/if}</button>
   </div>
 
