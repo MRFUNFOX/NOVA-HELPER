@@ -2,6 +2,7 @@
   import { app, formatDate, shortTitle } from '../state.svelte';
   import { isRewrite, wordDiff } from '../diff';
   import type { NodeChange } from '@shared/format';
+  import { relink, stripNum as strip } from '../moves';
   import { APP_CHANGELOG } from '../changelog';
   import Icon from './Icon.svelte';
 
@@ -45,10 +46,6 @@
       .filter((c) => c.documents.length || c.added.length),
   );
 
-  // Номер пункта уже стоит на плашке — убираем его из начала текста
-  function strip(t: string | undefined | null, num?: string | null) {
-    return num ? (t ?? '').replace(new RegExp(`^${num.replace(/\./g, '\\.')}\\.?\\s*`), '') : (t ?? '');
-  }
 
   function go(docId: string, nodeId: string) {
     if (app.doc(docId) && app.index.byId.has(nodeId)) app.open(docId, nodeId);
@@ -101,6 +98,7 @@
         </div>
       {/if}
       {#each rel.documents as d (d.docId)}
+        {@const r = relink(d.nodes)}
         <div class="doc">
           <h3>
             {#if app.doc(d.docId)}
@@ -108,7 +106,7 @@
             {:else}{shortTitle(d.title)}{/if}
             {#if d.kind === 'removed'}<span class="tag gone">документ удалён с форума</span>{/if}
           </h3>
-          {#each d.nodes as n (n.nodeId + n.kind)}
+          {#each r.changes as n (n.nodeId + n.kind)}
             <button class="change" onclick={() => go(d.docId, n.nodeId)} disabled={n.kind === 'removed'}>
               <span class="num">{n.number ?? '§'}</span>
               <span class="what">
@@ -130,6 +128,27 @@
               </span>
             </button>
           {/each}
+          <!-- Пункт сдвинулся на другой номер, но текст поправили — показываем правку с пометкой «был …» -->
+          {#each r.moved.filter((m) => !m.same) as m (m.nodeId)}
+            <button class="change" onclick={() => go(d.docId, m.nodeId)}>
+              <span class="num">{m.to}</span>
+              <span class="what">
+                <span class="kind">Изменён · раньше был {m.from}</span>
+                <span class="diff selectable">{#each wordDiff(m.before, m.after) as p, i (i)}<span class={p.op}>{p.s}</span>{/each}</span>
+              </span>
+            </button>
+          {/each}
+          <!-- Сдвинулись без правки текста — одной строкой, без пересказа -->
+          {#if r.moved.some((m) => m.same)}
+            <div class="moved">
+              <span class="moved-label">Сдвинулись на другой номер, текст тот же</span>
+              <span class="moved-list">
+                {#each r.moved.filter((m) => m.same) as m (m.nodeId)}
+                  <button class="mv" onclick={() => go(d.docId, m.nodeId)} title="Открыть пункт {m.to}"><span class="was">{m.from}</span><span aria-hidden="true">→</span><b>{m.to}</b></button>
+                {/each}
+              </span>
+            </div>
+          {/if}
         </div>
       {/each}
     </section>
@@ -189,6 +208,13 @@
   .kind { font-size: var(--fs-xs); font-weight: 700; color: var(--text-muted); }
   .kind.add { color: var(--success); }
   .kind.del { color: var(--danger); }
+  .moved { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 2px; padding: 10px 12px; border-radius: var(--radius); background: var(--surface-2); }
+  .moved-label { font-size: var(--fs-xs); font-weight: 700; color: var(--text-muted); }
+  .moved-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mv { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--radius-sm); border: 0; background: var(--surface-3); color: var(--text-dim); font-variant-numeric: tabular-nums; font-size: var(--fs-sm); font-weight: 600; }
+  .mv:hover { color: var(--text); }
+  .mv span { color: var(--text-muted); }
+  .mv b { color: var(--accent); font-weight: 800; }
   .diff { color: var(--text-dim); white-space: pre-line; line-height: 1.55; }
   .diff .add { background: rgba(255, 195, 0, 0.2); color: var(--accent-soft); border-radius: 3px; }
   .diff .del { color: var(--text-muted); text-decoration: line-through; }

@@ -5,6 +5,7 @@ import type { IconName } from './components/Icon.svelte';
 import { PUBLIC } from './features';
 import { learn } from './learn.svelte';
 import { PIN_LIMIT, pinFrom, sameContent, type Pin } from './pins';
+import { changeCount } from './moves';
 
 export type View =
   | { kind: 'home' }
@@ -178,7 +179,7 @@ class AppState {
     let n = 0;
     for (const c of this.db.changelogs) {
       if (c.dbVersion === this.seenChanges) break;
-      n += c.documents.reduce((a, d) => a + (d.kind === 'modified' ? d.nodes.length : 1), 0);
+      n += c.documents.reduce((a, d) => a + (d.kind === 'modified' ? changeCount(d.nodes) : 1), 0);
       // Раньше не смотрел ни разу — считаем только последнее обновление, как было
       if (!this.seenChanges) break;
     }
