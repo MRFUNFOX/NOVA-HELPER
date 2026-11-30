@@ -161,8 +161,8 @@
   .sidebar.rail { width: 64px; }
   .brand { height: var(--topbar); display: flex; align-items: center; gap: 10px; padding: 0 8px 0 18px; flex-shrink: 0; }
   .rail .brand { padding: 0; flex-direction: column; justify-content: center; gap: 0; height: auto; padding-top: 12px; }
-  .name { flex: 1; font-size: 17px; }
-  .devtag { font-family: var(--font); font-weight: 700; line-height: 1.4; margin-left: 6px; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--accent-line); color: var(--accent); font-size: 9px; font-style: normal; letter-spacing: 0.06em; vertical-align: 2px; }
+  .name { flex: 1; font-size: 16px; }
+  .devtag { font-family: var(--font); font-weight: 700; line-height: 1.4; margin-left: 2px; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--accent-line); color: var(--accent); font-size: 9px; font-style: normal; letter-spacing: 0.06em; vertical-align: 2px; }
   .collapse { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-muted); transition: background 0.15s, color 0.15s; }
   .collapse:hover { background: var(--surface-2); color: var(--text); }
   .rail .collapse { margin-top: 8px; }
