@@ -41,8 +41,8 @@
 
 <nav class="sidebar" class:rail class:open={app.sidebarOpen} aria-label="Разделы правил">
   <div class="brand" data-tauri-drag-region>
-    <Logo size={28} />
-    {#if !rail}<span class="name wordmark" data-tauri-drag-region>NOVA <span class="tag">HELPER</span>{#if app.devMode}<em class="devtag" title="Режим разработчика">DEV</em>{:else}<em class="devtag" title="Бета-версия: программа ещё дорабатывается">BETA</em>{/if}</span>{/if}
+    <Logo size={24} />
+    {#if !rail}<span class="name wordmark" data-tauri-drag-region>NOVA <span class="tag">HELPER</span>{#if app.devMode}<em class="devtag" title="Режим разработчика"><i>DEV</i></em>{:else}<em class="devtag" title="Бета-версия: программа ещё дорабатывается"><i>BETA</i></em>{/if}</span>{/if}
     <button class="collapse" onclick={() => (app.sidebarOpen ? (app.sidebarOpen = false) : app.toggleSidebar())}
       title={rail ? 'Развернуть меню' : 'Свернуть меню'} aria-label={rail ? 'Развернуть меню' : 'Свернуть меню'}>
       <span class:flip={rail}><Icon name="collapse" size={16} /></span>
@@ -159,10 +159,15 @@
     transition: width 0.22s var(--ease);
   }
   .sidebar.rail { width: 64px; }
-  .brand { height: var(--topbar); display: flex; align-items: center; gap: 10px; padding: 0 8px 0 18px; flex-shrink: 0; }
+  .brand { height: var(--topbar); display: flex; align-items: center; gap: 8px; padding: 0 8px 0 18px; flex-shrink: 0; }
+  /* Знак и надпись: высота знака ≈ 2 высоты прописных, центр знака — на середине прописных, просвет между
+     наклонными краями = высоте прописных. Наклон знака и шрифта одинаковый — 11,3°. */
+  .brand :global(.logo) { transform: translateY(-0.5px); }
   .rail .brand { padding: 0; flex-direction: column; justify-content: center; gap: 0; height: auto; padding-top: 12px; }
   .name { flex: 1; font-size: 16px; }
-  .devtag { font-family: var(--font); font-weight: 700; line-height: 1.4; margin-left: 2px; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--accent-line); color: var(--accent); font-size: 9px; font-style: normal; letter-spacing: 0.06em; vertical-align: 2px; }
+  /* BETA: ровно с прописные надписи (от верха до низа букв), прямая рамка */
+  .devtag { display: inline-grid; place-items: center; height: 0.7em; padding: 0 0.4em; margin-left: 0.15em; font-size: 16px; border: 1px solid var(--accent-line); border-radius: 3px; color: var(--accent); }
+  .devtag > i { font-family: var(--font); font-style: normal; font-weight: 700; font-size: 0.5em; letter-spacing: 0.08em; line-height: 1; }
   .collapse { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-muted); transition: background 0.15s, color 0.15s; }
   .collapse:hover { background: var(--surface-2); color: var(--text); }
   .rail .collapse { margin-top: 8px; }

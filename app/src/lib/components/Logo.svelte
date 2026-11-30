@@ -1,20 +1,14 @@
 <script lang="ts">
   /**
-   * Знак NOVA HELPER (утверждён 27.11.2026): тёмная H на наклонной жёлтой плитке, угол наклона как у NOVA (~12°).
-   * До 22 px — упрощённая версия без блика и сгиба, иначе мелкие детали превращаются в кашу.
-   * Те же рисунки лежат в src-tauri/icons (иконка программы, трей, установщик).
+   * Знак NOVA HELPER (утверждён 30.11.2026): гранёная путеводная звезда (nova — «новая звезда») в наклонной
+   * жёлтой рамке, наклон 11,3° — как у шрифта надписи. Рядом с надписью: высота знака = 2 высоты прописных,
+   * центр — на середине прописных (см. Sidebar/TitleBar). Исходники и иконки — design/logo, src-tauri/icons.
    */
   let { size = 28 }: { size?: number } = $props();
-  const small = $derived(size <= 22);
 </script>
 
-<svg class="logo" width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-  {#if small}
-    <path d="M1.00 99H78.13L99.00 1H21.87Z" fill="#FFC300" /><path d="M11.97 83H30.97L45.03 17H26.03Z M54.97 83H73.97L88.03 17H69.03Z M35.30 58H61.30L64.49 43H38.49Z" fill="#141000" />
-  {:else}
-    <defs><linearGradient id="nh-hl" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".38" /><stop offset=".22" stop-color="#fff" stop-opacity="0" /></linearGradient></defs>
-    <path d="M4.00 96H76.40L96.00 4H23.60Z" fill="#FFC300" /><path d="M46.40 96H76.40L96.00 4Z" fill="#C09406" fill-opacity=".55" /><path d="M4.00 96H76.40L96.00 4H23.60Z" fill="url(#nh-hl)" /><path d="M17.61 80H32.61L45.39 20H30.39Z M54.61 80H69.61L82.39 20H67.39Z M36.51 57H60.51L63.28 44H39.28Z" fill="#141000" />
-  {/if}
+<svg class="logo" width={Math.round(size * 1.18)} height={size} viewBox="11.20 17.20 77.60 65.60" aria-hidden="true" focusable="false">
+  <path d="M26.00 20.00 L86.00 20.00 L74.00 80.00 L14.00 80.00 Z" fill="#17181C" stroke="#FFC300" stroke-width="5.2" stroke-linejoin="miter" /><g transform="translate(50 50) skewX(-11.3) translate(-50 -50)"><path d="M50.00 50.00 L50.00 43.20 L60.96 39.04 Z" fill="#B88000" /><path d="M50.00 50.00 L60.96 39.04 L56.80 50.00 Z" fill="#8A5F00" /><path d="M50.00 50.00 L56.80 50.00 L60.96 60.96 Z" fill="#B88000" /><path d="M50.00 50.00 L60.96 60.96 L50.00 56.80 Z" fill="#8A5F00" /><path d="M50.00 50.00 L50.00 56.80 L39.04 60.96 Z" fill="#B88000" /><path d="M50.00 50.00 L39.04 60.96 L43.20 50.00 Z" fill="#8A5F00" /><path d="M50.00 50.00 L43.20 50.00 L39.04 39.04 Z" fill="#B88000" /><path d="M50.00 50.00 L39.04 39.04 L50.00 43.20 Z" fill="#8A5F00" /><path d="M50.00 50.00 L44.56 44.56 L50.00 24.25 Z" fill="#FFD84A" /><path d="M50.00 50.00 L50.00 24.25 L55.44 44.56 Z" fill="#D08F00" /><path d="M50.00 50.00 L55.44 44.56 L75.75 50.00 Z" fill="#FFD84A" /><path d="M50.00 50.00 L75.75 50.00 L55.44 55.44 Z" fill="#D08F00" /><path d="M50.00 50.00 L55.44 55.44 L50.00 75.75 Z" fill="#FFD84A" /><path d="M50.00 50.00 L50.00 75.75 L44.56 55.44 Z" fill="#D08F00" /><path d="M50.00 50.00 L44.56 55.44 L24.25 50.00 Z" fill="#FFD84A" /><path d="M50.00 50.00 L24.25 50.00 L44.56 44.56 Z" fill="#D08F00" /></g>
 </svg>
 
 <style>

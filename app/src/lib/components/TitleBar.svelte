@@ -36,7 +36,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <header class="topbar" bind:clientWidth={barWidth} data-tauri-drag-region ondblclick={(e) => { if (e.target === e.currentTarget) toggleMax(); }}>
   {#if wizard}
-    <div class="brand" data-tauri-drag-region><Logo size={28} /><span class="name wordmark" data-tauri-drag-region>NOVA <span class="tag">HELPER</span></span></div>
+    <div class="brand" data-tauri-drag-region><Logo size={25} /><span class="name wordmark" data-tauri-drag-region>NOVA <span class="tag">HELPER</span></span></div>
   {:else}
     <button class="icon-btn menu" aria-label="Открыть меню" onclick={() => (app.sidebarOpen = !app.sidebarOpen)}><Icon name="menu" /></button>
     <label class="search">
@@ -105,7 +105,8 @@
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
   }
-  .brand { display: flex; align-items: center; gap: 10px; flex: 1; height: 100%; }
+  .brand { display: flex; align-items: center; gap: 8px; flex: 1; height: 100%; }
+  .brand :global(.logo) { transform: translateY(-0.5px); }
   .name { font-size: 17px; }
 
   .search {
