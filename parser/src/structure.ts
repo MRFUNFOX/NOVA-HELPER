@@ -262,6 +262,7 @@ export function parseStructure(lines: Line[], opts: ParseOptions): RuleNode[] {
       }
     }
     dropTocDuplicates(roots);
+    mergeBareChapters(roots);
     walk(roots, undefined);
     return roots;
   }
@@ -290,6 +291,27 @@ export function parseStructure(lines: Line[], opts: ParseOptions): RuleNode[] {
         if (tocChapter || emptyHeading) ns.splice(i, 1);
       }
     })(nodes);
+  }
+
+  /**
+   * «Глава I» отдельной строкой, а название главы — следующей (законы New Era): получается пустая глава,
+   * а внутри неё заголовок с названием и все статьи. Склеиваем в одну главу «I. Название».
+   */
+  function mergeBareChapters(nodes: RuleNode[]) {
+    for (const n of nodes) {
+      const h = n.children[0];
+      const bare = (n.kind === 'chapter' || n.kind === 'section') && !n.text.trim() && n.children.length === 1
+        && !draftOf.get(n)?.body.length && !n.annotations.length && !n.punishments.length;
+      if (bare && h && h.kind === 'heading' && !h.annotations.length && !h.punishments.length && !draftOf.get(h)?.openAnnotation) {
+        n.text = h.text;
+        n.images.push(...h.images);
+        n.children = h.children;
+        // Продолжение названия на следующих строках — в текст главы (у заголовка оно копилось в черновике)
+        const body = draftOf.get(h)?.body ?? [];
+        if (body.length) n.text = [n.text, ...body].filter(Boolean).join('\n');
+      }
+      mergeBareChapters(n.children);
+    }
   }
 
   /**
