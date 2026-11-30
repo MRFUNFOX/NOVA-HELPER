@@ -21,7 +21,7 @@
     if (download === 'loading' || download === 'done') return;
     download = 'loading';
     error = '';
-    const ok = await app.applyUpdate();
+    const ok = await app.applyUpdate(false);
     download = ok ? 'done' : 'error';
     if (!ok) error = app.updateError;
   }

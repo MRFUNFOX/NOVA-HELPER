@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app, formatDate, shortTitle } from '../state.svelte';
-  import { wordDiff } from '../diff';
+  import { isRewrite, wordDiff } from '../diff';
   import type { NodeChange } from '@shared/format';
   import { APP_CHANGELOG } from '../changelog';
   import Icon from './Icon.svelte';
@@ -9,6 +9,11 @@
   const SEEN = 'nova.seenAppVersion';
   const read = () => { try { return localStorage.getItem(SEEN) ?? ''; } catch { return ''; } };
   let tab = $state<'rules' | 'app'>('rules');
+  // Сколько правок было новыми на момент открытия: число у вкладки «Правила» видно в этот раз,
+  // при следующем заходе гаснет до новых правок (решение владельца 29.11.2026)
+  const fresh = app.recentChanges;
+  // Открыли раздел — бейдж с числом правок в меню гаснет до следующего обновления правил
+  $effect(() => { if (app.db.changelogs[0]) app.markChangesSeen(); });
   let seen = $state(read());
   const unseen = $derived(!!app.version && seen !== app.version);
   function openApp() {
@@ -53,7 +58,7 @@
 <div class="changes">
   <h1>Что изменилось</h1>
   <div class="tabs" role="tablist" aria-label="Что показывать">
-    <button role="tab" aria-selected={tab === 'rules'} class:on={tab === 'rules'} onclick={() => (tab = 'rules')}>Правила{#if app.recentChanges}<span class="count">{app.recentChanges}</span>{/if}</button>
+    <button role="tab" aria-selected={tab === 'rules'} class:on={tab === 'rules'} onclick={() => (tab = 'rules')}>Правила{#if fresh}<span class="count" title="Новых правок с прошлого просмотра">{fresh > 99 ? '99+' : fresh}</span>{/if}</button>
     <button role="tab" aria-selected={tab === 'app'} class:on={tab === 'app'} onclick={openApp}>Программа{#if unseen}<span class="new">новое</span>{/if}</button>
   </div>
 
@@ -108,12 +113,20 @@
               <span class="num">{n.number ?? '§'}</span>
               <span class="what">
                 <span class="kind" class:add={n.kind === 'added'} class:del={n.kind === 'removed'}>{KIND[n.kind]}</span>
+                {#if n.kind === 'modified' && isRewrite(wordDiff(strip(n.before, n.number), strip(n.after, n.number)))}
+                  <!-- Переписан почти целиком — две редакции отдельно, без пословной подсветки -->
+                  <span class="rw">
+                    <span class="rw-block now"><span class="rw-label">Стало</span><span class="rw-text selectable">{strip(n.after, n.number)}</span></span>
+                    <span class="rw-block was"><span class="rw-label">Было</span><span class="rw-text selectable">{strip(n.before, n.number)}</span></span>
+                  </span>
+                {:else}
                 <span class="diff selectable">
                   {#if n.kind === 'modified'}
                     {#each wordDiff(strip(n.before, n.number), strip(n.after, n.number)) as p, i (i)}<span class={p.op}>{p.s}</span>{/each}
                   {:else if n.kind === 'added'}<span class="add">{strip(n.after, n.number)}</span>
                   {:else}<span class="del">{strip(n.before, n.number)}</span>{/if}
                 </span>
+                {/if}
               </span>
             </button>
           {/each}
@@ -179,5 +192,11 @@
   .diff { color: var(--text-dim); white-space: pre-line; line-height: 1.55; }
   .diff .add { background: rgba(255, 195, 0, 0.2); color: var(--accent-soft); border-radius: 3px; }
   .diff .del { color: var(--text-muted); text-decoration: line-through; }
+  .rw { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
+  .rw-block { display: block; padding: 9px 12px 10px; border-radius: 8px; border-left: 3px solid; white-space: pre-line; line-height: 1.55; }
+  .rw-block.now { background: rgba(255, 195, 0, 0.08); border-color: var(--accent); color: var(--text); }
+  .rw-block.was { background: var(--surface-2, rgba(255, 255, 255, 0.03)); border-color: var(--border-strong, rgba(255, 255, 255, 0.14)); color: var(--text-muted); }
+  .rw-label { display: block; margin-bottom: 3px; font-size: var(--fs-xs, 11.5px); font-weight: 700; letter-spacing: 0.02em; }
+  .rw-block.now .rw-label { color: var(--accent); }
   @media (max-width: 639px) { .changes { padding: 16px 14px 48px; } }
 </style>

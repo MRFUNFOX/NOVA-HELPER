@@ -86,7 +86,7 @@
       <span class="ico"><Icon name="history" size={19} />{#if rail && app.recentChanges}<span class="dot-badge"></span>{/if}</span>
       {#if !rail}
         <span class="label">Что изменилось</span>
-        {#if app.recentChanges}<span class="badge">{app.recentChanges}</span>{/if}
+        {#if app.recentChanges}<span class="badge" title="Изменено пунктов с прошлого просмотра: {app.recentChanges}">{app.recentChanges > 99 ? '99+' : app.recentChanges}</span>{/if}
       {/if}
     </button>
 

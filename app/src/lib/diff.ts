@@ -29,3 +29,13 @@ export function wordDiff(before: string, after: string): DiffPart[] {
   while (j < b.length) push(b[j++]!, 'add');
   return out;
 }
+
+/** Пункт переписан почти целиком: общих слов меньше половины. Тогда подсветка по словам превращается
+ *  в кашу из зачёркнутого и нового — лучше показать «Было» и «Стало» отдельно (решение 29.11.2026). */
+export function isRewrite(parts: DiffPart[]): boolean {
+  const words = (op: DiffPart['op']) => parts.filter((p) => p.op === op).reduce((n, p) => n + (p.s.match(/\S+/g)?.length ?? 0), 0);
+  const same = words('same');
+  const after = same + words('add');
+  const before = same + words('del');
+  return after >= 6 && same < Math.max(after, before) * 0.5;
+}
