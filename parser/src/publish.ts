@@ -147,10 +147,16 @@ export function publish(input: PublishInput): PublishResult {
 
   for (const doc of input.docs) {
     const prev = prevDocs.get(doc.id);
-    const problem = input.acceptShrink && doc.stats.nodes > 0 ? undefined : suspiciousShrink(prev?.doc, doc);
+    let problem = input.acceptShrink && doc.stats.nodes > 0 ? undefined : suspiciousShrink(prev?.doc, doc);
+    // Та же «похудевшая» редакция второй прогон подряд — сбой форума так не повторяется, это новая редакция.
+    // (Законы Horizon 23.11.2026 три дня висели старыми, пока их не приняли вручную.) Пустой документ — никогда.
+    if (problem && prev && doc.stats.nodes > 0 && prev.meta.heldHash === doc.hash) {
+      warnings.push(`${doc.title}: ${problem} — второй прогон подряд та же редакция, принята как новая`);
+      problem = undefined;
+    }
     if (problem && prev) {
-      warnings.push(`${doc.title}: ${problem} — оставлена прошлая версия`);
-      finalDocs.push({ ...prev.meta, stale: true });
+      warnings.push(`${doc.title}: ${problem} — оставлена прошлая версия, примем, если в следующем прогоне будет та же`);
+      finalDocs.push({ ...prev.meta, stale: true, heldHash: doc.stats.nodes > 0 ? doc.hash : undefined });
       continue;
     }
     if (problem) { warnings.push(`${doc.title}: ${problem} — не опубликован`); continue; }

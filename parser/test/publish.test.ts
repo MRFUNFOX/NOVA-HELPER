@@ -81,6 +81,29 @@ describe('публикация базы', () => {
     expect(res.warnings.join()).toContain('пунктов стало 3 вместо 40');
   });
 
+  it('та же «похудевшая» редакция второй прогон подряд — принимается сама (законы Horizon 23.11.2026)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nova-'));
+    run(dir, [doc('a', many(40))], []);
+    const held = run(dir, [doc('a', many(15, 'Новая редакция'))], [], {}, '2026-11-10T00:00:00Z');
+    expect(held.manifest.documents[0]).toMatchObject({ stale: true, stats: { nodes: 40 } });
+    expect(held.manifest.documents[0]!.heldHash).toBe(doc('a', many(15, 'Новая редакция')).hash);
+    // Сбор через несколько часов видит то же самое — это новая редакция, а не сбой форума
+    const next = run(dir, [doc('a', many(15, 'Новая редакция'))], [], {}, '2026-11-10T03:00:00Z');
+    expect(next.changed).toBe(true);
+    expect(next.manifest.documents[0]).toMatchObject({ stats: { nodes: 15 } });
+    expect(next.manifest.documents[0]!.stale).toBeUndefined();
+    expect(next.manifest.documents[0]!.heldHash).toBeUndefined();
+    expect(next.warnings.join()).toContain('принята как новая');
+  });
+
+  it('«похудевшая» редакция каждый раз другая (сбой разбора) — не принимается', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nova-'));
+    run(dir, [doc('a', many(40))], []);
+    run(dir, [doc('a', many(3, 'Обрывок'))], [], {}, '2026-11-10T00:00:00Z');
+    const r = run(dir, [doc('a', many(4, 'Другой обрывок'))], [], {}, '2026-11-10T03:00:00Z');
+    expect(r.manifest.documents[0]).toMatchObject({ stale: true, stats: { nodes: 40 } });
+  });
+
   it('пунктов меньше, но наказаний больше — это улучшение разбора, публикуется', () => {
     const dir = mkdtempSync(join(tmpdir(), 'nova-'));
     run(dir, [doc('a', many(40))], []);
