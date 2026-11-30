@@ -2,6 +2,7 @@
   import type { RuleDocument, RuleNode } from '@shared/types';
   import Icon, { type IconName } from './Icon.svelte';
   import RuleItem from './RuleItem.svelte';
+  import { countUp } from '../fx.svelte';
   import RichText from './RichText.svelte';
   import Lazy from './Lazy.svelte';
   import { contains, estimate } from '../tree';
@@ -96,7 +97,7 @@
           disabled={!v && c.id !== 'all'} onclick={() => (app.filter = app.filter === c.id ? 'all' : c.id)}>
           <span class="stat-ico"><Icon name={c.icon} size={17} /></span>
           <span class="stat-label">{c.label}</span>
-          <span class="stat-value">{v}</span>
+          <span class="stat-value" use:countUp={v}>{v}</span>
         </button>
       {/each}
     </div>

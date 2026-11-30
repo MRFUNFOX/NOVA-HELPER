@@ -110,6 +110,14 @@
 <div class="settings">
   <h1>Настройки</h1>
 
+  <section class="toggles">
+    <h2>Оформление</h2>
+    <label class="toggle">
+      <input type="checkbox" checked={app.settings?.effects !== false} onchange={(e) => save({ effects: e.currentTarget.checked })} />
+      <span><b>Премиум-эффекты</b><span class="hint">Подсветка за курсором, плавные появления и переходы. Выключите, если компьютер слабый или анимация отвлекает — программа станет простой и строгой. В игре эффектов и так меньше.</span></span>
+    </label>
+  </section>
+
   <section>
     <h2>Клавиша вызова</h2>
     <p class="hint">Открывает и прячет окно прямо в игре. Если сочетание нужно в игре — назначьте другое.</p>

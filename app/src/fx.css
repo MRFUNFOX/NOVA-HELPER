@@ -1,0 +1,79 @@
+/* Премиум-эффекты окна на рабочем столе. Работают, только когда на <html> есть класс fx
+   (Настройки → Оформление → «Премиум-эффекты», lib/fx.ts). В покое ничего не движется:
+   всё срабатывает на появление экрана или на мышку. */
+@property --fx-n { syntax: '<integer>'; inherits: false; initial-value: 0; }
+@property --fx-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+:root { --fx-e: cubic-bezier(0.16, 1, 0.3, 1); --fx-s: cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+/* ── Появление окна (один раз при запуске) ── */
+:root.fx .shell > .sidebar { animation: fx-in-l 0.9s var(--fx-e) both; }
+:root.fx .shell > .column { animation: fx-in-r 0.9s var(--fx-e) 0.08s both; }
+@keyframes fx-in-l { from { opacity: 0; transform: translateX(-18px); filter: blur(6px); } }
+@keyframes fx-in-r { from { opacity: 0; transform: translateY(14px); filter: blur(6px); } }
+:root.fx .shell > .column { position: relative; isolation: isolate; }
+:root.fx .shell > .column::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit; background: radial-gradient(900px 300px at 30% -8%, rgba(255, 195, 0, 0.06), transparent 70%); }
+
+/* ── Смена экрана: содержимое и карточки появляются по очереди ── */
+:root.fx .screen { animation: fx-screen 0.6s var(--fx-e) both; }
+@keyframes fx-screen { from { opacity: 0; transform: translateY(10px); } }
+:root.fx .screen :is(.doc, .cat, .grid, .stats, .results, .settings) > *,
+:root.fx .screen :is(.hit, .release, .tile) { animation: fx-up 0.75s var(--fx-e) both; }
+@keyframes fx-up { from { opacity: 0; transform: translateY(16px) scale(0.985); } }
+:root.fx .screen :is(.doc, .cat, .grid, .stats, .results, .settings) > :nth-child(2), :root.fx .screen :is(.hit, .release, .tile):nth-child(2) { animation-delay: 0.05s; }
+:root.fx .screen :is(.doc, .cat, .grid, .stats, .results, .settings) > :nth-child(3), :root.fx .screen :is(.hit, .release, .tile):nth-child(3) { animation-delay: 0.1s; }
+:root.fx .screen :is(.doc, .cat, .grid, .stats, .results, .settings) > :nth-child(4), :root.fx .screen :is(.hit, .release, .tile):nth-child(4) { animation-delay: 0.15s; }
+:root.fx .screen :is(.doc, .cat, .grid, .stats, .results, .settings) > :nth-child(5), :root.fx .screen :is(.hit, .release, .tile):nth-child(5) { animation-delay: 0.2s; }
+:root.fx .screen :is(.doc, .cat, .grid, .stats, .results, .settings) > :nth-child(6), :root.fx .screen :is(.hit, .release, .tile):nth-child(6) { animation-delay: 0.25s; }
+:root.fx .screen :is(.doc, .cat, .grid, .stats, .results, .settings) > :nth-child(n + 7), :root.fx .screen :is(.hit, .release, .tile):nth-child(n + 7) { animation-delay: 0.3s; }
+
+/* ── Карточки: свет за курсором и светящаяся рамка ── */
+:root.fx :is(.stat, .card.doc) { position: relative; isolation: isolate; transition: transform 0.55s var(--fx-e), box-shadow 0.55s var(--fx-e), border-color 0.3s; }
+:root.fx :is(.stat, .card.doc)::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 195, 0, 0.13), transparent 65%); opacity: 0; transition: opacity 0.45s; }
+.fx-edge { display: none; }
+:root.fx .fx-edge { display: block; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; pointer-events: none; background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 0%), var(--accent), transparent 70%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: 0; transition: opacity 0.45s; }
+:root.fx :is(.stat, .card.doc):not(:disabled):hover { transform: translateY(-4px); box-shadow: 0 26px 50px -28px rgba(255, 195, 0, 0.45); }
+:root.fx :is(.stat, .card.doc):not(:disabled):hover::before,
+:root.fx :is(.stat, .card.doc):not(:disabled):hover > .fx-edge { opacity: 1; }
+:root.fx .card.doc .ico, :root.fx .stat .stat-ico { transition: transform 0.6s var(--fx-s), filter 0.5s; }
+:root.fx .card.doc:hover .ico, :root.fx .stat:not(:disabled):hover .stat-ico { transform: scale(1.12) rotate(-4deg); filter: drop-shadow(0 6px 16px rgba(255, 195, 0, 0.5)); }
+:root.fx :is(.stat, .card.doc, .btn, .item):active { transform: scale(0.975); transition-duration: 0.12s; }
+
+/* Числа на карточках документа набегают от нуля */
+:root.fx .stat-value.fx-c { position: relative; color: transparent; }
+:root.fx .stat-value.fx-c::after { content: counter(fx-c); counter-reset: fx-c var(--fx-n); position: absolute; left: 0; top: 0; color: var(--text); animation: fx-count 1.4s var(--fx-e) 0.2s both; }
+@keyframes fx-count { from { --fx-n: 0; } to { --fx-n: var(--fx-to); } }
+
+/* Пункты, результаты поиска: мягкий свет строки, номер загорается */
+:root.fx :is(.pt, .hit, .tile):hover { background-image: radial-gradient(480px circle at var(--mx, 0) var(--my, 50%), rgba(255, 195, 0, 0.05), transparent 70%); }
+:root.fx .pt .num { transition: transform 0.5s var(--fx-s), box-shadow 0.5s; }
+:root.fx .pt:hover .num { transform: scale(1.08); box-shadow: 0 0 0 4px rgba(255, 195, 0, 0.12), 0 6px 18px -6px rgba(255, 195, 0, 0.6); }
+:root.fx .sec-badge { transition: transform 0.5s var(--fx-s), box-shadow 0.5s; }
+:root.fx .sec-head:hover .sec-badge { transform: rotate(-6deg) scale(1.06); box-shadow: 0 8px 22px -8px rgba(255, 195, 0, 0.7); }
+:root.fx .tile { transition: transform 0.5s var(--fx-e); }
+:root.fx .tile:hover { transform: translateY(-3px); }
+
+/* ── Меню: подсветка выбранного пункта перетекает к новому ── */
+.fx-glide { display: none; }
+:root.fx .sidebar .scroll { position: relative; }
+:root.fx .sidebar .scroll .item { position: relative; z-index: 1; }
+:root.fx .sidebar .scroll .item.active { background: transparent; box-shadow: none; }
+:root.fx .fx-glide { display: block; position: absolute; z-index: 0; border-radius: 12px; pointer-events: none; background: linear-gradient(90deg, rgba(255, 195, 0, 0.16), rgba(255, 195, 0, 0.05)); border: 1px solid rgba(255, 195, 0, 0.22); transition: top 0.6s var(--fx-s), height 0.5s var(--fx-e), opacity 0.3s; }
+:root.fx .fx-glide::before { content: ''; position: absolute; left: -1px; top: 22%; bottom: 22%; width: 3px; border-radius: 3px; background: var(--accent); box-shadow: 0 0 14px 2px rgba(255, 195, 0, 0.55); }
+:root.fx .sidebar .item:not(.active):hover { background-image: radial-gradient(180px circle at var(--mx, 0) 50%, rgba(255, 255, 255, 0.06), transparent 70%); }
+:root.fx .sidebar .item .ico { transition: transform 0.5s var(--fx-s); }
+:root.fx .sidebar .item:hover .ico { transform: translateX(2px) scale(1.08); }
+
+/* ── Кнопка ИИ: блик пробегает по рамке при наведении ── */
+:root.fx .topbar .ai { border: 1px solid transparent; background: linear-gradient(var(--surface-2), var(--surface-2)) padding-box, conic-gradient(from var(--fx-a), rgba(255, 255, 255, 0.1) 0 62%, rgba(255, 195, 0, 0.9) 80%, rgba(255, 255, 255, 0.1) 94%) border-box; }
+:root.fx .topbar .ai:hover { animation: fx-spin 1.6s var(--fx-e) 1; }
+@keyframes fx-spin { to { --fx-a: 360deg; } }
+
+/* ── Панель ИИ: вопрос и ответ всплывают ── */
+:root.fx aside.ai { background-image: radial-gradient(420px 220px at 50% -6%, rgba(255, 195, 0, 0.09), transparent 70%); }
+:root.fx aside.ai .q { animation: fx-pop 0.55s var(--fx-s) both; }
+:root.fx aside.ai .a { animation: fx-up 0.7s var(--fx-e) 0.1s both; }
+@keyframes fx-pop { from { opacity: 0; transform: translateY(10px) scale(0.94); } }
+
+@media (prefers-reduced-motion: reduce) {
+  :root.fx *, :root.fx *::before, :root.fx *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; }
+}

@@ -83,6 +83,8 @@ pub struct Settings {
     pub ask_show: u32,
     /// Место и вид окна ответа (передвинули в редакторе окон)
     pub ask_layout: Option<AskLayout>,
+    /// Премиум-эффекты оформления: подсветка за курсором, плавные появления. Выключают для слабых ПК.
+    pub effects: bool,
     /// Метка тестовых сборок с голосом (0.7.18–0.7.19, окно было на Alt+X). Только читаем — чтобы вернуть
     /// окно на Alt+Q; в файл больше не пишем.
     #[serde(default, skip_serializing)]
@@ -106,6 +108,7 @@ impl Default for Settings {
             ask_hotkey: "Alt+E".into(),
             ask_show: 0,
             ask_layout: None,
+            effects: true,
             keys_v2: false,
         }
     }
