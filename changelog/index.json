@@ -1,6 +1,12 @@
 {
  "versions": [
   {
+   "dbVersion": "2026.11.30-0913",
+   "path": "changelog/2026.11.30-0913.json",
+   "generatedAt": "2026-11-30T09:13:50.271Z",
+   "summary": "новых документов: 64; новые серверы: New Era, Mirage"
+  },
+  {
    "dbVersion": "2026.11.29-0730",
    "path": "changelog/2026.11.29-0730.json",
    "generatedAt": "2026-11-29T07:30:29.443Z",
