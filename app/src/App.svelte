@@ -131,6 +131,17 @@
 
   const currentDoc = $derived(app.view.kind === 'doc' ? app.doc(app.view.docId) : undefined);
   const firstRun = $derived(started && app.settings && !app.settings.firstRunDone);
+  // Новичку старые новости не нужны: всё нужное рассказал первый запуск (решение владельца 30.11.2026).
+  // Помечаем их прочитанными, пока идёт настройка, — после неё они не всплывут.
+  $effect(() => {
+    if (!firstRun) return;
+    newsSeen = buyersSeen = aiNewsSeen = true;
+    try {
+      localStorage.setItem('nova.news', NEWS);
+      localStorage.setItem('nova.newsBuyers', NEWS_BUYERS);
+      localStorage.setItem('nova.newsAi', NEWS_AI);
+    } catch { /* не страшно */ }
+  });
   // Ключ экрана — для плавной смены содержимого
   const screen = $derived(
     app.query.trim() ? 'search'
@@ -157,10 +168,7 @@
 
 <div class="shell">
   {#if firstRun}
-    <div class="column">
-      <TitleBar wizard />
-      <Wizard />
-    </div>
+    <Wizard />
   {:else}
     <Sidebar />
     <div class="column">
@@ -247,7 +255,7 @@
   {/if}
   {#if newsOpen}
     <div class="backdrop" transition:fade={{ duration: ms(160) }}>
-      <div class="dialog wide" role="dialog" aria-modal="true" aria-label="Новое: пункты поверх игры" transition:scale={{ start: 0.96, duration: ms(220) }}>
+      <div class="dialog wide" role="dialog" aria-modal="true" aria-label="Как работают пункты поверх игры" transition:scale={{ start: 0.96, duration: ms(220) }}>
         <News onDone={closeNews} />
       </div>
     </div>
@@ -276,10 +284,11 @@
   .empty h1 { font-size: var(--fs-xl); margin: 0 0 8px; }
   .empty p { color: var(--text-dim); margin: 0 0 18px; }
   .error { color: var(--danger); font-size: var(--fs-sm); margin-top: 12px !important; }
-  .backdrop { position: absolute; inset: 0; z-index: 55; display: grid; place-items: center; padding: 16px; background: rgba(10, 10, 12, 0.66); overflow-y: auto; }
-  .dialog.wide { max-width: 600px; padding: 22px 24px 20px; }
+  .backdrop { position: absolute; inset: 0; z-index: 55; display: grid; place-items: center; padding: 16px; background: rgba(8, 9, 11, 0.62); backdrop-filter: blur(5px); overflow-y: auto; }
+  .dialog.wide { max-width: 600px; }
   .dialog.news-buyers { max-width: 520px; padding: 20px 22px 18px; border-radius: 18px; }
-  .dialog { width: 100%; max-width: 480px; padding: 24px; border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border-strong); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55); }
+  /* Окна поверх программы — как её панели: фон окна, крупное скругление, мягкий жёлтый свет слева сверху (дизайн 30.11.2026) */
+  .dialog { width: 100%; max-width: 520px; padding: 26px 28px 22px; border-radius: 20px; background: radial-gradient(520px 220px at 0% -20%, rgba(255, 195, 0, 0.12), transparent 70%), var(--bg); border: 1px solid var(--border-strong); box-shadow: 0 40px 100px rgba(0, 0, 0, 0.65); }
   .toast {
     position: absolute;
     left: 50%;

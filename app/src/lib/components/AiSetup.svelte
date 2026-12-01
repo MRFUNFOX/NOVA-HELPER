@@ -92,13 +92,17 @@
     {#key step}
       <div class="pane" in:fly={enter}>
         {#if step === 0}
-          <span class="ico"><Icon name="spark" size={24} /></span>
-          <h2>ИИ-помощник</h2>
-          <p>Спросите своими словами — например, «можно ли убить копа, если он первый достал оружие» — помощник ответит по правилам проекта или законам штата и покажет, на какие пункты опирается.</p>
-          <ul class="facts">
-            <li>Бесплатно: нужен личный ключ нейросети — <b>Groq</b> для Европы или <b>Z.ai</b> для России и СНГ.</li>
-            <li>Займёт 2 минуты. Ключ хранится только на вашем компьютере.</li>
-          </ul>
+          <span class="chip"><Icon name="spark" size={14} />ИИ-помощник</span>
+          <h2>Спросите своими словами</h2>
+          <p>Помощник ответит по правилам проекта и законам штата и покажет пункты, на которые опирается.</p>
+          <div class="example" aria-hidden="true">
+            <div class="q">Можно ли убить копа, если он первый достал оружие?</div>
+            <div class="a">Да, если он навёл оружие на вас, — это не DM: у вас есть IC-причина. <span class="ref">4.1</span></div>
+          </div>
+          <div class="feats">
+            <div class="feat"><span class="fi"><Icon name="refresh" size={17} /></span><div><b>2 минуты и бесплатно</b><span>Нужен личный ключ нейросети: Groq — для Европы, Z.ai — для России и СНГ</span></div></div>
+            <div class="feat"><span class="fi"><Icon name="shield" size={17} /></span><div><b>Ключ только у вас</b><span>Хранится на вашем компьютере и никуда не отправляется</span></div></div>
+          </div>
           <div class="nav">
             <button class="btn ghost skip" onclick={() => (confirmSkip = true)}>Пропустить</button>
             <button class="btn primary" onclick={() => (step = 1)}>Настроить</button>
@@ -214,8 +218,16 @@
   p b, li b { color: var(--text); }
   .stepno { margin: 0 0 4px; font-size: var(--fs-xs); font-weight: 700; color: var(--accent); }
   .small { font-size: var(--fs-sm); }
-  .facts { margin: 0 0 6px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
-  .facts li { padding: 10px 12px 10px 14px; border-left: 3px solid var(--accent); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: var(--surface-2); font-size: var(--fs-sm); color: var(--text-dim); }
+  .chip { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; height: 26px; padding: 0 11px; margin-bottom: 14px; border-radius: 999px; background: var(--accent-tint); color: var(--accent-soft); font-size: var(--fs-xs); font-weight: 700; }
+  .example { margin: 4px 0 18px; padding: 14px; border-radius: 14px; background: var(--bg); border: 1px solid var(--border); font-size: var(--fs-sm); }
+  .example .q { margin-left: auto; width: fit-content; max-width: 85%; padding: 9px 13px; border-radius: 14px 14px 4px 14px; background: var(--surface-3); color: var(--text); }
+  .example .a { margin-top: 10px; color: var(--text); line-height: 1.5; }
+  .example .ref { display: inline-grid; place-items: center; height: 20px; padding: 0 6px; border-radius: 6px; background: var(--accent-tint); color: var(--accent); font-size: var(--fs-xs); font-weight: 800; }
+  .feats { display: flex; flex-direction: column; gap: 12px; }
+  .feat { display: flex; gap: 12px; align-items: flex-start; }
+  .feat .fi { display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: 10px; background: var(--accent-tint); color: var(--accent); }
+  .feat b { display: block; font-size: var(--fs-sm); color: var(--text); }
+  .feat span { display: block; font-size: var(--fs-sm); color: var(--text-dim); line-height: 1.45; }
   .howto { margin: 4px 0 14px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
   .howto li { display: flex; gap: 12px; align-items: flex-start; font-size: var(--fs-sm); color: var(--text-dim); line-height: 1.5; }
   .howto li > span { display: grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-tint); color: var(--accent); font-weight: 800; font-size: var(--fs-xs); }

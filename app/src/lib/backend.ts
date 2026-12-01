@@ -223,7 +223,10 @@ export async function checkAppUpdate(staff = false): Promise<AppUpdate | null> {
     // Для проверки вида в браузере: ?appupdate (или ?appupdate=test)
     const p = import.meta.env.DEV ? new URLSearchParams(location.search).get('appupdate') : null;
     if (p === null) return null;
-    return { version: '0.7.15', notes: 'Технические работы: исправление ошибок.', mandatory: false, test: p === 'test', install: async () => {} };
+    return {
+      version: '0.9.4', notes: 'Тестовая версия 0.9.4.\n• Новый вид окна и новый знак\n• Премиум-эффекты — выключаются в Настройках\n• Сдвинутые пункты больше не считаются правками', mandatory: false, test: p === 'test',
+      install: async (onProgress?: (p: number) => void) => { for (let i = 1; i <= 50; i++) { await new Promise((r) => setTimeout(r, 120)); onProgress?.(i / 50); } },
+    };
   }
   const { check } = await import('@tauri-apps/plugin-updater');
   const [latest, test, current] = await Promise.all([

@@ -1,7 +1,6 @@
 <script lang="ts">
   // Верхняя панель: поиск, ИИ-помощник, кнопки окна. Пустые места — область перетаскивания окна.
   import Icon from './Icon.svelte';
-  import Logo from './Logo.svelte';
   import { app, focusSearch } from '../state.svelte';
   import { backend } from '../backend';
   import { track } from '../stats';
@@ -36,7 +35,8 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <header class="topbar" bind:clientWidth={barWidth} data-tauri-drag-region ondblclick={(e) => { if (e.target === e.currentTarget) toggleMax(); }}>
   {#if wizard}
-    <div class="brand" data-tauri-drag-region><Logo size={25} /><span class="name wordmark" data-tauri-drag-region>NOVA <span class="tag">HELPER</span></span></div>
+    <!-- Знак и надпись в первом запуске — на панели шагов слева; здесь только место, за которое тянуть окно -->
+    <div class="brand" data-tauri-drag-region></div>
   {:else}
     <button class="icon-btn menu" aria-label="Открыть меню" onclick={() => (app.sidebarOpen = !app.sidebarOpen)}><Icon name="menu" /></button>
     <label class="search">
@@ -106,8 +106,7 @@
     flex-shrink: 0;
   }
   .brand { display: flex; align-items: center; gap: 8px; flex: 1; height: 100%; }
-  .brand :global(.logo) { transform: translateY(-0.5px); }
-  .name { font-size: 17px; }
+
 
   .search {
     flex: 1;

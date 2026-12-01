@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * Новость с гайдом в картинках: показывается всем один раз после обновления
-   * и открывается снова из настроек («Окна поверх игры» → «Как это работает»).
+   * Инструкция в картинках «Пункты поверх игры». Открывается из настроек («Окна поверх игры» → «Как это работает»);
+   * старым игрокам показывалась один раз после 0.6.0, новичкам — нет (с 30.11.2026 первый запуск помечает её прочитанной).
    */
   import Icon from './Icon.svelte';
   import { app } from '../state.svelte';
@@ -31,10 +31,11 @@
 
 <div class="news">
   <div class="head">
-    <span class="tag"><Icon name="pin" size={13} />Новое в 0.6.0</span>
-    <button class="skip" onclick={() => onDone('skip', i + 1)}>Пропустить</button>
+    <span class="tag"><Icon name="pin" size={14} />Инструкция</span>
+    <button class="skip" onclick={() => onDone('skip', i + 1)} aria-label="Закрыть"><Icon name="close" size={18} /></button>
   </div>
   <h2>Пункты поверх игры</h2>
+  <p class="lead">Закрепите нужный пункт — он будет висеть маленьким окном прямо в GTA.</p>
 
   <figure>
     {#each steps as s, n (n)}
@@ -50,7 +51,7 @@
         <p>Наведите мышь на любое правило или статью закона и нажмите булавку справа. Закрепить можно до 8 пунктов.</p>
       {:else if i === 1}
         <p>Пункт висит маленьким окном поверх GTA. Мышь проходит сквозь него — играть он не мешает. Вне игры окна прячутся сами.</p>
-        <p class="note"><Icon name="info" size={14} />Игра должна быть в режиме «Оконный без рамки»: Настройки → Графика → Тип экрана.</p>
+        <p class="note"><Icon name="info" size={14} />Игра должна быть в режиме «Без рамки»: Настройки → Графика → Режим экрана.</p>
       {:else}
         <p>
           Нажмите
@@ -82,17 +83,18 @@
 <style>
   .news { display: flex; flex-direction: column; }
   .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-  .tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--accent-tint); color: var(--accent); font-size: var(--fs-xs); font-weight: 800; }
-  .skip { padding: 4px 6px; border: 0; background: none; color: var(--text-muted); font-size: var(--fs-xs); font-weight: 600; cursor: pointer; }
-  .skip:hover { color: var(--text); }
-  h2 { margin: 0 0 14px; font-size: var(--fs-lg); font-weight: 800; line-height: 1.25; }
+  .tag { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px; border-radius: 999px; background: var(--accent-tint); color: var(--accent-soft); font-size: var(--fs-xs); font-weight: 700; }
+  .skip { display: grid; place-items: center; width: 34px; height: 34px; margin: -6px -8px 0 0; border: 0; border-radius: 10px; background: none; color: var(--text-muted); cursor: pointer; }
+  .skip:hover { color: var(--text); background: var(--surface-2); }
+  h2 { margin: 4px 0 6px; font-size: var(--fs-xl); font-weight: 800; line-height: 1.2; letter-spacing: -0.015em; }
+  .lead { margin: 0 0 16px; color: var(--text-dim); font-size: var(--fs-sm); }
 
-  figure { position: relative; margin: 0 0 16px; aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden; background: #0d0e11; border: 1px solid var(--border); }
+  figure { position: relative; margin: 0 0 18px; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #0d0e11; border: 1px solid var(--border); }
   img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.25s ease; user-select: none; }
   img.on { opacity: 1; }
 
   .step { display: flex; gap: 12px; min-height: 132px; }
-  .n { flex-shrink: 0; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: var(--fs-xs); font-weight: 800; }
+  .n { flex-shrink: 0; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--accent-tint); color: var(--accent); font-size: var(--fs-sm); font-weight: 800; }
   h3 { margin: 2px 0 6px; font-size: var(--fs-md, 15px); font-weight: 800; }
   p { margin: 0 0 8px; color: var(--text-dim); font-size: var(--fs-sm); line-height: 1.55; }
   .note { display: flex; gap: 6px; align-items: flex-start; color: var(--text-muted); font-size: var(--fs-xs); }
@@ -105,7 +107,8 @@
   .dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 999px; background: var(--surface-3); cursor: pointer; transition: width 0.2s ease, background 0.2s ease; }
   .dots button.on { width: 22px; background: var(--accent); }
   .btns { display: flex; gap: 8px; }
-  .btns .btn { height: 38px; min-width: 104px; }
+  .btns .btn { height: 42px; min-width: 110px; }
+  .btns .btn.primary { box-shadow: 0 10px 28px -12px rgba(255, 195, 0, 0.8); }
 
   @media (prefers-reduced-motion: reduce) { img, .dots button { transition: none; } }
 </style>
