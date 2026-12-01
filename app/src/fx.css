@@ -18,6 +18,11 @@
 @keyframes fx-screen { from { opacity: 0; transform: translateY(10px); } }
 :root.fx .screen :is(.doc, .cat, .grid, .stats, .results, .settings) > *,
 :root.fx .screen :is(.hit, .release, .tile) { animation: fx-up 0.75s var(--fx-e) both; }
+/* Длинные списки: оживают только первые 8, остальные сразу на месте (01.12.2026: в «Что изменилось»
+   разом запускались сотни анимаций, и окно подвисало) */
+:root.fx .screen :is(.doc, .cat, .grid, .stats, .results, .settings) > :nth-child(n + 9),
+:root.fx .screen :is(.hit, .release, .tile):nth-child(n + 9),
+:root.fx .screen .release :is(.doc, .doc > *) { animation: none; }
 @keyframes fx-up { from { opacity: 0; transform: translateY(16px) scale(0.985); } }
 :root.fx .screen :is(.doc, .cat, .grid, .stats, .results, .settings) > :nth-child(2), :root.fx .screen :is(.hit, .release, .tile):nth-child(2) { animation-delay: 0.05s; }
 :root.fx .screen :is(.doc, .cat, .grid, .stats, .results, .settings) > :nth-child(3), :root.fx .screen :is(.hit, .release, .tile):nth-child(3) { animation-delay: 0.1s; }
