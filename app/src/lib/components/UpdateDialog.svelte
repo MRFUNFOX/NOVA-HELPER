@@ -60,7 +60,7 @@
     <!-- Окно новой версии в стиле окон программы (дизайн 30.11.2026); пока качается — прогресс, окно можно свернуть -->
     <div class="dialog app" transition:scale={pop} role="alertdialog" aria-modal="true" aria-labelledby="app-title">
       <div class="ver">
-        <span class="badge"><Logo size={26} /></span>
+        <span class="badge"><Logo size={40} /></span>
         <div>
           <span class="chip" class:blue={u.test}>{u.test ? 'Тестовая версия' : 'Обновление'}</span>
           <h2 id="app-title">{loading ? `Скачиваю ${u.version}…` : `NOVA HELPER ${u.version}`}</h2>
@@ -111,7 +111,8 @@
   /* Новая версия программы — как окна программы */
   .dialog.app { max-width: 520px; padding: 26px 28px 22px; border-radius: 20px; background: radial-gradient(520px 220px at 0% -20%, rgba(255, 195, 0, 0.12), transparent 70%), var(--bg); box-shadow: 0 40px 100px rgba(0, 0, 0, 0.65); }
   .ver { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
-  .badge { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 15px; background: var(--accent-tint); border: 1px solid var(--accent-line); flex-shrink: 0; }
+  /* Знак сам в рамке — без второй плашки вокруг, только мягкое свечение */
+  .badge { display: grid; place-items: center; flex-shrink: 0; filter: drop-shadow(0 10px 24px rgba(255, 195, 0, 0.28)); }
   .chip { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--accent-tint); color: var(--accent-soft); font-size: var(--fs-xs); font-weight: 700; }
   .chip.blue { background: var(--info-tint); color: var(--info); }
   .dialog.app h2 { margin: 6px 0 0; font-size: var(--fs-xl); letter-spacing: -0.015em; }
