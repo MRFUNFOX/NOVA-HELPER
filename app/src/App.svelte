@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import { fly, fade } from 'svelte/transition';
   import TitleBar from './lib/components/TitleBar.svelte';
+  import Garland from './lib/components/Garland.svelte';
   import Sidebar from './lib/components/Sidebar.svelte';
   import DocView from './lib/components/DocView.svelte';
   import DocSkeleton from './lib/components/DocSkeleton.svelte';
@@ -162,6 +163,12 @@
       else backend.hide();
     }
   }
+  // Праздничная гирлянда: с 1 декабря по 14 января, если не выключена в настройках
+  const festive = $derived.by(() => {
+    if (!app.settings || app.settings.festive === false) return false;
+    const d = new Date();
+    return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 14);
+  });
 </script>
 
 <svelte:window onkeydown={onKeydown} />
@@ -173,6 +180,7 @@
     <Sidebar />
     <div class="column">
       <TitleBar onSearchKey={(e) => results?.onKey(e)} />
+      {#if festive}<Garland />{/if}
       {#if app.pinsEnabled && app.gameFullscreen}
         <!-- Поверх полноэкранной игры Windows ничего не показывает -->
         <p class="game-warn" role="status">
@@ -271,7 +279,7 @@
 
 <style>
   .shell { position: relative; height: 100%; display: flex; background: var(--bg); border: 1px solid var(--border-strong); overflow: hidden; }
-  .column { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .column { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .body { position: relative; flex: 1; display: flex; min-height: 0; }
   .game-warn { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 10px 16px; background: var(--orange-tint); border-bottom: 1px solid var(--border); color: var(--orange); font-size: var(--fs-sm); line-height: 1.45; flex-shrink: 0; }
   .game-warn :global(svg) { flex-shrink: 0; margin-top: 3px; }

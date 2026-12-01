@@ -116,6 +116,10 @@
       <input type="checkbox" checked={app.settings?.effects !== false} onchange={(e) => save({ effects: e.currentTarget.checked })} />
       <span><b>Премиум-эффекты</b><span class="hint">Подсветка за курсором, плавные появления и переходы. Выключите, если компьютер слабый или анимация отвлекает — программа станет простой и строгой. В игре эффектов и так меньше.</span></span>
     </label>
+    <label class="toggle">
+      <input type="checkbox" checked={app.settings?.festive !== false} onchange={(e) => save({ festive: e.currentTarget.checked })} />
+      <span><b>Праздничная гирлянда</b><span class="hint">Висит под строкой поиска с 1 декабря по 14 января. Огоньки мерцают, только когда включены премиум-эффекты.</span></span>
+    </label>
   </section>
 
   <section>
