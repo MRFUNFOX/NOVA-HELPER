@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "dbVersion": "2026.11.29-0730",
- "generatedAt": "2026-11-29T07:30:29.443Z",
+ "dbVersion": "2026.12.01-0549",
+ "generatedAt": "2026-12-01T05:49:07.810Z",
  "minAppVersion": "0.1.0",
  "parserVersion": 1,
  "servers": [
@@ -351,9 +351,9 @@
    "scope": "project",
    "category": "Общие правила",
    "sourceUrl": "https://forum.nova-rp.com/threads/409119/",
-   "sha256": "6cfb5650bb243f1be33c56fac28ffdb32c63d3bd87a4aa1c40d681b840546457",
-   "size": 32233,
-   "path": "docs/project_409119.ba535c982bc0.json",
+   "sha256": "3325c0727a29ec92b19ac3b9b22a9c0da440ccca7a1e2bcb323e1852325bab24",
+   "size": 32236,
+   "path": "docs/project_409119.f820b299bdab.json",
    "stats": {
     "nodes": 49,
     "punishments": 24,
@@ -396,12 +396,12 @@
    "scope": "project",
    "category": "Общие правила",
    "sourceUrl": "https://forum.nova-rp.com/threads/404708/",
-   "sha256": "a8f613331acf72b56f2500090be7d561c410d9559aed9c76210210e3a9874c13",
-   "size": 33842,
-   "path": "docs/project_404708.aa5eadb7b1e9.json",
+   "sha256": "89c893e19f87f80eda4c743b0552ddf26a2eb96ca200e8a22673c52ee8da5f7f",
+   "size": 32844,
+   "path": "docs/project_404708.1f9213a12c19.json",
    "stats": {
-    "nodes": 55,
-    "punishments": 41,
+    "nodes": 56,
+    "punishments": 42,
     "images": 1
    }
   },
@@ -426,9 +426,9 @@
    "scope": "project",
    "category": "Правила для государственных структур",
    "sourceUrl": "https://forum.nova-rp.com/threads/407999/",
-   "sha256": "aeb69f51e75f1961ad5c19e17ad11a57abcbdab370fb2cc4911cfea98ab6ecc6",
-   "size": 55354,
-   "path": "docs/project_407999.dfcad7b86f7d.json",
+   "sha256": "560e23a41125e85c2e642d95521239a6e7fbdf2c8f25a5bd0cb11788c7ff07ce",
+   "size": 55925,
+   "path": "docs/project_407999.837237c20307.json",
    "stats": {
     "nodes": 79,
     "punishments": 70,
@@ -816,11 +816,11 @@
    "serverId": "horizon",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/413544/",
-   "sha256": "d550a1866242b175987e41e4ddb2eafe834a0bcb7208e1b9224cda6fae656707",
-   "size": 19047,
-   "path": "docs/server_horizon_413544.75fe6e3e8a54.json",
+   "sha256": "ec9a75c69d72f88f97d65d32bb546cdfd70cad92f1806fe74c50bc6adc3a8b9b",
+   "size": 20022,
+   "path": "docs/server_horizon_413544.3c87bfaee496.json",
    "stats": {
-    "nodes": 19,
+    "nodes": 18,
     "punishments": 1,
     "images": 1
    }
@@ -880,9 +880,9 @@
    "serverId": "horizon",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/411132/",
-   "sha256": "506360acd9cd88264973e215c6af55993172793fbca30f897e2c7818c20115df",
-   "size": 104755,
-   "path": "docs/server_horizon_411132.73eff7879f87.json",
+   "sha256": "3d685bbc58b21d2d3ca0c67df4f8ee32d8ce32f63903db20c981dcbefd11a2bb",
+   "size": 104046,
+   "path": "docs/server_horizon_411132.b0fea3f0e028.json",
    "stats": {
     "nodes": 128,
     "punishments": 0,
@@ -955,14 +955,14 @@
   },
   {
    "id": "server/horizon/411144",
-   "title": "Закон штата San-Andreas о закрытых, охраняемых и особо охраняемых терретории штата San-Andreas",
+   "title": "Закон штата San-Andreas о закрытых, охраняемых и особо охраняемых территорий штата San-Andreas",
    "scope": "server",
    "serverId": "horizon",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/411144/",
-   "sha256": "8120ca13c1af897b2f2848cd1d4a7e0eaca36e15751996b95777c3f2e674ae19",
-   "size": 49771,
-   "path": "docs/server_horizon_411144.185ff0e2d14e.json",
+   "sha256": "be8fa54dc1c545f7e14b7b21a437c49407297b578d76fe7b3efbcbbd94da02ab",
+   "size": 49586,
+   "path": "docs/server_horizon_411144.95ab1473f1cd.json",
    "stats": {
     "nodes": 83,
     "punishments": 0,
@@ -1114,5 +1114,5 @@
    }
   }
  ],
- "changelog": "changelog/2026.11.29-0730.json"
+ "changelog": "changelog/2026.12.01-0549.json"
 }
