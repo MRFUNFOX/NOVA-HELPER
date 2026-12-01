@@ -46,14 +46,17 @@ function cursorLight() {
   }, { passive: true });
 }
 
-/** Подсветка выбранного пункта меню плавно перетекает к новому. Пересчёт — только когда меню меняется. */
+/** Подсветка выбранного пункта меню плавно перетекает к новому. Пересчёт — только когда меняется само меню
+ *  и только при включённых эффектах (01.12.2026: раньше следила за всей страницей и при каждой прокрутке
+ *  заставляла пересчитывать раскладку — программа отвечала с задержкой даже без эффектов). */
 function menuGlide() {
   let glide: HTMLElement | null = null;
   let queued = false;
+  let watched: Element | null = null;
   const sync = () => {
     queued = false;
     const scroll = document.querySelector<HTMLElement>('.sidebar .scroll');
-    if (!scroll) return;
+    if (!scroll || !on()) return;
     if (!glide || !scroll.contains(glide)) {
       glide = document.createElement('i');
       glide.className = 'fx-glide';
@@ -64,13 +67,26 @@ function menuGlide() {
     if (!it) { glide.style.opacity = '0'; return; }
     Object.assign(glide.style, { top: `${it.offsetTop}px`, height: `${it.offsetHeight}px`, left: `${it.offsetLeft}px`, width: `${it.offsetWidth}px`, opacity: '1' });
   };
-  const queue = () => { if (!queued) { queued = true; requestAnimationFrame(sync); } };
-  new MutationObserver((list) => {
-    // Свои изменения (сама подсветка) не считаем
-    if (list.every((m) => m.target === glide)) return;
+  const queue = () => { if (!queued && on()) { queued = true; requestAnimationFrame(sync); } };
+  // Следим только за меню (<nav class="sidebar">), а не за всей страницей
+  const menu = new MutationObserver((list) => {
+    if (list.every((m) => m.target === glide)) return; // свои изменения не считаем
     queue();
-  }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  });
+  const attach = () => {
+    const side = document.querySelector('.sidebar');
+    if (side === watched) return;
+    menu.disconnect();
+    watched = side;
+    if (side) { menu.observe(side, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] }); queue(); }
+  };
+  // Меню может появиться позже (после первого запуска) или пересоздаться. Здесь только поиск по селектору,
+  // без пересчёта раскладки — это дёшево даже при прокрутке
+  new MutationObserver(attach).observe(document.getElementById('app') ?? document.body, { childList: true, subtree: true });
+  // Включили эффекты — поставить подсветку на место
+  new MutationObserver(() => { attach(); queue(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   addEventListener('resize', queue);
+  attach();
   queue();
 }
 
