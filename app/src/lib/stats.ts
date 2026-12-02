@@ -7,20 +7,67 @@
 import { backend } from './backend';
 import { app } from './state.svelte';
 
-export function track(name: string, props?: Record<string, string | number>) {
-  if (app.settings?.analytics !== true) return;
-  backend.stat(name, props).catch(() => { /* статистика не важнее работы программы */ });
+/** Разрешил ли игрок статистику. В окнах поверх игры настройки могут быть ещё не прочитаны — спрашиваем сами */
+let allowed: Promise<boolean> | null = null;
+function permitted(): Promise<boolean> {
+  if (app.settings) return Promise.resolve(app.settings.analytics === true);
+  allowed ??= backend.getSettings().then((s) => s.analytics === true).catch(() => false);
+  return allowed;
 }
 
-/** Ошибки программы: не больше 5 за запуск, чтобы не тратить лимит */
-let errors = 0;
-export function trackErrors() {
-  const send = (msg: string) => {
-    if (errors++ >= 5) return;
-    track('app_error', { message: msg.slice(0, 200) });
-  };
-  window.addEventListener('error', (e) => send(String(e.message || e.error)));
-  window.addEventListener('unhandledrejection', (e) => send(String(e.reason)));
+export function track(name: string, props?: Record<string, string | number>) {
+  void permitted().then((ok) => {
+    if (ok) backend.stat(name, props).catch(() => { /* статистика не важнее работы программы */ });
+  });
+}
+
+/**
+ * Какими разделами пользуются (02.12.2026: владелец хочет видеть, чем игроки пользуются чаще всего).
+ * Событие «feature» уходит раз в день на каждый раздел, которым игрок пользовался, — в Aptabase это один
+ * список «раздел → сколько игроков». Раз в день, а не на каждое нажатие: бесплатный лимит — 20 000 событий
+ * в месяц. Окна программы делят отметку через localStorage, поэтому из меню в игре не придёт второй раз.
+ */
+export type Feature =
+  | 'Правила' | 'Законы' | 'Поиск' | 'Что изменилось' | 'Скупщики' | 'Калькулятор' | 'ИИ-помощник'
+  | 'Вопрос голосом в игре' | 'Меню в игре' | 'Окна поверх игры' | 'Настройки';
+const USED = 'nova.usedToday';
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+export function used(name: Feature) {
+  let st: { day: string; names: string[] } = { day: '', names: [] };
+  try { st = JSON.parse(localStorage.getItem(USED) || 'null') ?? st; } catch { /* без памяти — отправим, не страшно */ }
+  const day = today();
+  if (st.day !== day) st = { day, names: [] };
+  if (st.names.includes(name)) return;
+  st.names.push(name);
+  try { localStorage.setItem(USED, JSON.stringify(st)); } catch { /* без памяти */ }
+  track('feature', { name });
+}
+
+/**
+ * Ошибки: событие «error» с видом ошибки, окном и коротким текстом. Пути с именем пользователя Windows
+ * вырезаются. Одна и та же ошибка — один раз за запуск, всего не больше 15 за запуск окна.
+ */
+let where = 'Окно программы';
+const sent = new Set<string>();
+const clean = (m: string) => m
+  .replace(/[a-z]:\\users\\[^\\\s]+/gi, 'C:\\Users\\…')
+  .replace(/\/(home|Users)\/[^/\s]+/g, '/$1/…')
+  .replace(/\s+/g, ' ')
+  .trim()
+  .slice(0, 160);
+export function reportError(kind: string, message: unknown) {
+  const msg = clean(String((message as Error)?.message ?? message ?? ''));
+  const key = `${kind}|${msg}`;
+  if (sent.has(key) || sent.size >= 15) return;
+  sent.add(key);
+  track('error', { kind, where, message: msg });
+}
+
+/** Сбои программы в этом окне (неперехваченные ошибки). `place` — как окно называется в статистике */
+export function trackErrors(place = 'Окно программы') {
+  where = place;
+  window.addEventListener('error', (e) => reportError('Сбой программы', e.message || e.error));
+  window.addEventListener('unhandledrejection', (e) => reportError('Сбой программы', e.reason));
 }
 
 /** Поиск, который ничего не нашёл — по одному разу на запрос за запуск */
