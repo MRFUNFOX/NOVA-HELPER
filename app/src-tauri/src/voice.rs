@@ -45,6 +45,8 @@ enum Ctrl {
     Stop,
     /// Закрыл помощник — выбросить запись
     Cancel,
+    /// «Держи и говори» не сработало (клавишу «отпустили» сразу) — дальше слушаем до тишины, как кнопка микрофона
+    Free,
 }
 
 fn dir(app: &AppHandle) -> PathBuf {
@@ -226,6 +228,18 @@ pub fn voice_stop(app: AppHandle) {
     }
 }
 
+/// Слушать дальше без клавиши: конец — когда игрок замолчит (см. ask.rs: клавишу «отпустили» сразу после нажатия)
+pub fn voice_free(app: &AppHandle) {
+    if let Some(tx) = app.state::<VoiceState>().rec.lock().unwrap().as_ref() {
+        let _ = tx.send(Ctrl::Free);
+    }
+}
+
+/// Идёт ли сейчас запись
+pub fn recording(app: &AppHandle) -> bool {
+    app.state::<VoiceState>().rec.lock().unwrap().is_some()
+}
+
 /// Отменить запись без распознавания (закрыли помощник)
 #[tauri::command]
 pub fn voice_cancel(app: AppHandle) {
@@ -236,6 +250,7 @@ pub fn voice_cancel(app: AppHandle) {
 
 /// Поток записи: владеет потоком cpal (его нельзя передавать между потоками), сам решает, когда речь кончилась
 fn record(app: AppHandle, ctrl: mpsc::Receiver<Ctrl>, ready: mpsc::Sender<Result<(), String>>, origin: &'static str, hold: bool) {
+    let mut hold = hold;
     let host = cpal::default_host();
     let Some(dev) = host.default_input_device() else {
         let _ = ready.send(Err("Микрофон не найден — подключите его и попробуйте ещё раз".into()));
@@ -291,6 +306,7 @@ fn record(app: AppHandle, ctrl: mpsc::Receiver<Ctrl>, ready: mpsc::Sender<Result
     loop {
         match ctrl.recv_timeout(Duration::from_millis(60)) {
             Ok(Ctrl::Stop) => break,
+            Ok(Ctrl::Free) => hold = false,
             Ok(Ctrl::Cancel) | Err(mpsc::RecvTimeoutError::Disconnected) => {
                 cancelled = true;
                 break;

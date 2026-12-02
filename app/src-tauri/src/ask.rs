@@ -25,8 +25,17 @@ pub const LABEL: &str = "ask";
 pub const DEFAULT_W: f64 = 380.0;
 /// Меню хелпера открыто и управляет мышью — окно ответа кликабельно
 static MENU: AtomicBool = AtomicBool::new(false);
-/// Клавиша сейчас зажата (отпустили раньше, чем включился микрофон, — запись сразу останавливаем)
+/// Клавиша сейчас зажата
 static HELD: AtomicBool = AtomicBool::new(false);
+/// Запись идёт в режиме «нажал и говори»: клавишу «отпустили» почти сразу, слушаем до тишины;
+/// повторное нажатие заканчивает запись
+static FREE: AtomicBool = AtomicBool::new(false);
+/// Когда нажали клавишу
+static PRESSED_AT: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+/// Отпустили раньше — это не удержание. 02.12.2026: у части игроков (Z.ai, Россия) запись сразу писала
+/// «Слишком коротко»: Windows отвечает «клавиша не нажата», когда игра запущена от администратора или клавиши
+/// перехватывает другая программа (переключатель раскладки и т. п.). Тогда слушаем до тишины.
+const TAP: std::time::Duration = std::time::Duration::from_millis(600);
 /// Какое сочетание сейчас зарегистрировано (пусто — никакое)
 static KEY_ON: Mutex<String> = Mutex::new(String::new());
 /// Высота содержимого окна (логические пиксели) — её сообщает само окно
@@ -164,6 +173,12 @@ fn press(app: &AppHandle) {
     if HELD.swap(true, Ordering::SeqCst) {
         return;
     }
+    // Второе нажатие в режиме «нажал и говори» — закончить запись
+    if FREE.swap(false, Ordering::SeqCst) && crate::voice::recording(app) {
+        crate::voice::voice_stop(app.clone());
+        return;
+    }
+    *PRESSED_AT.lock().unwrap() = Some(std::time::Instant::now());
     if !crate::voice::installed_now(app) {
         show(app, json!({ "stage": "error", "error": "Скачай распознавание речи: помощник → кнопка микрофона" }));
         return;
@@ -171,9 +186,9 @@ fn press(app: &AppHandle) {
     show(app, json!({ "stage": "listen" }));
     match crate::voice::start(app, "game", true) {
         Ok(()) => {
-            // Клавишу отпустили, пока включался микрофон, — сразу распознаём то, что успели сказать
+            // Клавишу «отпустили», пока включался микрофон, — это не удержание: слушаем до тишины
             if !HELD.load(Ordering::SeqCst) {
-                crate::voice::voice_stop(app.clone());
+                go_free(app);
             }
         }
         Err(e) if e == "busy" => show(app, json!({ "stage": "error", "error": "Микрофон уже записывает в помощнике" })),
@@ -182,9 +197,27 @@ fn press(app: &AppHandle) {
 }
 
 fn release(app: &AppHandle) {
-    if HELD.swap(false, Ordering::SeqCst) {
+    if !HELD.swap(false, Ordering::SeqCst) {
+        return;
+    }
+    let quick = PRESSED_AT.lock().unwrap().is_some_and(|t| t.elapsed() < TAP);
+    if !crate::voice::recording(app) {
+        return; // микрофон ещё включается — press() сам решит, что делать
+    }
+    if quick {
+        go_free(app);
+    } else {
         crate::voice::voice_stop(app.clone());
     }
+}
+
+/// Дальше без клавиши: слушаем, пока игрок не замолчит; повторное нажатие — закончить
+fn go_free(app: &AppHandle) {
+    if FREE.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    crate::voice::voice_free(app);
+    show(app, json!({ "stage": "listen", "free": true }));
 }
 
 fn register(app: &AppHandle, key: &str) -> Result<(), String> {

@@ -42,7 +42,8 @@ export interface Settings {
 export interface AskLayout { x: number; y: number; w: number; bg: number; font: number; locked: boolean }
 /** Что показывает окно ответа */
 export type AskState =
-  | { stage: 'listen' }
+  /** free — «нажал и говори»: клавишу «отпустили» сразу, слушаем до тишины (ask.rs) */
+  | { stage: 'listen'; free?: boolean }
   | { stage: 'think'; q: string; step?: 'plan' | 'answer' | 'check' }
   | { stage: 'answer'; q: string; parts: { t: 'text' | 'bold'; v: string }[]; refs: { num: string; doc: string }[] }
   | { stage: 'error'; error: string; q?: string };

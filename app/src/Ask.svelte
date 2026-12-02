@@ -99,7 +99,7 @@
     // Проверка в браузере: ask.html?answer / ?listen / ?think / ?error (&menu)
     untrack(() => {
     if (params.has('answer')) set({ stage: 'answer', q: 'Человек навёл на меня оружие, я его убил. Это DM?', parts: [{ t: 'bold', v: 'Не DM.' }, { t: 'text', v: ' Прицеливание оружием — весомая IC-причина для убийства.' }], refs: [{ num: '4.1', doc: 'Общие правила проекта' }] });
-    else if (params.has('listen')) set({ stage: 'listen' });
+    else if (params.has('listen')) set({ stage: 'listen', free: params.has('free') });
     else if (params.has('think')) set({ stage: 'think', q: 'Человек навёл на меня оружие, я его убил. Это DM?', step: 'answer' });
     else if (params.has('error')) set({ stage: 'error', error: 'Помощник не подключён — подключи его в программе' });
     });
@@ -147,7 +147,7 @@
       <div class="row">
         <span class="rec"></span>
         <span class="bars">{#each wave as h, i (i)}<i style="height: {4 + h * 18}px"></i>{/each}</span>
-        <span class="tt"><b>Слушаю…</b><span>Отпусти {keys(key)} — и вопрос уйдёт помощнику</span></span>
+        <span class="tt"><b>Слушаю…</b><span>{view.free ? `Говори — отправлю, когда замолчишь. ${keys(key)} — отправить сразу` : `Отпусти ${keys(key)} — и вопрос уйдёт помощнику`}</span></span>
       </div>
     {:else if view.stage === 'recog'}
       <div class="thinking"><span class="spin"></span>Распознаю речь…</div>
