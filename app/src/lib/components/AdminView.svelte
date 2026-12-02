@@ -2,6 +2,7 @@
   import Icon from './Icon.svelte';
   import ExamTab from './ExamTab.svelte';
   import { app } from '../state.svelte';
+  import { backend } from '../backend';
   import { learn, LearnError, type FullNote, type LogEntry, type Member, type QueueItem } from '../learn.svelte';
 
   type Tab = 'queue' | 'notes' | 'team' | 'log' | 'exam';
@@ -121,6 +122,8 @@
   }
   const scopeName = (s: string) => (s === 'project' ? 'правила проекта' : 'законы штата');
   const toggleOpen = (id: string) => { const s = new Set(opened); if (s.has(id)) s.delete(id); else s.add(id); opened = s; };
+  /** Панель статистики (Aptabase, сервер в ЕС — ключ приложения A-EU-…) */
+  const STATS_URL = 'https://eu.aptabase.com/';
 </script>
 
 <div class="admin">
@@ -128,6 +131,10 @@
     <h1>Управление</h1>
     <span class="role" class:dev={learn.isDev}>{learn.isDev ? 'Dev' : 'Admin'}</span>
     <span class="who"><b>{learn.isDev ? 'Вы' : learn.me?.name}</b>
+      <!-- Статистика программы (Aptabase) — только у Dev: вход в Aptabase по его аккаунту (02.12.2026) -->
+      {#if learn.isDev}
+        <button class="btn sm" title="Открыть статистику в браузере (Aptabase)" onclick={async () => { if (!(await backend.openUrl(STATS_URL))) app.notify('Не удалось открыть браузер. Адрес: ' + STATS_URL, 'error'); }}><Icon name="chartline" size={14} />Статистика</button>
+      {/if}
       <button class="btn sm" onclick={async () => { await learn.logout(); app.view = { kind: 'settings' }; app.notify('Вы вышли из «Управления»', 'ok'); }}>Выйти</button>
     </span>
   </header>
