@@ -160,9 +160,8 @@
   }
   .sidebar.rail { width: 64px; }
   .brand { height: var(--topbar); display: flex; align-items: center; gap: 8px; padding: 0 8px 0 18px; flex-shrink: 0; }
-  /* Знак и надпись: высота знака ≈ 2 высоты прописных, центр знака — на середине прописных, просвет между
-     наклонными краями = высоте прописных. Наклон знака и шрифта одинаковый — 11,3°. */
-  .brand :global(.logo) { transform: translateY(-0.5px); }
+  /* Знак и надпись: высота знака ≈ 2 высоты прописных, центр знака — на середине прописных, просвет = высоте
+     прописных. Без сдвигов на доли пикселя (раньше translateY(-0.5px) размывал знак — 02.12.2026). */
   .rail .brand { padding: 0; flex-direction: column; justify-content: center; gap: 0; height: auto; padding-top: 12px; }
   .name { flex: 1; font-size: 16px; }
   /* BETA: ровно с прописные надписи (от верха до низа букв), прямая рамка */

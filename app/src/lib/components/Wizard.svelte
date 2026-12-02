@@ -135,7 +135,6 @@
   .side, .main { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5); overflow: hidden; }
   .side { width: 280px; flex-shrink: 0; display: flex; flex-direction: column; padding: 0 16px 16px; }
   .brand { height: var(--topbar); display: flex; align-items: center; gap: 8px; padding: 0 2px; }
-  .brand :global(.logo) { transform: translateY(-0.5px); }
   .name { font-size: 16px; }
   .steps { margin: 18px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
   .steps li { position: relative; display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid transparent; color: var(--text-muted); font-weight: 600; font-size: var(--fs-sm); }

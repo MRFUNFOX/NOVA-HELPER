@@ -1,16 +1,59 @@
 <script lang="ts">
   /**
-   * Знак NOVA HELPER (утверждён 30.11.2026): гранёная путеводная звезда (nova — «новая звезда») в наклонной
-   * жёлтой рамке, наклон 11,3° — как у шрифта надписи. Рядом с надписью: высота знака = 2 высоты прописных,
-   * центр — на середине прописных (см. Sidebar/TitleBar). Исходники и иконки — design/logo, src-tauri/icons.
+   * Знак NOVA HELPER: гранёная путеводная звезда (nova — «новая звезда») в жёлтой квадратной рамке, на тёмной
+   * плитке со светом сверху. Утверждено 02.12.2026: «Квадрат лучше», градиент «1 красивый» (свет сверху).
+   * Раньше (30.11) рамка была наклонной — на маленьких размерах наклонные края размывались.
+   *
+   * Чёткость: геометрия считается в настоящих пикселях под размер знака — рамка целой толщины ложится ровно
+   * в пиксели. Мелкий знак (до 28 px) — звезда в два тона без граней: на 24 px грани сливаются в кашу.
+   * Исходники и иконки Windows — design/logo (gen-logo.mjs), src-tauri/icons.
    */
   let { size = 28 }: { size?: number } = $props();
+  const uid = $props.id();
+
+  const LONG = ['#FFD84A', '#D08F00'];
+  const SHORT = ['#B88000', '#8A5F00'];
+
+  const g = $derived.by(() => {
+    const N = size;
+    const b = Math.max(1, Math.round(N * 0.08)); // толщина рамки — целые пиксели
+    const inner = N - 2 * b;
+    const c = N / 2;
+    const half = inner / 2;
+    const flat = N <= 28;
+    const R = half * (flat ? 0.96 : 0.94);
+    const R2 = R * (flat ? 0.66 : 0.64);
+    const w = R * (flat ? 0.42 : 0.34);
+    const P = (deg: number, r: number) => {
+      const a = (deg * Math.PI) / 180;
+      return `${(c + r * Math.cos(a)).toFixed(2)} ${(c + r * Math.sin(a)).toFixed(2)}`;
+    };
+    const o = `${c} ${c}`;
+    const facets: { d: string; fill: string }[] = [];
+    // короткие лучи под длинными
+    for (const k of [1, 3, 5, 7, 0, 2, 4, 6]) {
+      const ang = -90 + k * 45;
+      const tip = P(ang, k % 2 ? R2 : R);
+      const [light, dark] = flat ? (k % 2 ? ['#B88000', '#B88000'] : ['#FFC300', '#FFC300']) : k % 2 ? SHORT : LONG;
+      facets.push({ d: `M${o} L${P(ang - 22.5, w)} L${tip} Z`, fill: light! });
+      facets.push({ d: `M${o} L${tip} L${P(ang + 22.5, w)} Z`, fill: dark! });
+    }
+    return { N, b, inner, facets };
+  });
 </script>
 
-<svg class="logo" width={Math.round(size * 1.18)} height={size} viewBox="11.20 17.20 77.60 65.60" aria-hidden="true" focusable="false">
-  <path d="M26.00 20.00 L86.00 20.00 L74.00 80.00 L14.00 80.00 Z" fill="#17181C" stroke="#FFC300" stroke-width="5.2" stroke-linejoin="miter" /><g transform="translate(50 50) skewX(-11.3) translate(-50 -50)"><path d="M50.00 50.00 L50.00 43.20 L60.96 39.04 Z" fill="#B88000" /><path d="M50.00 50.00 L60.96 39.04 L56.80 50.00 Z" fill="#8A5F00" /><path d="M50.00 50.00 L56.80 50.00 L60.96 60.96 Z" fill="#B88000" /><path d="M50.00 50.00 L60.96 60.96 L50.00 56.80 Z" fill="#8A5F00" /><path d="M50.00 50.00 L50.00 56.80 L39.04 60.96 Z" fill="#B88000" /><path d="M50.00 50.00 L39.04 60.96 L43.20 50.00 Z" fill="#8A5F00" /><path d="M50.00 50.00 L43.20 50.00 L39.04 39.04 Z" fill="#B88000" /><path d="M50.00 50.00 L39.04 39.04 L50.00 43.20 Z" fill="#8A5F00" /><path d="M50.00 50.00 L44.56 44.56 L50.00 24.25 Z" fill="#FFD84A" /><path d="M50.00 50.00 L50.00 24.25 L55.44 44.56 Z" fill="#D08F00" /><path d="M50.00 50.00 L55.44 44.56 L75.75 50.00 Z" fill="#FFD84A" /><path d="M50.00 50.00 L75.75 50.00 L55.44 55.44 Z" fill="#D08F00" /><path d="M50.00 50.00 L55.44 55.44 L50.00 75.75 Z" fill="#FFD84A" /><path d="M50.00 50.00 L50.00 75.75 L44.56 55.44 Z" fill="#D08F00" /><path d="M50.00 50.00 L44.56 55.44 L24.25 50.00 Z" fill="#FFD84A" /><path d="M50.00 50.00 L24.25 50.00 L44.56 44.56 Z" fill="#D08F00" /></g>
+<svg class="logo" width={g.N} height={g.N} viewBox="0 0 {g.N} {g.N}" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="{uid}-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#30323a" />
+      <stop offset="1" stop-color="#111215" />
+    </linearGradient>
+  </defs>
+  <rect width={g.N} height={g.N} fill="#FFC300" />
+  <rect x={g.b} y={g.b} width={g.inner} height={g.inner} fill="url(#{uid}-bg)" />
+  {#each g.facets as f, i (i)}<path d={f.d} fill={f.fill} />{/each}
 </svg>
 
 <style>
-  .logo { display: block; flex-shrink: 0; overflow: visible; }
+  .logo { display: block; flex-shrink: 0; }
 </style>

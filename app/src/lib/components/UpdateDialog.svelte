@@ -111,8 +111,10 @@
   /* Новая версия программы — как окна программы */
   .dialog.app { max-width: 520px; padding: 26px 28px 22px; border-radius: 20px; background: radial-gradient(520px 220px at 0% -20%, rgba(255, 195, 0, 0.12), transparent 70%), var(--bg); box-shadow: 0 40px 100px rgba(0, 0, 0, 0.65); }
   .ver { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
-  /* Знак сам в рамке — без второй плашки вокруг, только мягкое свечение */
-  .badge { display: grid; place-items: center; flex-shrink: 0; filter: drop-shadow(0 10px 24px rgba(255, 195, 0, 0.28)); }
+  /* Знак сам в рамке — без второй плашки вокруг, только мягкое свечение. Тень у квадрата — box-shadow:
+     фильтр drop-shadow заставлял рисовать знак картинкой и мягчил его (02.12.2026) */
+  .badge { display: grid; place-items: center; flex-shrink: 0; }
+  .badge :global(.logo) { box-shadow: 0 10px 24px rgba(255, 195, 0, 0.28); }
   .chip { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--accent-tint); color: var(--accent-soft); font-size: var(--fs-xs); font-weight: 700; }
   .chip.blue { background: var(--info-tint); color: var(--info); }
   .dialog.app h2 { margin: 6px 0 0; font-size: var(--fs-xl); letter-spacing: -0.015em; }
