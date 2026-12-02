@@ -2,7 +2,7 @@
    поэтому ничего не движется само и нет света за курсором — только подъём, появление и подсветка на действие. */
 :root { --fx-e: cubic-bezier(0.16, 1, 0.3, 1); --fx-s: cubic-bezier(0.34, 1.56, 0.64, 1); }
 
-:root.fx nav.bar { animation: gfx-bar 0.8s var(--fx-s) both; }
+:root.fx nav.bar { animation: gfx-bar 0.8s var(--fx-s) backwards; }
 @keyframes gfx-bar { from { opacity: 0; transform: translateY(24px) scale(0.95); } }
 :root.fx nav.bar .nb { transition: color 0.3s, background-color 0.3s, transform 0.45s var(--fx-s); }
 :root.fx nav.bar .nb:hover { transform: translateY(-2px); }
@@ -11,10 +11,10 @@
 :root.fx nav.bar .nb:hover svg { transform: scale(1.15) rotate(-6deg); }
 :root.fx nav.bar .nb.on { box-shadow: inset 0 0 0 1px rgba(255, 195, 0, 0.3), 0 8px 22px -10px rgba(255, 195, 0, 0.6); }
 
-:root.fx section.gw { animation: gfx-win 0.65s var(--fx-s) both; transform-origin: 50% 100%; }
+:root.fx section.gw { animation: gfx-win 0.65s var(--fx-s) backwards; transform-origin: 50% 100%; }
 @keyframes gfx-win { from { opacity: 0; transform: translateY(26px) scale(0.95); } }
 :root.fx section.gw::after { content: ''; position: absolute; left: 12%; right: 12%; top: -1px; height: 1px; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(255, 195, 0, 0.75), transparent); opacity: 0.8; }
-:root.fx section.gw :is(.row, .cat, button.doc, .pt, .sec) { animation: gfx-up 0.6s var(--fx-e) both; }
+:root.fx section.gw :is(.row, .cat, button.doc, .pt, .sec) { animation: gfx-up 0.6s var(--fx-e) backwards; }
 :root.fx section.gw :is(.row, .cat, button.doc, .pt, .sec):nth-child(2) { animation-delay: 0.04s; }
 :root.fx section.gw :is(.row, .cat, button.doc, .pt, .sec):nth-child(3) { animation-delay: 0.08s; }
 :root.fx section.gw :is(.row, .cat, button.doc, .pt, .sec):nth-child(4) { animation-delay: 0.12s; }
