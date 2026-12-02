@@ -2,7 +2,7 @@
 // игрок говорит → замолчал, и запись останавливается сама (это решает программа на Rust) → текст в поле, игрок правит и отправляет.
 // Озвучки ответов нет. Модель распознавания (~159 МБ) скачивается один раз, по согласию игрока.
 import { backend } from './backend';
-import { track } from './stats';
+import { reportError, track } from './stats';
 
 export type MicStage = 'idle' | 'offer' | 'install' | 'listen' | 'think' | 'error';
 
@@ -90,6 +90,7 @@ class Mic {
     } catch (e) {
       this.stage = 'offer';
       this.error = String(e);
+      reportError('Установка распознавания речи', e);
     }
   }
 
@@ -102,6 +103,8 @@ class Mic {
   dismiss() { this.stage = 'idle'; this.error = ''; }
 
   private fail(msg: string) {
+    // «Не услышал вас» — не поломка, а тихий микрофон; в статистику ошибок не идёт
+    if (!/^Не услышал/.test(msg)) reportError('Распознавание речи', msg);
     this.error = msg;
     this.stage = 'error';
   }

@@ -1,8 +1,14 @@
 // Меню поверх игры: раскладка (где меню, где и какого размера окна, прозрачность) и открытые окна.
 // Утверждённый дизайн — claude/game-menu-spec.md в проекте, образец — прототип в Claude Design.
 import { backend } from './backend';
+import { used, type Feature } from './stats';
 
 export type WinId = 'rules' | 'laws' | 'buyers' | 'calc' | 'ai' | 'pins' | 'settings' | 'admin';
+
+/** Какой раздел статистики открывает окно меню в игре (для учёта, чем пользуются) */
+const FEATURE: Partial<Record<WinId, Feature>> = {
+  rules: 'Правила', laws: 'Законы', buyers: 'Скупщики', calc: 'Калькулятор', ai: 'ИИ-помощник', settings: 'Настройки',
+};
 export type Dock = 'bottom' | 'free' | 'left' | 'right';
 
 /** Обычный размер окна и меньше чего оно не сжимается (подобрано по содержимому). h = 0 — высота по содержимому. */
@@ -101,6 +107,9 @@ class GameMenu {
     while (next.length > 1 && width(next) > limit) next = next.slice(1);
     this.open = next;
     this.top = id;
+    used('Меню в игре');
+    const f = FEATURE[id];
+    if (f) used(f);
   }
 
   close(id: WinId) {

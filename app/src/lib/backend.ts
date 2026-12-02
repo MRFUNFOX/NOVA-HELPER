@@ -333,6 +333,8 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
       if (params.has('ready') && !params.has('aisetup') && mockState.settings.aiSetupDone === undefined) mockState.settings.aiSetupDone = true;
       // ?dev — режим разработчика уже включён
       if (params.has('dev') && mockState.settings.devMode === undefined) mockState.settings.devMode = true;
+      // ?stats — статистика разрешена (проверка событий в браузере: они пишутся в консоль)
+      if (params.has('stats')) mockState.settings.analytics = true;
       // ?ready без ?consent — статистику уже спрашивали (отказ), чтобы окно не мешало тестам
       if (params.has('ready') && !params.has('consent') && mockState.settings.analytics === undefined) mockState.settings.analytics = false;
       return { ...mockState.settings };

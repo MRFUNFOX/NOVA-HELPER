@@ -27,7 +27,7 @@
   import AiSetup from './lib/components/AiSetup.svelte';
   import Consent from './lib/components/Consent.svelte';
   import News from './lib/components/News.svelte';
-  import { track, trackEmptySearch, trackErrors } from './lib/stats';
+  import { track, trackEmptySearch, trackErrors, used } from './lib/stats';
   import { scale } from 'svelte/transition';
   import { backend } from './lib/backend';
   import { ms } from './lib/motion';
@@ -108,6 +108,20 @@
     const timer = setTimeout(() => trackEmptySearch(section, q), 1500);
     return () => clearTimeout(timer);
   });
+
+  // Чем игрок пользуется — отмечаем раз в день (used в stats.ts; уходит, только если разрешил статистику).
+  // Владелец хочет видеть, какие разделы популярнее (02.12.2026).
+  $effect(() => {
+    if (!started || app.settings?.analytics !== true) return;
+    if (app.query.trim()) used('Поиск');
+    const v = app.view.kind;
+    if (v === 'changes') used('Что изменилось');
+    else if (v === 'buyers') used('Скупщики');
+    else if (v === 'calc') used('Калькулятор');
+    else if (v === 'settings') used('Настройки');
+    else if (v === 'doc' || v === 'category' || v === 'home') used(app.section === 'laws' ? 'Законы' : 'Правила');
+  });
+  $effect(() => { if (started && app.aiOpen && app.settings?.analytics === true) used('ИИ-помощник'); });
 
   // Прозрачный фон программы (ползунок вверху): прозрачнее только подложки, текст и кнопки — как были
   $effect(() => {

@@ -10,6 +10,7 @@
     CATS, MAX_PROFILES, balanceOf, daysAgo, goalOf, byCat, byDay, catOf, dateOfAgo, dayMonth, dayName, digits, groupDigits, hhmm, inPeriod,
     money, perDay, recWord, short, signed, totals, val, weekdayFull, weekdayShort, type Kind, type Period, type Profile,
   } from '../calc';
+  import { used } from '../stats';
 
   let { page = false }: { page?: boolean } = $props();
 
@@ -61,6 +62,7 @@
     try {
       await backend.pinsSet(next);
       app.pins = next;
+      used('Окна поверх игры');
       app.notify(`${PIN_NAME[type]} — поверх игры. Двигать окна — ${app.editorKey.replaceAll('+', ' + ')}`);
     } catch (err) { app.notify(String(err), 'error'); }
   }

@@ -6,6 +6,7 @@ import { PUBLIC } from './features';
 import { learn } from './learn.svelte';
 import { PIN_LIMIT, pinFrom, sameContent, type Pin } from './pins';
 import { changeCount } from './moves';
+import { reportError, used } from './stats';
 
 export type View =
   | { kind: 'home' }
@@ -236,6 +237,7 @@ class AppState {
       this.pins = next;
       const added = next[next.length - 1]!;
       this.stat('pin_add', { section: added.law ? 'laws' : 'rules', item: `${added.doc} ${added.badge}`.slice(0, 80), count: next.length });
+      used('Окна поверх игры');
       this.notify(this.pins.length === 1 ? `Закреплено поверх игры. Двигать и настраивать окна — ${this.editorKey.replaceAll('+', ' + ')}` : 'Закреплено поверх игры');
     } catch (err) { this.notify(String(err), 'error'); }
   }
@@ -431,6 +433,7 @@ class AppState {
       return true;
     } catch (e) {
       this.updateError = String(e);
+      reportError('Обновление правил', e);
       if (loud) this.notify(`Не удалось обновить правила: ${String(e)}`, 'error');
       return false;
     } finally {
@@ -461,6 +464,7 @@ class AppState {
       await this.appUpdate.install((p) => { this.appUpdateProgress = p; });
     } catch (e) {
       this.appUpdateProgress = null;
+      reportError('Обновление программы', e);
       this.notify(`Не удалось обновить программу: ${e}`, 'error');
     }
   }

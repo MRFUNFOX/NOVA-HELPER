@@ -4,7 +4,9 @@ import './gfx.css';
 import { mount } from 'svelte';
 import GameMenu from './GameMenu.svelte';
 import { initFx } from './lib/fx.svelte';
+import { trackErrors } from './lib/stats';
 initFx('game');
+trackErrors('Меню в игре');
 
 // Меню поверх игры: свой прозрачный слой во весь монитор игры (окно «game»)
 if (!import.meta.env.DEV) window.addEventListener('contextmenu', (e) => e.preventDefault());

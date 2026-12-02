@@ -7,7 +7,7 @@
 import { backend, type AskState } from './backend';
 import { ai, answerText, pieces, sourceLabel, type Turn } from './ai.svelte';
 import { app } from './state.svelte';
-import { track } from './stats';
+import { track, used } from './stats';
 export { autoSeconds } from './askTime';
 
 /** Что показать в окне по готовому ответу: текст с **жирным** и номера пунктов отдельными плашками */
@@ -52,6 +52,8 @@ async function run(q: string) {
   }
   say({ stage: 'think', q, step: 'plan' });
   track('ask_game', {});
+  used('Вопрос голосом в игре');
+  used('ИИ-помощник');
   const job = ai.ask(q);
   // Ход ответа: разбирает ситуацию → отвечает → перепроверяет
   let step = 'plan';

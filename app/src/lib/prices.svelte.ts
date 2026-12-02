@@ -9,6 +9,7 @@ import { app } from './state.svelte';
 import { backend } from './backend';
 import { BUYER_LIMIT, type Pin } from './pins';
 import { buyerKey, buyerPin, nextCheckIn, PRICES_URL, rowsOf, type PricesFile, type Row } from './prices';
+import { reportError, used } from './stats';
 
 const read = <T,>(key: string, fallback: T): T => {
   try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
@@ -124,6 +125,7 @@ class Prices {
       }
     } catch (e) {
       this.error = e instanceof TypeError ? 'Нет связи с сервером цен' : String((e as Error).message ?? e);
+      reportError('Цены скупщиков', this.error);
     } finally {
       this.loading = false;
     }
@@ -155,6 +157,7 @@ class Prices {
     try {
       await backend.pinsSet(next);
       app.pins = next;
+      used('Окна поверх игры');
       if (this.pinned.size === 1) app.notify(`Окно с ценами — поверх игры. Двигать окна — ${app.editorKey.replaceAll('+', ' + ')}`);
     } catch (e) { app.notify(String(e), 'error'); }
   }
