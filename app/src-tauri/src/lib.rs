@@ -158,7 +158,12 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
 pub fn run() {
     tauri::Builder::default()
         // Второй запуск программы просто открывает уже работающую
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| overlay::show_main(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            // Программу запустили ещё раз, а игра открыта — тоже без большого окна, сразу в игру
+            if !(settings::load(app).first_run_done && overlay::start_in_game(app)) {
+                overlay::show_main(app);
+            }
+        }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -263,6 +268,8 @@ pub fn run() {
             let minimized = std::env::args().any(|a| a == "--minimized");
             if minimized && s.first_run_done {
                 overlay::show_hint(&handle);
+            } else if s.first_run_done && overlay::start_in_game(&handle) {
+                // Игра уже открыта — большое окно не открываем, клавиша сразу откроет меню в игре
             } else {
                 overlay::show_main(&handle);
             }

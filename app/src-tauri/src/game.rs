@@ -50,7 +50,9 @@ mod win {
     use windows::Win32::Foundation::{CloseHandle, HWND, RECT};
     use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
     use windows::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_RUNNING_D3D_FULL_SCREEN};
-    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId, IsIconic};
+    use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible};
+    use windows::Win32::Foundation::LPARAM;
+    use windows::core::BOOL;
 
     pub struct Fg {
         pub hwnd: isize,
@@ -92,6 +94,44 @@ mod win {
         }
     }
 
+    /// Окно запущенной игры (видимое и не свёрнутое), если есть. Перебираем окна верхнего уровня —
+    /// это один вопрос к Windows, делаем его только при запуске программы и по клавише.
+    pub fn find_game(is_game: fn(&str) -> bool) -> Option<isize> {
+        struct Ctx { is_game: fn(&str) -> bool, found: isize, seen: Vec<(u32, bool)> }
+        unsafe extern "system" fn each(h: HWND, lp: LPARAM) -> BOOL {
+            let ctx = unsafe { &mut *(lp.0 as *mut Ctx) };
+            unsafe {
+                if !IsWindowVisible(h).as_bool() || IsIconic(h).as_bool() {
+                    return BOOL(1);
+                }
+                let mut r = RECT::default();
+                if GetWindowRect(h, &mut r).is_err() || r.right - r.left < 320 || r.bottom - r.top < 240 {
+                    return BOOL(1);
+                }
+                let mut pid = 0u32;
+                GetWindowThreadProcessId(h, Some(&mut pid as *mut u32));
+                let game = match ctx.seen.iter().find(|(p, _)| *p == pid) {
+                    Some(&(_, g)) => g,
+                    None => {
+                        let g = exe(pid).is_some_and(|p| (ctx.is_game)(&p));
+                        ctx.seen.push((pid, g));
+                        g
+                    }
+                };
+                if game {
+                    ctx.found = h.0 as isize;
+                    return BOOL(0); // нашли — дальше не перебираем
+                }
+            }
+            BOOL(1)
+        }
+        let mut ctx = Ctx { is_game, found: 0, seen: Vec::new() };
+        unsafe {
+            let _ = EnumWindows(Some(each), LPARAM(&mut ctx as *mut Ctx as isize));
+        }
+        (ctx.found != 0).then_some(ctx.found)
+    }
+
     /// Активное приложение работает в исключительном полноэкранном режиме (Direct3D)
     pub fn exclusive_fullscreen() -> bool {
         unsafe { SHQueryUserNotificationState().map(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN).unwrap_or(false) }
@@ -108,6 +148,22 @@ mod win {
     pub fn exe(_pid: u32) -> Option<String> { None }
     pub fn rect(_hwnd: isize) -> Option<(i32, i32, i32, i32)> { None }
     pub fn exclusive_fullscreen() -> bool { false }
+    pub fn find_game(_is_game: fn(&str) -> bool) -> Option<isize> { None }
+}
+
+/// Запущена ли игра в окне (не свёрнута) — тогда при запуске программы не открываем большое окно,
+/// а клавиша сразу ведёт в меню поверх игры. Возвращает окно игры.
+pub fn running_window() -> Option<isize> {
+    win::find_game(is_game_exe)
+}
+
+/// Перейти в игру: сразу считаем, что игрок в игре (не ждать 0,4 с наблюдателя), и готовим окна поверх игры.
+/// `hwnd` — окно игры из `running_window`; его активирует вызывающий.
+pub fn enter(app: &AppHandle, hwnd: isize) {
+    *RECT.lock().unwrap() = win::rect(hwnd).or(rect());
+    if !IN_GAME.swap(true, Ordering::Relaxed) {
+        apply(app);
+    }
 }
 
 /// Запустить наблюдение за активным окном

@@ -121,6 +121,19 @@ pub fn show_main(app: &AppHandle) {
     }
 }
 
+/// Запуск программы, когда игра уже открыта: большое окно не показываем — возвращаем игрока в игру,
+/// в углу появляется подсказка с клавишей. Так и после обновления (программа перезапускается сама).
+pub fn start_in_game(app: &AppHandle) -> bool {
+    if !crate::gamemenu::enabled(app) || !crate::game::aware(app) {
+        return false;
+    }
+    let Some(game) = crate::game::running_window() else { return false };
+    win::activate(game);
+    crate::game::enter(app, game);
+    show_hint(app);
+    true
+}
+
 pub fn hide_main(app: &AppHandle) {
     let Some(win) = main_window(app) else { return };
     save_geometry(app, &win);
@@ -139,6 +152,20 @@ pub fn toggle(app: &AppHandle) {
     }
     let Some(win) = main_window(app) else { return };
     let visible = win.is_visible().unwrap_or(false) && !win.is_minimized().unwrap_or(false);
+    // Большое окно открыто поверх запущенной игры (только что запустили программу, обновились, открыли
+    // из трея): клавиша сразу ведёт в меню поверх игры, а не только прячет окно (02.12.2026: «надо дважды
+    // комбинацию прожать»)
+    if visible && crate::gamemenu::enabled(app) && crate::game::aware(app) {
+        if let Some(game) = crate::game::running_window() {
+            save_geometry(app, &win);
+            let _ = win.hide();
+            app.state::<OverlayState>().previous.store(0, Ordering::Relaxed);
+            win::activate(game);
+            crate::game::enter(app, game);
+            crate::gamemenu::toggle(app);
+            return;
+        }
+    }
     if visible {
         hide_main(app);
     } else {
