@@ -313,7 +313,8 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
       // ?slow — медленный диск/первый запуск: посмотреть скелетную загрузку
       if (params.has('slow')) await new Promise((r) => setTimeout(r, Number(params.get('slow')) || 4000));
       if (params.has('empty') && !mockState.dbLoaded) return JSON.stringify({ manifest: null, docs: [], changelogs: [] });
-      const r = await fetch('/dev/mock-db.json');
+      // ?servers — законы всех трёх серверов (dev/mock-db-servers.json из ветки data-preview, в репозиторий не кладётся)
+      const r = await fetch(params.has('servers') ? '/dev/mock-db-servers.json' : '/dev/mock-db.json');
       return r.text();
     }
     case 'db_check':
@@ -326,7 +327,7 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
     case 'db_update': {
       await new Promise((r) => setTimeout(r, params.has('slowupdate') ? 6000 : 900));
       mockState.dbLoaded = true;
-      return (await fetch('/dev/mock-db.json')).text();
+      return (await fetch(params.has('servers') ? '/dev/mock-db-servers.json' : '/dev/mock-db.json')).text();
     }
     case 'get_settings':
       if (params.has('ready')) mockState.settings.firstRunDone = true;

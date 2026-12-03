@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { serverById } from '../servers';
   import Icon from './Icon.svelte';
   import HotkeyField from './HotkeyField.svelte';
   import { app, formatDate } from '../state.svelte';
@@ -242,6 +243,22 @@
   </section>
   {/if}
 
+  {#if app.hasLaws}
+  <section>
+    <h2>Сервер</h2>
+    <div class="row">
+      <div class="srv">
+        {#if serverById(app.server)}<img src={serverById(app.server)!.logo} alt="" width="30" height="30" />{/if}
+        <div>
+          <p class="value">{serverById(app.server)?.name ?? 'Не выбран'}</p>
+          <p class="hint">По его законам работают раздел «Законы» и ИИ-помощник</p>
+        </div>
+      </div>
+      <button class="btn" onclick={() => { app.setSection('laws'); app.pickServer = true; }}><Icon name="scale" size={16} />{app.server ? 'Сменить' : 'Выбрать'}</button>
+    </div>
+  </section>
+  {/if}
+
   <section>
     <h2>Правила</h2>
     <div class="row">
@@ -312,6 +329,8 @@
 </div>
 
 <style>
+  .srv { display: flex; align-items: center; gap: 12px; }
+  .srv img { display: block; flex: none; }
   .pins-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
   .pins-row .hint { margin: 0; }
   .pins-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
