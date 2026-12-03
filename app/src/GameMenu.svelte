@@ -8,6 +8,13 @@
   import GamePins from './lib/components/game/GamePins.svelte';
   import BuyersView from './lib/components/BuyersView.svelte';
   import CalcView from './lib/components/CalcView.svelte';
+  import NotesView from './lib/components/NotesView.svelte';
+  import { notebook } from './lib/notes.svelte';
+  notebook.start();
+  import ReminderToast from './lib/components/game/ReminderToast.svelte';
+  // Предпросмотр плашки напоминания — только при разработке: game.html?remind
+  const REMIND = import.meta.env.DEV && new URLSearchParams(location.search).has('remind');
+  const demo = [{ id: 'demo', text: 'Забрать инвестиции', kind: 'in' as const, minutes: 180, next: 0, on: true }];
   import CalcQuick from './lib/components/game/CalcQuick.svelte';
   import { CALC_W, PIN_W } from './lib/pins';
   import AiPanel from './lib/components/AiPanel.svelte';
@@ -95,6 +102,7 @@
       out.push({ sep: true }, { group: 'earn', label: 'Заработок', icon: 'coin', kids });
     } else if (app.buyersEnabled) out.push({ sep: true }, { id: 'buyers', label: 'Скупщики', icon: 'chartline' });
     if (app.aiEnabled) out.push({ sep: true }, { id: 'ai', label: 'ИИ-помощник', icon: 'chat', iconOnly: true });
+    if (app.notesEnabled) out.push({ id: 'notes', label: 'Блокнот: заметки и напоминания', icon: 'note', iconOnly: true });
     out.push({ sep: true });
     if (app.pinsEnabled) out.push({ id: 'pins', label: 'Мои окна поверх игры', icon: 'layers', badge: app.pins.length || undefined, iconOnly: true });
     if (learn.staff) out.push({ id: 'admin', label: learn.pending ? `Управление: ${learn.pending} на проверке` : 'Управление', icon: 'shield', badge: learn.pending || undefined, yellow: true, iconOnly: true });
@@ -216,6 +224,9 @@
     {#if isOpen('calc') && app.calcEnabled}
       <GameWindow id="calc" title="Калькулятор прибыли" icon="calc" badge="Экспериментально"><CalcView /></GameWindow>
     {/if}
+    {#if isOpen('notes') && app.notesEnabled}
+      <GameWindow id="notes" title="Блокнот" icon="note"><NotesView game /></GameWindow>
+    {/if}
     {#if isOpen('ai')}
       <GameWindow id="ai" title="ИИ-помощник" icon="spark">
         {#snippet tools()}
@@ -331,6 +342,7 @@
   {/if}
 </div>
 
+{#if REMIND}<ReminderToast items={demo} onsnooze={() => {}} ondismiss={() => {}} />{/if}
 <style>
   :global(html), :global(body) { background: transparent !important; overflow: hidden; }
   /* Тонкая тёмная прокрутка, как в программе: подложка у прозрачных окон прозрачная */

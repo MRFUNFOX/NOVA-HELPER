@@ -17,6 +17,8 @@ export type View =
   | { kind: 'changes' }
   | { kind: 'buyers' }
   | { kind: 'calc' }
+  /** Блокнот: заметки и напоминания */
+  | { kind: 'notes' }
   | { kind: 'settings' }
   /** «Управление»: доводы игроков, разъяснения, команда — только после скрытого входа */
   | { kind: 'admin' };
@@ -248,6 +250,7 @@ class AppState {
   get buyersEnabled() { return this.pinsEnabled && (PUBLIC.buyers || this.devMode); }
   /** Калькулятор прибыли (экспериментально): открыт всем или режим разработчика */
   get calcEnabled() { return PUBLIC.calc || this.devMode; }
+  get notesEnabled() { return PUBLIC.notes || this.devMode; }
   isPinned(nodeId: string) { return this.pins.some((p) => !p.kind && p.nodeId === nodeId); }
   /** Закреплённые пункты правил (без окон скупщика и калькулятора) */
   get rulePins() { return this.pins.filter((p) => !p.kind); }
@@ -389,7 +392,7 @@ class AppState {
     if (import.meta.env.DEV) {
       const p = new URLSearchParams(location.search);
       if (p.get('q')) this.query = p.get('q')!;
-      if (p.get('view') === 'changes' || p.get('view') === 'settings' || p.get('view') === 'buyers' || p.get('view') === 'admin' || p.get('view') === 'calc') this.view = { kind: p.get('view') as 'changes' };
+      if (p.get('view') === 'changes' || p.get('view') === 'settings' || p.get('view') === 'buyers' || p.get('view') === 'admin' || p.get('view') === 'calc' || p.get('view') === 'notes') this.view = { kind: p.get('view') as 'changes' };
       if (p.get('doc')) { const d = this.db.docs.find((x) => x.title.includes(p.get('doc')!)); if (d) this.open(d.id, this.index.entries.find((e) => e.doc.id === d.id && e.node.number === p.get('focus'))?.node.id); }
       if (p.has('laws')) this.setSection('laws');
       if (p.has('ai')) this.aiOpen = true;

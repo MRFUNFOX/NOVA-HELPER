@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { notebook } from '../notes.svelte';
   import Icon from './Icon.svelte';
   import Logo from './Logo.svelte';
   import { app, docCategory, formatDate, type Section } from '../state.svelte';
@@ -33,7 +34,7 @@
     return () => ro.disconnect();
   });
 
-  function go(view: 'changes' | 'settings' | 'buyers' | 'calc' | 'admin') {
+  function go(view: 'changes' | 'settings' | 'buyers' | 'calc' | 'admin' | 'notes') {
     app.view = { kind: view };
     app.sidebarOpen = false;
   }
@@ -96,7 +97,7 @@
       {/if}
     </button>
 
-    {#if app.buyersEnabled || app.calcEnabled}
+    {#if app.buyersEnabled || app.calcEnabled || app.notesEnabled}
       {#if !rail}<p class="caption gap">Инструменты</p>{:else}<div class="divider"></div>{/if}
     {/if}
     {#if app.buyersEnabled}
@@ -112,6 +113,12 @@
       <button class="item" class:active={app.view.kind === 'calc'} onclick={() => go('calc')} title={rail ? 'Калькулятор прибыли' : undefined}>
         <span class="ico"><Icon name="calc" size={19} /></span>
         {#if !rail}<span class="label">Калькулятор</span><span class="badge yellow" title="Экспериментально: функция в разработке">β</span>{/if}
+      </button>
+    {/if}
+    {#if app.notesEnabled}
+      <button class="item" class:active={app.view.kind === 'notes'} onclick={() => go('notes')} title={rail ? 'Блокнот' : undefined}>
+        <span class="ico"><Icon name="note" size={19} /></span>
+        {#if !rail}<span class="label">Блокнот</span>{#if notebook.reminders.some((r) => r.on && !r.fired)}<span class="badge yellow" title="Активных напоминаний">{notebook.reminders.filter((r) => r.on && !r.fired).length}</span>{/if}{/if}
       </button>
     {/if}
   </div>

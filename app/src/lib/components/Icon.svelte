@@ -2,7 +2,7 @@
   export type IconName =
     | 'search' | 'close' | 'minus' | 'square' | 'squares' | 'settings' | 'spark' | 'menu' | 'book' | 'history'
     | 'refresh' | 'external' | 'copy' | 'check' | 'chevron' | 'alert' | 'keyboard' | 'download' | 'window' | 'shield'
-    | 'gavel' | 'info' | 'users' | 'building' | 'calendar' | 'mask' | 'chat' | 'collapse' | 'list' | 'ban' | 'layers' | 'exception' | 'pin' | 'lock' | 'unlock' | 'contrast' | 'scale' | 'scroll' | 'chartline' | 'calc' | 'coin' | 'compass' | 'map' | 'idcard' | 'question' | 'route' | 'mic' | 'speaker' | 'thumbup' | 'thumbdown' | 'idcheck';
+    | 'gavel' | 'info' | 'users' | 'building' | 'calendar' | 'mask' | 'chat' | 'collapse' | 'list' | 'ban' | 'layers' | 'exception' | 'pin' | 'lock' | 'unlock' | 'contrast' | 'scale' | 'scroll' | 'chartline' | 'calc' | 'coin' | 'compass' | 'map' | 'idcard' | 'question' | 'route' | 'mic' | 'speaker' | 'thumbup' | 'thumbdown' | 'idcheck' | 'note' | 'bell' | 'checklist' | 'star' | 'trash' | 'plus' | 'clock' | 'repeat';
 </script>
 
 <script lang="ts">
@@ -29,6 +29,14 @@
   {:else if name === 'unlock'}<rect x="4.5" y="9" width="11" height="8" rx="1.5" /><path d="M7 9V6.5a3 3 0 0 1 5.8-1" />
   {:else if name === 'scale'}<path d="M10 3v14M6.5 17h7" /><path d="M4 6h12" /><path d="M4 6l-2.2 5a2.4 2.4 0 0 0 4.4 0L4 6ZM16 6l-2.2 5a2.4 2.4 0 0 0 4.4 0L16 6Z" />
   {:else if name === 'scroll'}<path d="M6 3.5h9a1.5 1.5 0 0 1 1.5 1.5v1.5H14" /><path d="M14 5v10.5a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 3 15.5V14h8.5v1.5A1.5 1.5 0 0 0 13 17" /><path d="M6 3.5A1.5 1.5 0 0 0 4.5 5v9" /><path d="M7.5 7.5h4M7.5 10.5h4" />
+  {:else if name === 'note'}<path d="M5 2.8h7.2L15.5 6v10.2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V3.8a1 1 0 0 1 1-1Z" /><path d="M12 2.8V6h3.5M7 9.5h6M7 12.5h4" />
+  {:else if name === 'bell'}<path d="M5.2 13.8V9a4.8 4.8 0 0 1 9.6 0v4.8l1.4 1.7H3.8l1.4-1.7Z" /><path d="M8.3 17.5a1.9 1.9 0 0 0 3.4 0" />
+  {:else if name === 'checklist'}<path d="m3.5 5.5 1.4 1.4 2.4-2.6M3.5 11.5l1.4 1.4 2.4-2.6" /><path d="M10 5.8h6.5M10 11.8h6.5M10 16.5h6.5M4.6 16.5h.1" />
+  {:else if name === 'star'}<path d="m10 2.8 2.2 4.6 5 .6-3.7 3.4 1 5-4.5-2.5-4.5 2.5 1-5L2.8 8l5-.6L10 2.8Z" />
+  {:else if name === 'trash'}<path d="M3.5 5.5h13M8 5.5V3.8h4v1.7M5.2 5.5l.8 11a1 1 0 0 0 1 .9h6a1 1 0 0 0 1-.9l.8-11M8.4 8.6v5.8M11.6 8.6v5.8" />
+  {:else if name === 'plus'}<path d="M10 4v12M4 10h12" />
+  {:else if name === 'clock'}<circle cx="10" cy="10" r="7.2" /><path d="M10 6v4.3l2.8 1.7" />
+  {:else if name === 'repeat'}<path d="M4 9a5 5 0 0 1 5-5h5.5M12.5 2l2 2-2 2M16 11a5 5 0 0 1-5 5H5.5M7.5 18l-2-2 2-2" />
   {:else if name === 'calc'}<rect x="4.5" y="2.5" width="11" height="15" rx="1.8" /><path d="M7 6h6M7.2 9.5h.1M10 9.5h.1M12.8 9.5h.1M7.2 12.3h.1M10 12.3h.1M12.8 12.3h.1M7.2 15h.1M10 15h2.8" />
   {:else if name === 'compass'}<circle cx="10" cy="10" r="7.2" /><path d="m12.9 7.1-1.7 4.1-4.1 1.7 1.7-4.1 4.1-1.7Z" />
   {:else if name === 'map'}<path d="M3.5 5.2 7.5 3.5l5 1.8 4-1.6v11.1l-4 1.7-5-1.8-4 1.6V5.2Z" /><path d="M7.5 3.5v11.2M12.5 5.3v11.1" />

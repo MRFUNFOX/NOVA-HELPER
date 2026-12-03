@@ -10,6 +10,10 @@
   import Changes from './lib/components/Changes.svelte';
   import CategoryView from './lib/components/CategoryView.svelte';
   import ServerPick from './lib/components/ServerPick.svelte';
+  import NotesView from './lib/components/NotesView.svelte';
+  import { notebook } from './lib/notes.svelte';
+  // Часы напоминаний — в главном окне (оно живёт всё время, пока программа запущена)
+  notebook.start(true);
   import SettingsView from './lib/components/SettingsView.svelte';
   import BuyersView from './lib/components/BuyersView.svelte';
   import { initAskGame } from './lib/askGame';
@@ -119,6 +123,7 @@
     if (v === 'changes') used('Что изменилось');
     else if (v === 'buyers') used('Скупщики');
     else if (v === 'calc') used('Калькулятор');
+    else if (v === 'notes') used('Блокнот');
     else if (v === 'settings') used('Настройки');
     else if (v === 'doc' || v === 'category' || v === 'home') used(app.section === 'laws' ? 'Законы' : 'Правила');
   });
@@ -218,6 +223,8 @@
                   <AdminView />
                 {:else if app.view.kind === 'buyers' && app.buyersEnabled}
                   <BuyersView />
+                {:else if app.view.kind === 'notes' && app.notesEnabled}
+                  <NotesView />
                 {:else if app.view.kind === 'calc' && app.calcEnabled}
                   <CalcView page />
                 {:else if app.view.kind === 'changes'}
