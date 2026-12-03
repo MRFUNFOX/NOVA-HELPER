@@ -22,9 +22,11 @@ export interface Pin {
   text: string;
   punish: string[];
   /** Окно скупщика (цены товара), калькулятора или закреплённый ответ помощника (вопрос голосом в игре) — вместо пункта правил */
-  kind?: 'buyer' | 'calc' | 'answer';
+  kind?: 'buyer' | 'calc' | 'answer' | 'note';
   buyer?: BuyerPinData;
   calc?: CalcPinData;
+  /** Заметка из Блокнота: текст окно берёт само (общий localStorage), здесь только id */
+  note?: { id: string };
   // ── раскладка ──
   x?: number;
   y?: number;
@@ -78,6 +80,11 @@ export function pinnable(n: RuleNode): boolean {
 }
 
 /** `doc` — короткое название документа (shortTitle из state) */
+/** Окно заметки поверх игры */
+export const notePin = (id: string, title: string): Pin => ({
+  key: `note:${id}`, docId: '', nodeId: '', badge: title || 'Заметка', doc: 'Заметка', law: false, text: '', punish: [], kind: 'note', note: { id },
+});
+
 export function pinFrom(e: Entry, doc: string): Pin {
   const law = e.doc.scope === 'server';
   const text = [e.node.text.trim(), ...childLines(e.node, law)].filter(Boolean).join('\n');

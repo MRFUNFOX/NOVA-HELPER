@@ -12,8 +12,28 @@
   import ServerPick from './lib/components/ServerPick.svelte';
   import NotesView from './lib/components/NotesView.svelte';
   import { notebook } from './lib/notes.svelte';
+  import { notePin } from './lib/pins';
   // Часы напоминаний — в главном окне (оно живёт всё время, пока программа запущена)
   notebook.start(true);
+  // Заметки «поверх игры» ↔ окна поверх игры. Открепили крестиком в редакторе окон — снять булавку и у заметки.
+  let notePins = new Set<string>();
+  $effect(() => {
+    if (!app.pinsEnabled || !app.notesEnabled) return;
+    const want = notebook.notes.filter((n) => n.overGame);
+    const have = new Set(app.pins.filter((p) => p.kind === 'note').map((p) => p.note!.id));
+    untrack(() => {
+      for (const id of notePins) if (!have.has(id) && want.some((n) => n.id === id)) notebook.update(id, { overGame: false });
+      const wantNow = notebook.notes.filter((n) => n.overGame);
+      const next = [...app.pins.filter((p) => p.kind !== 'note' || wantNow.some((n) => n.id === p.note?.id)),
+        ...wantNow.filter((n) => !have.has(n.id)).map((n) => notePin(n.id, n.title))];
+      notePins = new Set(wantNow.map((n) => n.id));
+      if (next.length !== app.pins.length || next.some((p, i) => p.key !== app.pins[i]?.key)) {
+        app.pins = next;
+        void backend.pinsSet(next).catch(() => {});
+      }
+    });
+    void want;
+  });
   import SettingsView from './lib/components/SettingsView.svelte';
   import BuyersView from './lib/components/BuyersView.svelte';
   import { initAskGame } from './lib/askGame';

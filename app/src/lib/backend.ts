@@ -510,6 +510,13 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
           }
         } catch { /* нет данных */ }
       }
+      // ?notepins — заметки Блокнота «поверх игры» (для проверки слоя окон в браузере)
+      if (params.has('notepins') && !mockState.pins.some((p) => p.kind === 'note')) {
+        try {
+          const notes = (JSON.parse(localStorage.getItem('nova.notes') ?? '[]') as { id: string; title: string; overGame: boolean }[]).filter((n) => n.overGame);
+          notes.forEach((n, i) => mockState.pins.push({ key: `note:${n.id}`, docId: '', nodeId: '', badge: n.title, doc: 'Заметка', law: false, text: '', punish: [], kind: 'note', note: { id: n.id }, bg: 70, x: 40 + i * 360, y: 120 }));
+        } catch { /* нет заметок */ }
+      }
       if (params.has('editor')) mockState.editor = true;
       const enabled = !!mockState.settings.devMode || params.has('sample');
       return { enabled, pins: mockState.pins, editorKey: mockState.settings.editorHotkey ?? 'Alt+Shift+Z', editor: mockState.editor,

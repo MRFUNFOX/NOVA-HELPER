@@ -8,6 +8,7 @@
   import { keys } from './lib/hotkey';
   import { BUYER_W, CALC_W, PIN_BG_DEFAULT, PIN_FONT, PIN_W, type Pin } from './lib/pins';
   import CalcPin from './lib/components/CalcPin.svelte';
+  import NotePin from './lib/components/NotePin.svelte';
   import { fmtPrice, minutesLeft, timeLabel } from './lib/prices';
   import Icon from './lib/components/Icon.svelte';
 
@@ -337,6 +338,8 @@
         {/if}
       {:else if p.kind === 'calc' && p.calc}
         <CalcPin d={p.calc} />
+      {:else if p.kind === 'note' && p.note}
+        <NotePin id={p.note.id} />
       {:else if p.key === ASK}
         {#if editor}<span class="sample-tag">Образец окна ответа</span>{/if}
         <p class="askq">🎙 Человек навёл на меня оружие, я его убил. Это DM?</p>
