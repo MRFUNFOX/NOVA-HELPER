@@ -16,6 +16,8 @@ const H: f64 = 260.0;
 /// Сейчас показано поверх игры (а не на рабочем столе)
 static IN_GAME: AtomicBool = AtomicBool::new(false);
 static MENU: AtomicBool = AtomicBool::new(false);
+/// Что сейчас звенит — окно плашки получает список и событием, и при загрузке (не только через общее хранилище)
+static ITEMS: std::sync::Mutex<Option<serde_json::Value>> = std::sync::Mutex::new(None);
 
 #[cfg(windows)]
 mod win {
@@ -103,8 +105,10 @@ pub fn menu(app: &AppHandle, open: bool) {
 }
 
 #[tauri::command]
-pub fn remind_show(app: AppHandle) {
+pub fn remind_show(app: AppHandle, items: serde_json::Value) {
+    *ITEMS.lock().unwrap() = Some(items.clone());
     let Some(w) = window(&app) else { return };
+    let _ = w.emit("remind-items", &items);
     let in_game = crate::game::in_game();
     IN_GAME.store(in_game, Ordering::Relaxed);
     place(&w, in_game);
@@ -114,14 +118,25 @@ pub fn remind_show(app: AppHandle) {
 
 #[tauri::command]
 pub fn remind_hide(app: AppHandle) {
+    *ITEMS.lock().unwrap() = None;
     if let Some(w) = app.get_webview_window(LABEL) {
         let _ = w.hide();
         let _ = w.set_ignore_cursor_events(true);
     }
 }
 
+/// Часы напоминаний живут в главном окне, но спрятанное в трей окно браузерный движок «усыпляет»:
+/// его таймеры могут сработать с опозданием до минуты и больше. Программа сама будит его каждые
+/// 2 секунды — событие доходит и до спрятанного окна (04.12.2026: в 0.9.11 плашка не появилась).
+pub fn start_clock(app: AppHandle) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        let _ = app.emit_to("main", "notebook-tick", ());
+    });
+}
+
 /// Окно только что загрузилось — в каком оно режиме
 #[tauri::command]
 pub fn remind_mode() -> serde_json::Value {
-    serde_json::json!({ "inGame": IN_GAME.load(Ordering::Relaxed), "menu": MENU.load(Ordering::Relaxed) })
+    serde_json::json!({ "inGame": IN_GAME.load(Ordering::Relaxed), "menu": MENU.load(Ordering::Relaxed), "items": ITEMS.lock().unwrap().clone() })
 }

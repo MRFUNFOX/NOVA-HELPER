@@ -1,6 +1,7 @@
 mod ai;
 mod ask;
 mod remind;
+mod sound;
 mod game;
 mod gamemenu;
 mod stats;
@@ -208,6 +209,7 @@ pub fn run() {
             remind::remind_show,
             remind::remind_hide,
             remind::remind_mode,
+            sound::play_sound,
             pins::pins_get,
             pins::pins_set,
             pins::pins_layout,
@@ -268,6 +270,8 @@ pub fn run() {
             pins::sync(&handle);
             // Следим, в игре ли игрок (тоже пока только в режиме разработчика)
             game::watch(handle.clone());
+            // Будильник часов напоминаний (главное окно может быть спрятано в трей)
+            remind::start_clock(handle.clone());
             // Меню поверх игры создаётся, когда игрок заходит в GTA (game::watch → gamemenu::game_changed)
             let minimized = std::env::args().any(|a| a == "--minimized");
             if minimized && s.first_run_done {

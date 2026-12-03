@@ -150,9 +150,11 @@ export const backend = {
   askShow: (state: AskState) => invoke<void>('ask_show', { state }),
   askHide: () => invoke<void>('ask_hide'),
   /** Плашка напоминания: показать (в игре — вверху, иначе — в углу рабочего стола) или спрятать */
-  remindShow: () => invoke<void>('remind_show'),
+  remindShow: (items: unknown[]) => invoke<void>('remind_show', { items }),
   remindHide: () => invoke<void>('remind_hide'),
-  remindMode: () => invoke<{ inGame: boolean; menu: boolean }>('remind_mode'),
+  remindMode: () => invoke<{ inGame: boolean; menu: boolean; items?: unknown[] | null }>('remind_mode'),
+  /** Сигнал: напоминание или цель скупщиков, громкость 0–100 (играет Windows, не окно) */
+  playSound: (kind: 'buyers' | 'remind', volume: number) => invoke<void>('play_sound', { kind, volume }),
   askSize: (height: number) => invoke<void>('ask_size', { height }),
   askLayout: () => invoke<AskInfo>('ask_layout'),
   askLayoutSave: (layout: AskLayout) => invoke<void>('ask_layout_save', { layout }),
@@ -569,6 +571,9 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
       return;
     case 'remind_mode':
       return { inGame: params.has('ingame'), menu: params.has('menu') };
+    case 'play_sound':
+      mockChime(String(args!.kind), Number(args!.volume));
+      return;
     case 'ask_hide':
     case 'ask_size':
     case 'suspend_ask_hotkey':
@@ -611,4 +616,25 @@ function mockStatus(): AiStatus {
     hasKey: !!k, keyHint: k ? `…${k.slice(-4)}` : '', model: k ? (groq ? 'openai/gpt-oss-120b' : 'glm-4.7-flash') : null,
     provider: k ? (groq ? 'Groq' : 'Z.ai') : null, hasGroq: !!mockState.aiGroq, hasZai: !!mockState.aiZai,
   };
+}
+
+/** Разработка в браузере: тот же сигнал, что рисует sound.rs (там — Windows) */
+function mockChime(kind: string, volume: number) {
+  try {
+    const ctx = new AudioContext();
+    const t = ctx.currentTime + 0.02;
+    const [tones, dur] = kind === 'remind' ? [[[988, 0], [1318.5, 0.14], [988, 0.42], [1318.5, 0.56]], 0.5] as const : [[[880, 0], [1318.5, 0.16]], 0.6] as const;
+    const peak = Math.max(0.0002, 0.48 * (volume / 100) ** 2);
+    for (const [f, d] of tones) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + d);
+      g.gain.exponentialRampToValueAtTime(peak, t + d + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d + dur);
+      o.connect(g).connect(ctx.destination);
+      o.start(t + d);
+      o.stop(t + d + dur + 0.05);
+    }
+    setTimeout(() => void ctx.close(), 1600);
+  } catch { /* нет звука */ }
 }

@@ -1,15 +1,17 @@
 <script lang="ts">
   /**
-   * Блокнот: заметки (как Notes на Android) и напоминания. Один и тот же экран — в большом окне
-   * и в окне «Блокнот» меню поверх игры (game = true: компактнее, без хлебных крошек).
+   * Заметки (как Notes на Android) или напоминания (section). Один и тот же экран — в большом окне
+   * и в окнах «Заметки» / «Напоминания» меню поверх игры (game = true: компактнее, без хлебных крошек).
    */
   import { tick, untrack } from 'svelte';
   import Icon from './Icon.svelte';
+  import { app } from '../state.svelte';
   import { notebook, NOTE_COLORS, TEMPLATES, agoText, colorHex, paperHex, leftText, nextAt, TAGS, tagOf, pieces, plain, FORMATS, type Fmt, type Note, type Reminder, type ReminderKind } from '../notes.svelte';
 
-  let { game = false, initialTab = 'notes' }: { game?: boolean; initialTab?: 'notes' | 'reminders' } = $props();
+  let { game = false, section = 'notes' }: { game?: boolean; section?: 'notes' | 'reminders' } = $props();
 
-  let tab = $state<'notes' | 'reminders'>(untrack(() => initialTab));
+  // Заметки и напоминания — два отдельных раздела «Инструментов» (04.12.2026: «это две разные функции»)
+  const tab = $derived(section);
   /** Варианты вида заметок для выбора владельцем (03.12.2026): a — стикеры, b — список и страница, c — плитки.
    *  При разработке — game.html / ?nv=a|b|c */
   const NV = (import.meta.env.DEV && new URLSearchParams(location.search).get('nv')) || 'd';
@@ -215,20 +217,21 @@
 </script>
 
 <section class="notebook v-{NV}" class:game>
-  {#if !game}<nav class="crumbs" aria-label="Где вы"><span>Инструменты</span><Icon name="chevron" size={13} /><span class="here">Блокнот</span></nav>{/if}
+  {#if !game}<nav class="crumbs" aria-label="Где вы"><span>Инструменты</span><Icon name="chevron" size={13} /><span class="here">{tab === 'notes' ? 'Заметки' : 'Напоминания'}</span></nav>{/if}
 
-  <header class="head">
-    {#if !game}
+  {#if !game}
+    <header class="head">
       <div class="ttl">
-        <h1>Блокнот</h1>
-        <p>{notesWord(notebook.notes.length)}{#if activeReminders}{' · '}{activeReminders} {activeReminders === 1 ? 'напоминание' : activeReminders < 5 ? 'напоминания' : 'напоминаний'} ждут{/if}</p>
+        {#if tab === 'notes'}
+          <h1>Заметки</h1>
+          <p>{notesWord(notebook.notes.length)}</p>
+        {:else}
+          <h1>Напоминания</h1>
+          <p>{#if activeReminders}{activeReminders} {activeReminders === 1 ? 'напоминание ждёт' : 'напоминания ждут'.replace('напоминания', activeReminders < 5 ? 'напоминания' : 'напоминаний')}{:else}Сейчас ничего не ждёт{/if}</p>
+        {/if}
       </div>
-    {/if}
-    <div class="tabs" role="tablist" aria-label="Раздел блокнота">
-      <button role="tab" aria-selected={tab === 'notes'} class:on={tab === 'notes'} onclick={() => (tab = 'notes')}><Icon name="note" size={16} />Заметки</button>
-      <button role="tab" aria-selected={tab === 'reminders'} class:on={tab === 'reminders'} onclick={() => (tab = 'reminders')}><Icon name="bell" size={16} />Напоминания{#if activeReminders}<span class="count">{activeReminders}</span>{/if}</button>
-    </div>
-  </header>
+    </header>
+  {/if}
 
   {#if tab === 'notes'}
     <div class="bar">
@@ -257,7 +260,7 @@
                 </span>
                 <span class="nr-side">
                   <span>{agoText(n.updated, notebook.now).replace('сегодня, ', '')}</span>
-                  {#if n.overGame}<span class="ingame sm" title="Висит поверх игры"><Icon name="pin" size={11} /></span>{/if}
+                  {#if app.isNotePinned(n.id)}<span class="ingame sm" title="Висит поверх игры"><Icon name="pin" size={11} /></span>{/if}
                 </span>
               </button>
             </li>
@@ -278,11 +281,11 @@
               <div class="cw">
               <button class="card" style:--nc={colorHex(n.color)} style:--paper={paperHex(n.color)} class:tinted={n.color !== 'none'} class:bare={!n.title} onclick={() => (openId = n.id)}>
 
-                {#if n.title || (NV !== 'd' && n.overGame) || (NV === 'd' && n.top)}
+                {#if n.title || (NV !== 'd' && app.isNotePinned(n.id)) || (NV === 'd' && n.top)}
                   <span class="c-top">
                     {#if n.title}<b class="c-title">{n.title}</b>{/if}
                     {#if NV === 'd' && n.top}<span class="star" title="Закреплена наверху"><Icon name="star" size={14} /></span>{/if}
-                    {#if NV !== 'd' && n.overGame}<span class="ingame" title="Висит окном поверх игры"><Icon name="pin" size={12} />В игре</span>{/if}
+                    {#if NV !== 'd' && app.isNotePinned(n.id)}<span class="ingame" title="Висит окном поверх игры"><Icon name="pin" size={12} />В игре</span>{/if}
                   </span>
                 {/if}
                 {#if n.kind === 'text'}
@@ -307,8 +310,8 @@
                 </span>
               </button>
               {#if NV === 'd'}
-                <button class="pinbtn" class:on={n.overGame} onclick={() => notebook.update(n.id, { overGame: !n.overGame })}
-                  title={n.overGame ? 'Убрать с экрана игры' : 'Закрепить поверх игры'} aria-label={n.overGame ? 'Убрать с экрана игры' : 'Закрепить поверх игры'} aria-pressed={n.overGame}><Icon name="pin" size={15} /></button>
+                <button class="pinbtn" class:on={app.isNotePinned(n.id)} onclick={(e) => { e.stopPropagation(); void app.toggleNotePin(n.id, n.title); }}
+                  title={app.isNotePinned(n.id) ? 'Убрать с экрана игры' : 'Закрепить поверх игры'} aria-label={app.isNotePinned(n.id) ? 'Убрать с экрана игры' : 'Закрепить поверх игры'} aria-pressed={app.isNotePinned(n.id)}><Icon name="pin" size={15} /></button>
               {/if}
               </div>
             {/each}
@@ -404,7 +407,7 @@
     <div class="e-head">
       <input bind:this={titleField} class="e-title" type="text" value={open.title} oninput={(e) => set({ title: e.currentTarget.value })} placeholder="Заголовок" maxlength="80" />
       <button class="tg" class:on={open.top} aria-pressed={open.top} onclick={() => set({ top: !open.top })} title={open.top ? 'Убрать из закреплённых' : 'Закрепить наверху списка'}><Icon name="star" size={17} /></button>
-      <button class="tg" class:on={open.overGame} aria-pressed={open.overGame} onclick={() => set({ overGame: !open.overGame })} title={open.overGame ? 'Убрать с экрана игры' : 'Закрепить поверх игры'}><Icon name="pin" size={17} /></button>
+      <button class="tg" class:on={app.isNotePinned(open.id)} aria-pressed={app.isNotePinned(open.id)} onclick={() => void app.toggleNotePin(open!.id, open!.title)} title={app.isNotePinned(open.id) ? 'Убрать с экрана игры' : 'Закрепить поверх игры'}><Icon name="pin" size={17} /></button>
     </div>
 
     {#if open.kind === 'text'}
@@ -443,7 +446,7 @@
         {/each}
       {/if}
       <span class="grow"></span>
-      <button class="tool del" onclick={() => { notebook.remove(open!.id); openId = null; }} title="Удалить заметку" aria-label="Удалить заметку"><Icon name="trash" size={17} /></button>
+      <button class="tool del" onclick={() => { if (app.isNotePinned(open!.id)) void app.toggleNotePin(open!.id, ''); notebook.remove(open!.id); openId = null; }} title="Удалить заметку" aria-label="Удалить заметку"><Icon name="trash" size={17} /></button>
       {#if !inline}<button class="done-btn" onclick={close}>Готово</button>{/if}
       {#if fmtTip}<span class="tip" role="status">Сначала выделите текст в заметке</span>{/if}
     </div>

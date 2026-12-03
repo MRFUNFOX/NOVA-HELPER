@@ -1,5 +1,6 @@
 <script lang="ts">
   import { notebook } from '../notes.svelte';
+  import { untrack } from 'svelte';
   import Icon from './Icon.svelte';
   import Logo from './Logo.svelte';
   import { app, docCategory, formatDate, type Section } from '../state.svelte';
@@ -34,7 +35,18 @@
     return () => ro.disconnect();
   });
 
-  function go(view: 'changes' | 'settings' | 'buyers' | 'calc' | 'admin' | 'notes') {
+  // «Инструменты» — раскрывающийся список (04.12.2026). Открыт по умолчанию, состояние помнит.
+  const TOOLS_KEY = 'nova.toolsOpen';
+  let toolsOpen = $state((() => { try { return localStorage.getItem(TOOLS_KEY) !== '0'; } catch { return true; } })());
+  function toggleTools() {
+    toolsOpen = !toolsOpen;
+    try { localStorage.setItem(TOOLS_KEY, toolsOpen ? '1' : '0'); } catch { /* нет места */ }
+  }
+  const activeReminders = $derived(notebook.reminders.filter((r) => r.on && !r.fired).length);
+  // Открыли инструмент не из меню (поиск, уведомление) — список раскрывается сам
+  $effect(() => { const k = app.view.kind; if (['buyers', 'calc', 'notes', 'reminders'].includes(k)) untrack(() => { if (!toolsOpen) toolsOpen = true; }); });
+
+  function go(view: 'changes' | 'settings' | 'buyers' | 'calc' | 'admin' | 'notes' | 'reminders') {
     app.view = { kind: view };
     app.sidebarOpen = false;
   }
@@ -98,28 +110,43 @@
     </button>
 
     {#if app.buyersEnabled || app.calcEnabled || app.notesEnabled}
-      {#if !rail}<p class="caption gap">Инструменты</p>{:else}<div class="divider"></div>{/if}
+      {#if !rail}
+        <button class="group" class:shut={!toolsOpen} aria-expanded={toolsOpen} onclick={toggleTools}>
+          <span class="ico"><Icon name="tools" size={19} /></span>
+          <span class="label">Инструменты</span>
+          {#if !toolsOpen && activeReminders}<span class="badge yellow" title="Активных напоминаний">{activeReminders}</span>{/if}
+          <span class="chev"><Icon name="chevron" size={14} /></span>
+        </button>
+      {:else}<div class="divider"></div>{/if}
     {/if}
-    {#if app.buyersEnabled}
-      <button class="item" class:active={app.view.kind === 'buyers'} onclick={() => go('buyers')} title={rail ? 'Скупщики' : undefined}>
-        <span class="ico"><Icon name="chartline" size={19} />{#if rail && prices.pinned.size}<span class="dot-badge yellow"></span>{/if}</span>
-        {#if !rail}
-          <span class="label">Скупщики</span>
-          {#if prices.pinned.size}<span class="badge yellow" title="Окон с ценами на экране">{prices.pinned.size}</span>{/if}
+    {#if toolsOpen || rail}
+      <div class="kids" class:rail>
+        {#if app.buyersEnabled}
+          <button class="item" class:active={app.view.kind === 'buyers'} onclick={() => go('buyers')} title={rail ? 'Скупщики' : undefined}>
+            <span class="ico"><Icon name="chartline" size={19} />{#if rail && prices.pinned.size}<span class="dot-badge yellow"></span>{/if}</span>
+            {#if !rail}
+              <span class="label">Скупщики</span>
+              {#if prices.pinned.size}<span class="badge yellow" title="Окон с ценами на экране">{prices.pinned.size}</span>{/if}
+            {/if}
+          </button>
         {/if}
-      </button>
-    {/if}
-    {#if app.calcEnabled}
-      <button class="item" class:active={app.view.kind === 'calc'} onclick={() => go('calc')} title={rail ? 'Калькулятор прибыли' : undefined}>
-        <span class="ico"><Icon name="calc" size={19} /></span>
-        {#if !rail}<span class="label">Калькулятор</span><span class="badge yellow" title="Экспериментально: функция в разработке">β</span>{/if}
-      </button>
-    {/if}
-    {#if app.notesEnabled}
-      <button class="item" class:active={app.view.kind === 'notes'} onclick={() => go('notes')} title={rail ? 'Блокнот' : undefined}>
-        <span class="ico"><Icon name="note" size={19} /></span>
-        {#if !rail}<span class="label">Блокнот</span>{#if notebook.reminders.some((r) => r.on && !r.fired)}<span class="badge yellow" title="Активных напоминаний">{notebook.reminders.filter((r) => r.on && !r.fired).length}</span>{/if}{/if}
-      </button>
+        {#if app.calcEnabled}
+          <button class="item" class:active={app.view.kind === 'calc'} onclick={() => go('calc')} title={rail ? 'Калькулятор прибыли' : undefined}>
+            <span class="ico"><Icon name="calc" size={19} /></span>
+            {#if !rail}<span class="label">Калькулятор</span><span class="badge yellow" title="Экспериментально: функция в разработке">β</span>{/if}
+          </button>
+        {/if}
+        {#if app.notesEnabled}
+          <button class="item" class:active={app.view.kind === 'notes'} onclick={() => go('notes')} title={rail ? 'Заметки' : undefined}>
+            <span class="ico"><Icon name="note" size={19} /></span>
+            {#if !rail}<span class="label">Заметки</span>{/if}
+          </button>
+          <button class="item" class:active={app.view.kind === 'reminders'} onclick={() => go('reminders')} title={rail ? 'Напоминания' : undefined}>
+            <span class="ico"><Icon name="bell" size={19} />{#if rail && activeReminders}<span class="dot-badge yellow"></span>{/if}</span>
+            {#if !rail}<span class="label">Напоминания</span>{#if activeReminders}<span class="badge yellow" title="Активных напоминаний">{activeReminders}</span>{/if}{/if}
+          </button>
+        {/if}
+      </div>
     {/if}
   </div>
 
@@ -203,6 +230,15 @@
   .scroll > :global(*) { flex-shrink: 0; }
   .caption { margin: 10px 10px 6px; font-size: var(--fs-xs); font-weight: 600; color: var(--text-muted); }
   .caption.gap { margin-top: 18px; }
+  .group { display: flex; align-items: center; gap: 10px; width: 100%; height: 40px; margin-top: 14px; padding: 0 10px; border: 0; border-radius: 10px; background: none;
+    font: inherit; font-size: var(--fs-sm); font-weight: 700; color: var(--text); cursor: pointer; text-align: left; }
+  .group:hover { background: var(--surface); }
+  .group .ico { display: grid; place-items: center; width: 20px; color: var(--text-dim); }
+  .group .label { flex: 1; }
+  .group .chev { display: grid; color: var(--text-muted); transform: rotate(90deg); transition: transform .18s ease; }
+  .group.shut .chev { transform: rotate(0); }
+  .kids:not(.rail) { position: relative; margin-left: 19px; padding-left: 8px; border-left: 1px solid var(--border); }
+  .kids:not(.rail) .item { width: calc(100% - 0px); }
   .row-cap { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
   .row-cap span { overflow: hidden; text-overflow: ellipsis; }
   .caption .change { margin-left: auto; padding: 0 2px; font: inherit; font-weight: 600; color: var(--text-muted); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }

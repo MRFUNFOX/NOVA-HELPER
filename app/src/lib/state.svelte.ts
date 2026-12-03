@@ -4,7 +4,7 @@ import { buildIndex, search, type Hit, type Index } from './search';
 import type { IconName } from './components/Icon.svelte';
 import { PUBLIC } from './features';
 import { learn } from './learn.svelte';
-import { PIN_LIMIT, pinFrom, sameContent, type Pin } from './pins';
+import { PIN_LIMIT, notePin, pinFrom, sameContent, type Pin } from './pins';
 import { changeCount } from './moves';
 import { reportError, used } from './stats';
 import { SERVER_KEY, docServer, serverById } from './servers';
@@ -19,6 +19,7 @@ export type View =
   | { kind: 'calc' }
   /** Блокнот: заметки и напоминания */
   | { kind: 'notes' }
+  | { kind: 'reminders' }
   | { kind: 'settings' }
   /** «Управление»: доводы игроков, разъяснения, команда — только после скрытого входа */
   | { kind: 'admin' };
@@ -288,6 +289,25 @@ class AppState {
     } catch (err) { this.notify(String(err), 'error'); }
   }
 
+  /** Заметка висит окном поверх игры. Источник правды — список окон программы (04.12.2026: в 0.9.11
+   *  отметка в самой заметке и список окон расходились, и закрепление пропадало) */
+  isNotePinned(id: string) { return this.pins.some((p) => p.kind === 'note' && p.note?.id === id); }
+  async toggleNotePin(id: string, title: string) {
+    const was = this.pins.find((p) => p.kind === 'note' && p.note?.id === id);
+    if (was) {
+      await backend.pinsRemove(was.key).catch(() => {});
+      this.pins = this.pins.filter((p) => p !== was);
+      return;
+    }
+    const next = [...this.pins, notePin(id, title)];
+    try {
+      await backend.pinsSet(next);
+      this.pins = next;
+      used('Блокнот');
+      this.notify(`Заметка закреплена поверх игры. Двигать окна — ${this.editorKey.replaceAll('+', ' + ')}`);
+    } catch (err) { this.notify(String(err), 'error'); }
+  }
+
   /** После обновления правил: тексты закреплённых пунктов — свежие, удалённые с форума — открепить */
   async reconcilePins() {
     if (!this.rulePins.length) return;
@@ -393,7 +413,7 @@ class AppState {
     if (import.meta.env.DEV) {
       const p = new URLSearchParams(location.search);
       if (p.get('q')) this.query = p.get('q')!;
-      if (p.get('view') === 'changes' || p.get('view') === 'settings' || p.get('view') === 'buyers' || p.get('view') === 'admin' || p.get('view') === 'calc' || p.get('view') === 'notes') this.view = { kind: p.get('view') as 'changes' };
+      if (p.get('view') === 'changes' || p.get('view') === 'settings' || p.get('view') === 'buyers' || p.get('view') === 'admin' || p.get('view') === 'calc' || p.get('view') === 'notes' || p.get('view') === 'reminders') this.view = { kind: p.get('view') as 'changes' };
       if (p.get('doc')) { const d = this.db.docs.find((x) => x.title.includes(p.get('doc')!)); if (d) this.open(d.id, this.index.entries.find((e) => e.doc.id === d.id && e.node.number === p.get('focus'))?.node.id); }
       if (p.has('laws')) this.setSection('laws');
       if (p.has('ai')) this.aiOpen = true;

@@ -1,11 +1,13 @@
 <script lang="ts">
   import { serverById } from '../servers';
+  import { sound, SOUNDS } from '../sound.svelte';
   import Icon from './Icon.svelte';
   import HotkeyField from './HotkeyField.svelte';
   import { app, formatDate } from '../state.svelte';
   import { backend, checkAppUpdate, type HintMode } from '../backend';
   import { ai } from '../ai.svelte';
   import { PUBLIC, checkDevCode } from '../features';
+
   import { learn, LearnError } from '../learn.svelte';
 
   let autostart = $state<boolean | null>(null);
@@ -106,6 +108,8 @@
       else appCheck = 'latest';
     } catch { appCheck = 'error'; }
   }
+  // Звуки — только у включённых функций
+  const sounds = $derived(SOUNDS.filter((x) => (x.id === 'remind' ? app.notesEnabled : app.buyersEnabled)));
 </script>
 
 <div class="settings">
@@ -243,6 +247,24 @@
   </section>
   {/if}
 
+  {#if sounds.length}
+  <section>
+    <h2>Звук</h2>
+    <p class="hint">Громкость сигналов программы. Ползунок до упора влево — без звука.</p>
+    <div class="vols">
+      {#each sounds as s (s.id)}
+        <div class="vol">
+          <div class="vl"><p class="value">{s.label}</p><p class="hint">{s.sub}</p></div>
+          <input type="range" min="0" max="100" step="5" value={sound.volume[s.id]} style="--p: {sound.volume[s.id]}%"
+            oninput={(e) => sound.set(s.id, +e.currentTarget.value)} onchange={() => sound.play(s.id)} aria-label="Громкость: {s.label}" />
+          <span class="pct">{sound.volume[s.id] ? `${sound.volume[s.id]}%` : 'Выкл.'}</span>
+          <button class="btn sm ghost" disabled={!sound.volume[s.id]} onclick={() => sound.play(s.id)} title="Послушать" aria-label="Послушать: {s.label}"><Icon name="speaker" size={15} /></button>
+        </div>
+      {/each}
+    </div>
+  </section>
+  {/if}
+
   {#if app.hasLaws}
   <section>
     <h2>Сервер</h2>
@@ -354,6 +376,17 @@
   .hint.after { margin: 8px 0 0; }
   .warn { display: flex; gap: 9px; margin: 0; padding: 10px 12px; border-radius: var(--radius); background: var(--orange-tint); font-size: var(--fs-xs); line-height: 1.5; color: var(--text-dim); }
   .warn :global(svg) { flex-shrink: 0; margin-top: 1px; color: var(--orange); }
+  .vols { display: grid; gap: 4px; }
+  .vol { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(120px, 220px) 46px auto; align-items: center; gap: 12px; padding: 8px 0; }
+  .vol + .vol { border-top: 1px solid var(--border); }
+  .vol .value { margin: 0; }
+  .vol .hint { margin: 0; }
+  .pct { font-size: var(--fs-xs); font-weight: 700; color: var(--text-dim); text-align: right; font-variant-numeric: tabular-nums; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 999px; cursor: pointer;
+    background: linear-gradient(90deg, var(--accent) var(--p), var(--surface-3) var(--p)); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--text); border: 3px solid var(--accent); box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+  input[type=range]:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+  @container (max-width: 520px) { .vol { grid-template-columns: 1fr 46px auto; } .vol .vl { grid-column: 1 / -1; } }
   .row { display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap; }
   .value { margin: 4px 0 2px; font-size: var(--fs-sm); font-weight: 700; }
   .row .hint { margin: 0; }

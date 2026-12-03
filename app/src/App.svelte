@@ -12,30 +12,15 @@
   import ServerPick from './lib/components/ServerPick.svelte';
   import NotesView from './lib/components/NotesView.svelte';
   import { notebook } from './lib/notes.svelte';
-  import { notePin } from './lib/pins';
+  import { sound } from './lib/sound.svelte';
   // Часы напоминаний — в главном окне (оно живёт всё время, пока программа запущена)
   // Сработало напоминание — показать окно плашки (оно само читает, что показывать, и звенит)
-  notebook.onRing = () => void backend.remindShow().catch(() => {});
+  notebook.onRing = (list) => {
+    void backend.remindShow($state.snapshot(notebook.ringing)).catch(() => {});
+    if (list.some((r) => !r.missedAt)) sound.play('remind');
+  };
+  void backend.on('notebook-tick', () => notebook.tick());
   notebook.start(true);
-  // Заметки «поверх игры» ↔ окна поверх игры. Открепили крестиком в редакторе окон — снять булавку и у заметки.
-  let notePins = new Set<string>();
-  $effect(() => {
-    if (!app.pinsEnabled || !app.notesEnabled) return;
-    const want = notebook.notes.filter((n) => n.overGame);
-    const have = new Set(app.pins.filter((p) => p.kind === 'note').map((p) => p.note!.id));
-    untrack(() => {
-      for (const id of notePins) if (!have.has(id) && want.some((n) => n.id === id)) notebook.update(id, { overGame: false });
-      const wantNow = notebook.notes.filter((n) => n.overGame);
-      const next = [...app.pins.filter((p) => p.kind !== 'note' || wantNow.some((n) => n.id === p.note?.id)),
-        ...wantNow.filter((n) => !have.has(n.id)).map((n) => notePin(n.id, n.title))];
-      notePins = new Set(wantNow.map((n) => n.id));
-      if (next.length !== app.pins.length || next.some((p, i) => p.key !== app.pins[i]?.key)) {
-        app.pins = next;
-        void backend.pinsSet(next).catch(() => {});
-      }
-    });
-    void want;
-  });
   import SettingsView from './lib/components/SettingsView.svelte';
   import BuyersView from './lib/components/BuyersView.svelte';
   import { initAskGame } from './lib/askGame';
@@ -145,7 +130,8 @@
     if (v === 'changes') used('Что изменилось');
     else if (v === 'buyers') used('Скупщики');
     else if (v === 'calc') used('Калькулятор');
-    else if (v === 'notes') used('Блокнот');
+    else if (v === 'notes') used('Заметки');
+    else if (v === 'reminders') used('Напоминания');
     else if (v === 'settings') used('Настройки');
     else if (v === 'doc' || v === 'category' || v === 'home') used(app.section === 'laws' ? 'Законы' : 'Правила');
   });
@@ -246,7 +232,9 @@
                 {:else if app.view.kind === 'buyers' && app.buyersEnabled}
                   <BuyersView />
                 {:else if app.view.kind === 'notes' && app.notesEnabled}
-                  <NotesView />
+                  <NotesView section="notes" />
+                {:else if app.view.kind === 'reminders' && app.notesEnabled}
+                  {#key 'reminders'}<NotesView section="reminders" />{/key}
                 {:else if app.view.kind === 'calc' && app.calcEnabled}
                   <CalcView page />
                 {:else if app.view.kind === 'changes'}

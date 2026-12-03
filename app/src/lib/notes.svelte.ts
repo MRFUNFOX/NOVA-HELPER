@@ -180,7 +180,7 @@ class Notebook {
   /** Сработавшие напоминания, которые сейчас показаны */
   ringing = $state<Ringing[]>(read(RINGING, []));
   /** Главное окно: что делать, когда сработало (показать окно плашки) */
-  onRing: (() => void) | null = null;
+  onRing: ((list: Ringing[]) => void) | null = null;
 
   sorted = $derived([...this.notes].sort((a, b) => Number(b.top) - Number(a.top) || b.updated - a.updated));
   upcoming = $derived([...this.reminders].sort((a, b) => Number(b.on && !b.fired) - Number(a.on && !a.fired) || a.next - b.next));
@@ -248,6 +248,9 @@ class Notebook {
     return r.kind === 'in' ? Date.now() + (r.minutes ?? 30) * 60e3 : nextAt(r.time ?? '20:00', r.msk);
   }
 
+  /** Будильник от программы (главное окно в трее «спит», его таймеры опаздывают) */
+  tick() { this.now = Date.now(); this.check(); }
+
   private check() {
     const now = Date.now();
     const due = this.reminders.filter((r) => r.on && !r.fired && r.next <= now);
@@ -264,14 +267,14 @@ class Notebook {
     const ids = new Set(list.map((r) => r.id));
     this.ringing = [...this.ringing.filter((r) => !ids.has(r.id)), ...list].slice(-4);
     write(RINGING, this.ringing);
-    this.onRing?.();
+    this.onRing?.(list);
   }
 
   /** Запуск программы: что сработало, пока она была выключена — показать «Пропущено» (решение владельца 03.12.2026) */
   private catchUp() {
     const now = Date.now();
     const missed = this.reminders.filter((r) => r.on && !r.fired && r.next < now - 60e3);
-    if (!missed.length) { if (this.ringing.length) this.onRing?.(); return; }
+    if (!missed.length) { if (this.ringing.length) this.onRing?.([]); return; }
     this.reminders = this.reminders.map((r) => (!missed.includes(r) ? r : r.kind === 'daily' ? { ...r, next: nextAt(r.time ?? '20:00', r.msk, now), start: now } : { ...r, fired: true }));
     this.saveReminders();
     // Показать чуть позже: главное окно должно успеть подписать onRing

@@ -10,6 +10,7 @@ import { backend } from './backend';
 import { BUYER_LIMIT, type Pin } from './pins';
 import { buyerKey, buyerPin, nextCheckIn, PRICES_URL, rowsOf, type PricesFile, type Row } from './prices';
 import { reportError, used } from './stats';
+import { sound } from './sound.svelte';
 
 const read = <T,>(key: string, fallback: T): T => {
   try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
@@ -46,7 +47,6 @@ class Prices {
   /** «товар@время», для которых цель уже сработала — звук только на новые */
   private reached = new Set<string>();
   private seeded = false;
-  private audio: AudioContext | null = null;
   /** Меню поверх игры — второе окно программы: звук цели играет только основное окно */
   quiet = false;
   /** Сколько окон с ценами сейчас открыто в этом окне программы (раздел или окно «Скупщики» в меню поверх игры) */
@@ -56,7 +56,6 @@ class Prices {
   start() {
     if (this.running) return;
     this.running = true;
-    this.unlockAudioOnGesture();
     this.ticker = setInterval(() => (this.now = Date.now()), 30e3);
     // Гайд: третий шаг — игрок открыл редактор окон
     void backend.on('pins-editor', (open) => { if (open && this.running && !this.guide.editor) this.setGuide({ editor: true }); });
@@ -208,38 +207,8 @@ class Prices {
     if (fresh.length && this.sound && !this.quiet) this.chime();
   }
 
-  /** Короткий сигнал из двух нот. Без файлов — звук рисуется прямо в программе. */
-  chime() {
-    try {
-      this.audio ??= new AudioContext();
-      const ctx = this.audio;
-      void ctx.resume();
-      const t = ctx.currentTime + 0.02;
-      for (const [f, d] of [[880, 0], [1318.5, 0.16]] as const) {
-        const o = ctx.createOscillator();
-        const g = ctx.createGain();
-        o.type = 'sine';
-        o.frequency.value = f;
-        g.gain.setValueAtTime(0.0001, t + d);
-        g.gain.exponentialRampToValueAtTime(0.3, t + d + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.6);
-        o.connect(g).connect(ctx.destination);
-        o.start(t + d);
-        o.stop(t + d + 0.65);
-      }
-    } catch { /* звук не поддерживается — молча */ }
-  }
-
-  /** Браузерный движок разрешает звук после первого клика по программе — заранее «будим» его */
-  private unlockAudioOnGesture() {
-    const unlock = () => {
-      try { this.audio ??= new AudioContext(); void this.audio.resume(); } catch { /* нет звука */ }
-      window.removeEventListener('pointerdown', unlock, true);
-      window.removeEventListener('keydown', unlock, true);
-    };
-    window.addEventListener('pointerdown', unlock, true);
-    window.addEventListener('keydown', unlock, true);
-  }
+  /** Сигнал цели (играет программа через Windows, громкость — Настройки → «Звук») */
+  chime() { sound.play('buyers'); }
 
   // ── Гайд «Начни за 3 шага» ──
 
