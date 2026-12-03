@@ -161,13 +161,14 @@
             {#each sec.list as n (n.id)}
               {@const items = filled(n)}
               {@const done = items.filter((i) => i.done).length}
+              <div class="cw">
               <button class="card" style:--nc={colorHex(n.color)} style:--paper={paperHex(n.color)} class:tinted={n.color !== 'none'} class:bare={!n.title} onclick={() => (openId = n.id)}>
 
-                {#if n.title || n.overGame || (NV === 'd' && n.top)}
+                {#if n.title || (NV !== 'd' && n.overGame) || (NV === 'd' && n.top)}
                   <span class="c-top">
                     {#if n.title}<b class="c-title">{n.title}</b>{/if}
                     {#if NV === 'd' && n.top}<span class="star" title="Закреплена наверху"><Icon name="star" size={14} /></span>{/if}
-                    {#if n.overGame}<span class="ingame" title="Висит окном поверх игры"><Icon name="pin" size={12} />В игре</span>{/if}
+                    {#if NV !== 'd' && n.overGame}<span class="ingame" title="Висит окном поверх игры"><Icon name="pin" size={12} />В игре</span>{/if}
                   </span>
                 {/if}
                 {#if n.kind === 'text'}
@@ -191,6 +192,11 @@
                   {/if}
                 </span>
               </button>
+              {#if NV === 'd'}
+                <button class="pinbtn" class:on={n.overGame} onclick={() => notebook.update(n.id, { overGame: !n.overGame })}
+                  title={n.overGame ? 'Убрать с экрана игры' : 'Закрепить поверх игры'} aria-label={n.overGame ? 'Убрать с экрана игры' : 'Закрепить поверх игры'} aria-pressed={n.overGame}><Icon name="pin" size={15} /></button>
+              {/if}
+              </div>
             {/each}
           </div>
         {/if}
@@ -287,6 +293,9 @@
     </div>
     {#if open.kind === 'text'}
       <textarea class="e-text" value={open.text} oninput={(e) => set({ text: e.currentTarget.value })} placeholder="Заметка…" rows="8"></textarea>
+      {#if NV === 'd'}
+        <p class="e-smart">Подсветится само: <span class="plate"><small>SAN ANDREAS</small>NV 4821</span> <b class="money">$25 000</b> <span class="nick">Ivan_Petrov</span> <span class="phone"><Icon name="phone" size={12} />555-0192</span></p>
+      {/if}
     {:else}
       <ul class="items">
         {#each open.items as it, i (it.id)}
@@ -522,6 +531,17 @@
   .etag.on { background: var(--dc); border-color: transparent; color: #121212; }
   .etag.on :global(svg) { color: #121212; }
   .v-d .e-foot { flex-wrap: wrap; row-gap: 10px; }
+
+  .cw { position: relative; break-inside: avoid; margin: 0 0 12px; }
+  .v-d .cw .card { margin: 0; }
+  .v-d .c-top { padding-right: 34px; }
+  .pinbtn { position: absolute; top: 12px; right: 10px; display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-muted); opacity: 0; cursor: pointer; transition: background .15s var(--ease), color .15s var(--ease), opacity .15s var(--ease); }
+  .cw:hover .pinbtn, .pinbtn:focus-visible, .pinbtn.on { opacity: 1; }
+  .pinbtn:hover { background: var(--surface-2); color: var(--text); }
+  .pinbtn.on { background: var(--accent); color: var(--on-accent); }
+  .pinbtn.on:hover { background: var(--accent-soft); color: var(--on-accent); }
+  .c-top .star { margin-left: auto; }
+  .e-smart { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-xs); color: var(--text-muted); font-weight: 600; }
 
   /* ── Вариант A: стикеры — заметки как цветная бумага ── */
   .v-a .card { background: var(--paper); border-color: transparent; color: #1b1a17; box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 14px 30px -18px rgba(0, 0, 0, .9); border-radius: 6px 6px 18px 6px; }
