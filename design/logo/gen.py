@@ -6,14 +6,14 @@
 Делает:
   mark.svg, icon.svg  — вектор (100×100)
   icon-1024.png       — источник для `npx tauri icon`
-  ico/NN.png          — иконки 16–256 px; до 48 px звезда выровнена по пикселям (иначе на панели задач
-                        и в трее тонкие лучи размываются)
+  ico/NN.png          — иконки 16–256 px, все из вектора с обычным сглаживанием (03.12.2026: отсечка по
+                        пикселям давала «лесенку» — «Чёткий, но не пиксельный»)
   ../../app/src-tauri/icons/icon.ico и 32x32.png — собираются из ico/NN.png
 
 Запуск (нужны python3 + Pillow и rsvg-convert):
   cd design/logo && python3 gen.py
   cd ../../app && npx tauri icon ../design/logo/icon-1024.png && rm -rf src-tauri/icons/android src-tauri/icons/ios
-  cd ../design/logo && python3 gen.py --ico     # после tauri icon: заменить .ico и 32x32 на выровненные
+  cd ../design/logo && python3 gen.py --ico     # после tauri icon: заменить .ico, 32x32 и 64x64
 """
 import io, math, os, subprocess, sys
 from PIL import Image, ImageDraw
