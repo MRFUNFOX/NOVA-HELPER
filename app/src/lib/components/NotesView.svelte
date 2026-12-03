@@ -234,7 +234,7 @@
               {@const items = filled(n)}
               {@const done = items.filter((i) => i.done).length}
               <div class="cw">
-              <button class="card" style:--nc={colorHex(n.color)} style:--paper={paperHex(n.color)} class:tinted={n.color !== 'none'} class:bare={!n.title} onclick={() => (openId = n.id)}>
+              <button class="card" style:--nc={NV === 'd' ? undefined : colorHex(n.color)} style:--paper={paperHex(n.color)} class:tinted={NV !== 'd' && n.color !== 'none'} class:bare={!n.title} onclick={() => (openId = n.id)}>
 
                 {#if n.title || (NV !== 'd' && n.overGame) || (NV === 'd' && n.top)}
                   <span class="c-top">
@@ -368,7 +368,7 @@
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <div class="e-text e-rich" bind:this={rich} contenteditable="true" role="textbox" tabindex="0" aria-multiline="true" aria-label="Текст заметки" data-ph="Заметка…"
           oninput={syncRich} onkeydown={richKey} onpaste={richPaste} onclick={richClick}></div>
-        <p class="e-smart"><Icon name="info" size={14} />Выделите текст — появится меню: номер авто, телефон, сумма, ник. Суммы с $ и ники Имя_Фамилия выделяются сами.</p>
+        <p class="e-smart"><Icon name="info" size={14} />Выделите текст и выберите формат внизу. Нажмите на плашку — формат снимется. Суммы с $ и ники Имя_Фамилия выделяются сами.</p>
       {:else}
         <textarea class="e-text" value={open.text} oninput={(e) => set({ text: e.currentTarget.value })} placeholder="Заметка…" rows="8"></textarea>
       {/if}
@@ -385,13 +385,14 @@
     {/if}
     {#if open.overGame}<p class="e-note"><Icon name="pin" size={14} />Заметка висит окном поверх игры. Двигать — {'Alt + Shift + Z'}.</p>{/if}
     <div class="e-foot">
-      {#if NV === 'd'}
-      <div class="e-tags" role="radiogroup" aria-label="Тема">
-        {#each TAGS as tg (tg.id)}
-          <button role="radio" aria-checked={tagOf(open).id === tg.id} class="etag" class:on={tagOf(open).id === tg.id} style:--dc={colorHex(tg.color)} onclick={() => set({ tag: tg.id, color: tg.color })} title={tg.label}><Icon name={tg.icon} size={14} /><span>{tg.label}</span></button>
+      {#if NV === 'd' && open.kind === 'text'}
+      <div class="e-fmt" role="toolbar" aria-label="Формат выделенного текста">
+        {#each FORMATS as f (f.id)}
+          <button class="etag" disabled={!menu} onmousedown={(e) => { e.preventDefault(); applyFmt(f.id); }} title={menu ? `Сделать выделенное: ${f.label.toLowerCase()}` : 'Сначала выделите текст в заметке'}><Icon name={f.icon} size={14} /><span>{f.label}</span></button>
         {/each}
       </div>
-      {:else}
+      {/if}
+      {#if NV !== 'd'}
       <div class="e-colors" role="radiogroup" aria-label="Цвет">
         {#each NOTE_COLORS as c (c.id)}
           <button role="radio" aria-checked={open.color === c.id} class="dot" class:on={open.color === c.id} class:none={c.id === 'none'} style:--dc={c.hex} title={c.label} aria-label={c.label} onclick={() => set({ color: c.id })}></button>
@@ -405,18 +406,11 @@
   {/if}
 {/snippet}
 
-{#if menu && open}
-  <div class="fmenu" style:left="{menu.x}px" style:top="{menu.y}px" role="toolbar" aria-label="Формат">
-    {#each FORMATS as f (f.id)}
-      <button onmousedown={(e) => { e.preventDefault(); applyFmt(f.id); }}><Icon name={f.icon} size={15} />{f.label}</button>
-    {/each}
-  </div>
-{/if}
 
 {#if open && !pane}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="scrim" onclick={close}></div>
-  <div class="editor" role="dialog" aria-label="Заметка" style:--nc={colorHex(open.color)} class:tinted={open.color !== 'none'}
+  <div class="editor" role="dialog" aria-label="Заметка" style:--nc={NV === 'd' ? undefined : colorHex(open.color)} class:tinted={NV !== 'd' && open.color !== 'none'}
     onkeydown={(e) => e.key === 'Escape' && close()} tabindex="-1">
     {@render editorUI(false)}
   </div>
@@ -608,7 +602,12 @@
   .nick { display: inline-flex; align-items: center; height: 21px; padding: 0 7px; border-radius: 6px; background: var(--surface-3); color: var(--text); font-weight: 700; font-size: 12.5px; vertical-align: 1px; }
   .phone { display: inline-flex; align-items: center; gap: 4px; height: 21px; padding: 0 7px; border-radius: 6px; background: var(--info-tint); color: var(--info); font-weight: 700; font-size: 12.5px; font-variant-numeric: tabular-nums; vertical-align: 1px; }
   .v-d .card.bare .c-body { font-size: var(--fs-sm); font-weight: 500; color: var(--text-dim); }
-  .e-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .e-tags, .e-fmt { display: flex; flex-wrap: wrap; gap: 6px; }
+  .etag:disabled { opacity: .45; cursor: default; }
+  .etag:not(:disabled):hover { border-color: var(--accent-line); color: var(--text); }
+  .e-fmt .etag :global(svg) { color: var(--accent); }
+  .e-fmt { flex-wrap: nowrap; gap: 4px; }
+  .e-fmt .etag { height: 34px; padding: 0 10px; gap: 5px; }
   .etag { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--border-strong); background: none; color: var(--text-dim); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
   .etag :global(svg) { color: var(--dc); }
   .etag:hover { color: var(--text); }
