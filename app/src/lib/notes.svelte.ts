@@ -37,20 +37,32 @@ export const TAGS: { id: NoteTag; label: string; icon: IconName; color: NoteColo
 ];
 export const tagOf = (n: { tag?: NoteTag }) => TAGS.find((t) => t.id === n.tag) ?? TAGS[0]!;
 
-/** Кусочки текста заметки: номера машин, суммы, ники и телефоны подсвечиваются по-игровому */
-export type Piece = { t: 'text' | 'plate' | 'money' | 'nick' | 'phone'; v: string };
-const SMART = /(\$\s?\d[\d\s.,]*\d|\$\d)|(\b[A-Z]{2}[\s-]?\d{3,4}\b)|(\b[A-Z][a-z]+_[A-Z][a-z]+\b)|(\b\d{3}-\d{4}\b)/g;
+/** Форматы, которые игрок ставит сам: выделил текст → меню (03.12.2026: «небольшое меню, где можно выбрать
+ *  форматирование» — номера машин и телефонов на NOVA бывают разные, угадывать их ненадёжно).
+ *  В тексте заметки хранится как ⟦plate|NV 4821⟧. Деньги ($…) и ники Имя_Фамилия подсвечиваются и сами. */
+export type Fmt = 'plate' | 'phone' | 'money' | 'nick';
+export const FORMATS: { id: Fmt; label: string; icon: IconName }[] = [
+  { id: 'plate', label: 'Номер авто', icon: 'car' },
+  { id: 'phone', label: 'Телефон', icon: 'phone' },
+  { id: 'money', label: 'Сумма', icon: 'coin' },
+  { id: 'nick', label: 'Ник', icon: 'idcard' },
+];
+export type Piece = { t: 'text' | Fmt; v: string; marked?: boolean };
+const SMART = /⟦(plate|phone|money|nick)\|([^⟧]*)⟧|(\$\s?\d[\d\s.,]*\d|\$\d)|(\b[A-Z][a-z]+_[A-Z][a-z]+\b)/g;
 export function pieces(s: string): Piece[] {
   const out: Piece[] = [];
   let last = 0;
   for (const m of s.matchAll(SMART)) {
     if (m.index! > last) out.push({ t: 'text', v: s.slice(last, m.index) });
-    out.push({ t: m[1] ? 'money' : m[2] ? 'plate' : m[3] ? 'nick' : 'phone', v: m[0].trim() });
+    if (m[1]) out.push({ t: m[1] as Fmt, v: m[2]!, marked: true });
+    else out.push({ t: m[3] ? 'money' : 'nick', v: m[0].trim() });
     last = m.index! + m[0].length;
   }
   if (last < s.length) out.push({ t: 'text', v: s.slice(last) });
   return out;
 }
+/** Текст без разметки — для поиска и превью */
+export const plain = (s: string) => s.replace(/⟦\w+\|([^⟧]*)⟧/g, '$1');
 
 export interface CheckItem { id: string; text: string; done: boolean }
 

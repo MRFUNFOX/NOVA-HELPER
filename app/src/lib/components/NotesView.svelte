@@ -5,7 +5,7 @@
    */
   import { tick, untrack } from 'svelte';
   import Icon from './Icon.svelte';
-  import { notebook, NOTE_COLORS, TEMPLATES, agoText, colorHex, paperHex, leftText, TAGS, tagOf, pieces, type Note, type Reminder, type ReminderKind } from '../notes.svelte';
+  import { notebook, NOTE_COLORS, TEMPLATES, agoText, colorHex, paperHex, leftText, TAGS, tagOf, pieces, plain, FORMATS, type Fmt, type Note, type Reminder, type ReminderKind } from '../notes.svelte';
 
   let { game = false, initialTab = 'notes' }: { game?: boolean; initialTab?: 'notes' | 'reminders' } = $props();
 
@@ -16,6 +16,78 @@
   const pane = $derived(NV === 'b' && !game);
   // В виде «список и страница» всегда открыта какая-то заметка
   $effect(() => { if (pane && tab === 'notes' && !openId && notebook.sorted[0]) untrack(() => (openId = notebook.sorted[0]!.id)); });
+  // ── Текст с форматами: поле, где номера/телефоны/суммы/ники видны плашками ──
+  let rich: HTMLDivElement | undefined = $state();
+  let richFor = '';
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const chip = (k: string, v: string) => `<span class="fmt fmt-${k}" contenteditable="false" data-k="${k}" title="Нажмите, чтобы убрать формат">${k === 'plate' ? '<small>SAN ANDREAS</small>' : ''}<b>${esc(v)}</b></span>`;
+  const toHtml = (s: string) => pieces(s).map((pc) => (pc.marked ? chip(pc.t, pc.v) : esc(pc.v))).join('');
+  // Открыли другую заметку — заполнить поле (при наборе не трогаем, иначе курсор прыгает)
+  $effect(() => { if (!openId) richFor = ''; });
+  $effect(() => {
+    if (!rich || !open || open.kind !== 'text') return;
+    if (richFor === open.id) return;
+    richFor = open.id;
+    rich.innerHTML = toHtml(open.text);
+  });
+  function serialize(el: HTMLElement): string {
+    let out = '';
+    const walk = (n: Node) => {
+      for (const c of n.childNodes) {
+        if (c.nodeType === 3) out += c.textContent ?? '';
+        else if (c instanceof HTMLElement) {
+          if (c.dataset.k) out += `⟦${c.dataset.k}|${c.querySelector('b')?.textContent ?? c.textContent}⟧`;
+          else if (c.tagName === 'BR') out += '\n';
+          else { if (out && !out.endsWith('\n')) out += '\n'; walk(c); }
+        }
+      }
+    };
+    walk(el);
+    return out.replace(/\n$/, '');
+  }
+  const syncRich = () => rich && set({ text: serialize(rich) });
+  function richKey(e: KeyboardEvent) {
+    if (e.key === 'Enter') { e.preventDefault(); document.execCommand('insertText', false, '\n'); }
+  }
+  function richPaste(e: ClipboardEvent) {
+    e.preventDefault();
+    document.execCommand('insertText', false, e.clipboardData?.getData('text/plain') ?? '');
+  }
+  // Нажали на плашку — убрать формат, оставить текст
+  function richClick(e: MouseEvent) {
+    const c = (e.target as HTMLElement).closest<HTMLElement>('.fmt');
+    if (!c || !rich?.contains(c)) return;
+    c.replaceWith(document.createTextNode(c.querySelector('b')?.textContent ?? ''));
+    syncRich();
+  }
+  /** Меню форматов над выделенным текстом */
+  let menu = $state<{ x: number; y: number } | null>(null);
+  function onSelect() {
+    const sel = getSelection();
+    if (!rich || !sel || sel.isCollapsed || !sel.rangeCount || !rich.contains(sel.anchorNode)) { menu = null; return; }
+    const r = sel.getRangeAt(0).getBoundingClientRect();
+    if (!r.width) { menu = null; return; }
+    menu = { x: r.left + r.width / 2, y: r.top };
+  }
+  $effect(() => { document.addEventListener('selectionchange', onSelect); return () => document.removeEventListener('selectionchange', onSelect); });
+  function applyFmt(k: Fmt) {
+    const sel = getSelection();
+    if (!rich || !sel?.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    const text = range.toString().replace(/\s+/g, ' ').trim();
+    if (!text || !rich.contains(range.commonAncestorContainer)) return;
+    range.deleteContents();
+    const tpl = document.createElement('template');
+    tpl.innerHTML = chip(k, text);
+    const node = tpl.content.firstChild!;
+    range.insertNode(node);
+    const after = document.createTextNode('\u00a0');
+    node.parentNode!.insertBefore(after, node.nextSibling);
+    sel.collapse(after, 1);
+    menu = null;
+    syncRich();
+  }
+
   function pick(id: string) { if (openId && openId !== id) notebook.dropIfEmpty(openId); openId = id; }
   let openId = $state<string | null>(null);
   let query = $state('');
@@ -24,7 +96,7 @@
   const shown = $derived.by(() => {
     const q = query.trim().toLowerCase();
     if (!q) return notebook.sorted;
-    return notebook.sorted.filter((n) => `${n.title} ${n.text} ${n.items.map((i) => i.text).join(' ')}`.toLowerCase().includes(q));
+    return notebook.sorted.filter((n) => `${n.title} ${plain(n.text)} ${n.items.map((i) => i.text).join(' ')}`.toLowerCase().includes(q));
   });
   const activeReminders = $derived(notebook.reminders.filter((r) => r.on && !r.fired).length);
   const topNotes = $derived(shown.filter((n) => n.top));
@@ -138,8 +210,8 @@
             <li>
               <button class="nrow" class:sel={openId === n.id} style:--nc={colorHex(n.color)} class:tinted={n.color !== 'none'} onclick={() => pick(n.id)}>
                 <span class="nr-main">
-                  <b>{#if n.top}<Icon name="star" size={12} />{/if}{n.title || (n.kind === 'text' ? n.text.split('\n')[0] : items[0]?.text) || 'Без названия'}</b>
-                  <small>{#if n.kind === 'list'}{items.filter((i) => i.done).length} из {items.length}{' · '}{/if}{n.kind === 'text' ? (n.title ? n.text.replace(/\n/g, ' ') : n.text.split('\n').slice(1).join(' ')) : items.filter((i) => !i.done).map((i) => i.text).join(', ')}</small>
+                  <b>{#if n.top}<Icon name="star" size={12} />{/if}{n.title || (n.kind === 'text' ? plain(n.text).split('\n')[0] : items[0]?.text) || 'Без названия'}</b>
+                  <small>{#if n.kind === 'list'}{items.filter((i) => i.done).length} из {items.length}{' · '}{/if}{n.kind === 'text' ? (n.title ? plain(n.text).replace(/\n/g, ' ') : plain(n.text).split('\n').slice(1).join(' ')) : items.filter((i) => !i.done).map((i) => i.text).join(', ')}</small>
                 </span>
                 <span class="nr-side">
                   <span>{agoText(n.updated, notebook.now).replace('сегодня, ', '')}</span>
@@ -292,9 +364,13 @@
       <button class="tg" class:on={open.overGame} aria-pressed={open.overGame} onclick={() => set({ overGame: !open.overGame })} title={open.overGame ? 'Убрать из игры' : 'Повесить поверх игры'}><Icon name="pin" size={17} /></button>
     </div>
     {#if open.kind === 'text'}
-      <textarea class="e-text" value={open.text} oninput={(e) => set({ text: e.currentTarget.value })} placeholder="Заметка…" rows="8"></textarea>
       {#if NV === 'd'}
-        <p class="e-smart">Подсветится само: <span class="plate"><small>SAN ANDREAS</small>NV 4821</span> <b class="money">$25 000</b> <span class="nick">Ivan_Petrov</span> <span class="phone"><Icon name="phone" size={12} />555-0192</span></p>
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <div class="e-text e-rich" bind:this={rich} contenteditable="true" role="textbox" tabindex="0" aria-multiline="true" aria-label="Текст заметки" data-ph="Заметка…"
+          oninput={syncRich} onkeydown={richKey} onpaste={richPaste} onclick={richClick}></div>
+        <p class="e-smart"><Icon name="info" size={14} />Выделите текст — появится меню: номер авто, телефон, сумма, ник. Суммы с $ и ники Имя_Фамилия выделяются сами.</p>
+      {:else}
+        <textarea class="e-text" value={open.text} oninput={(e) => set({ text: e.currentTarget.value })} placeholder="Заметка…" rows="8"></textarea>
       {/if}
     {:else}
       <ul class="items">
@@ -328,6 +404,14 @@
     </div>
   {/if}
 {/snippet}
+
+{#if menu && open}
+  <div class="fmenu" style:left="{menu.x}px" style:top="{menu.y}px" role="toolbar" aria-label="Формат">
+    {#each FORMATS as f (f.id)}
+      <button onmousedown={(e) => { e.preventDefault(); applyFmt(f.id); }}><Icon name={f.icon} size={15} />{f.label}</button>
+    {/each}
+  </div>
+{/if}
 
 {#if open && !pane}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -541,7 +625,24 @@
   .pinbtn.on { background: var(--accent); color: var(--on-accent); }
   .pinbtn.on:hover { background: var(--accent-soft); color: var(--on-accent); }
   .c-top .star { margin-left: auto; }
-  .e-smart { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-xs); color: var(--text-muted); font-weight: 600; }
+  .e-smart { margin: 0; display: flex; align-items: flex-start; gap: 8px; line-height: 1.45; font-size: var(--fs-xs); color: var(--text-muted); font-weight: 600; }
+
+  .e-rich { white-space: pre-wrap; word-break: break-word; min-height: 160px; cursor: text; }
+  .e-rich:empty::before { content: attr(data-ph); color: var(--text-muted); }
+  .e-rich :global(.fmt) { cursor: pointer; user-select: all; }
+  .e-rich :global(.fmt:hover) { outline: 1px dashed var(--text-muted); outline-offset: 2px; }
+  .e-rich :global(.fmt-plate) { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 2px; padding: 1px 7px 2px; border-radius: 4px; background: #f4f3ee; color: #1d3a8a; font-weight: 800; font-size: 13px; letter-spacing: .06em; line-height: 1.1; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); }
+  .e-rich :global(.fmt-plate small) { font-family: 'NovaWord', var(--font); font-style: italic; font-size: 5.5px; letter-spacing: .12em; color: #c0392b; font-weight: 900; }
+  .e-rich :global(.fmt-money b) { color: var(--success); font-weight: 800; }
+  .e-rich :global(.fmt-nick) { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 6px; background: var(--surface-3); font-weight: 700; font-size: 13.5px; vertical-align: 1px; }
+  .e-rich :global(.fmt-phone) { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 6px; background: var(--info-tint); color: var(--info); font-weight: 700; font-size: 13.5px; vertical-align: 1px; }
+  .e-smart :global(svg) { flex: none; }
+  .fmenu { position: fixed; z-index: 500; transform: translate(-50%, calc(-100% - 10px)); display: flex; gap: 2px; padding: 4px; border-radius: 12px; background: #0f1012; border: 1px solid var(--border-strong); box-shadow: 0 14px 36px -10px rgba(0, 0, 0, .8); animation: fm .18s var(--ease2) backwards; }
+  @keyframes fm { from { opacity: 0; transform: translate(-50%, calc(-100% - 4px)); } }
+  .fmenu::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; background: #0f1012; border-right: 1px solid var(--border-strong); border-bottom: 1px solid var(--border-strong); transform: translateX(-50%) rotate(45deg); }
+  .fmenu button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .fmenu button:hover { background: var(--surface-2); }
+  .fmenu button :global(svg) { color: var(--accent); }
 
   /* ── Вариант A: стикеры — заметки как цветная бумага ── */
   .v-a .card { background: var(--paper); border-color: transparent; color: #1b1a17; box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 14px 30px -18px rgba(0, 0, 0, .9); border-radius: 6px 6px 18px 6px; }
