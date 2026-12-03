@@ -14,6 +14,8 @@
   import ReminderToast from './lib/components/game/ReminderToast.svelte';
   // Предпросмотр плашки напоминания — только при разработке: game.html?remind
   const REMIND = import.meta.env.DEV && new URLSearchParams(location.search).has('remind');
+  /** ?remind=game (в игре, меню закрыто) | menu (меню открыто) | desk (рабочий стол) | missed */
+  const REMIND_MODE = import.meta.env.DEV ? new URLSearchParams(location.search).get('remind') : '';
   const demo = [{ id: 'demo', text: 'Забрать инвестиции', kind: 'in' as const, minutes: 180, next: 0, on: true }];
   import CalcQuick from './lib/components/game/CalcQuick.svelte';
   import { CALC_W, PIN_W } from './lib/pins';
@@ -342,7 +344,7 @@
   {/if}
 </div>
 
-{#if REMIND}<ReminderToast items={demo} onsnooze={() => {}} ondismiss={() => {}} />{/if}
+{#if REMIND}<ReminderToast items={REMIND_MODE === 'missed' ? [{ ...demo[0]!, missedAt: Date.now() - 95 * 60e3 }] : demo} interactive={REMIND_MODE === 'menu' || REMIND_MODE === 'desk' || REMIND_MODE === 'missed'} corner={REMIND_MODE === 'desk' || REMIND_MODE === 'missed'} hotkey={app.settings?.hotkey ?? 'Alt+Q'} onsnooze={() => {}} ondismiss={() => {}} />{/if}
 <style>
   :global(html), :global(body) { background: transparent !important; overflow: hidden; }
   /* Тонкая тёмная прокрутка, как в программе: подложка у прозрачных окон прозрачная */

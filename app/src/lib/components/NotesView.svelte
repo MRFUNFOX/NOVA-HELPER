@@ -5,7 +5,7 @@
    */
   import { tick, untrack } from 'svelte';
   import Icon from './Icon.svelte';
-  import { notebook, NOTE_COLORS, TEMPLATES, agoText, colorHex, paperHex, leftText, TAGS, tagOf, pieces, plain, FORMATS, type Fmt, type Note, type Reminder, type ReminderKind } from '../notes.svelte';
+  import { notebook, NOTE_COLORS, TEMPLATES, agoText, colorHex, paperHex, leftText, nextAt, TAGS, tagOf, pieces, plain, FORMATS, type Fmt, type Note, type Reminder, type ReminderKind } from '../notes.svelte';
 
   let { game = false, initialTab = 'notes' }: { game?: boolean; initialTab?: 'notes' | 'reminders' } = $props();
 
@@ -186,6 +186,26 @@
     notebook.addReminder({ text: rText.trim(), kind: rKind, minutes: rMinutes, time: rTime, msk: rKind !== 'in' && rMsk });
     rText = '';
   }
+  /** «2000», «20.00», «20 00», «9:5» → «20:00»; strict — только полностью набранное время */
+  function normTime(s: string, strict = false): string {
+    const m = s.replace(/[^0-9]/g, ' ').trim().match(/^(\d{1,2})\s*(\d{2})?$/) ?? s.replace(/\D/g, '').match(/^(\d{1,2})(\d{2})$/);
+    if (!m) return strict ? '' : rTime;
+    const h = Number(m[1]), mm = Number(m[2] ?? 0);
+    if (h > 23 || mm > 59 || (strict && m[2] === undefined)) return strict ? '' : rTime;
+    return `${String(h).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  }
+  /** ЧЧ:ММ по Москве → ЧЧ:ММ по часам компьютера */
+  function localFromMsk(hm: string) {
+    const d = new Date(nextAt(hm, true));
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+  /** «Напомню через 30 мин», «Напомню сегодня в 20:00», «Каждый день в 04:00 МСК» */
+  function summary() {
+    if (rKind === 'in') return `Напомню ${leftText(rMinutes * 60e3)}`;
+    const at = nextAt(rTime, rMsk);
+    const when = `${dayWord(at)} в ${hm(at)}`;
+    return rKind === 'daily' ? `Каждый день в ${rTime}${rMsk ? ' МСК' : ''}` : `Напомню ${when}`;
+  }
   function useTemplate(t: (typeof TEMPLATES)[number]) {
     notebook.addReminder({ text: t.text, kind: t.kind, minutes: t.minutes, time: t.time, msk: t.msk });
   }
@@ -298,16 +318,13 @@
     {/if}
   {:else}
     <div class="composer">
-      <div class="c-row">
-        <label class="rinput"><Icon name="bell" size={17} />
-          <input type="text" bind:value={rText} placeholder="О чём напомнить?" maxlength="120" onkeydown={(e) => e.key === 'Enter' && addReminder()} aria-label="О чём напомнить" />
-        </label>
-        <button class="go" onclick={addReminder} disabled={!rText.trim()}>Напомнить</button>
-      </div>
+      <label class="rinput"><Icon name="bell" size={17} />
+        <input type="text" bind:value={rText} placeholder="О чём напомнить?" maxlength="120" onkeydown={(e) => e.key === 'Enter' && addReminder()} aria-label="О чём напомнить" />
+      </label>
       <div class="c-when">
         <div class="seg" role="radiogroup" aria-label="Когда">
-          <button role="radio" aria-checked={rKind === 'in'} class:on={rKind === 'in'} onclick={() => (rKind = 'in')}>Через</button>
-          <button role="radio" aria-checked={rKind === 'at'} class:on={rKind === 'at'} onclick={() => (rKind = 'at')}>В время</button>
+          <button role="radio" aria-checked={rKind === 'in'} class:on={rKind === 'in'} onclick={() => (rKind = 'in')}>Через время</button>
+          <button role="radio" aria-checked={rKind === 'at'} class:on={rKind === 'at'} onclick={() => (rKind = 'at')}>В точное время</button>
           <button role="radio" aria-checked={rKind === 'daily'} class:on={rKind === 'daily'} onclick={() => (rKind = 'daily')}>Каждый день</button>
         </div>
         {#if rKind === 'in'}
@@ -317,20 +334,23 @@
           </div>
         {:else}
           <div class="opts">
-            <input class="time" type="time" bind:value={rTime} aria-label="Время" />
+            <input class="time" type="text" inputmode="numeric" maxlength="5" value={rTime} onblur={(e) => (e.currentTarget.value = rTime = normTime(e.currentTarget.value))} oninput={(e) => { const v = normTime(e.currentTarget.value, true); if (v) rTime = v; }} placeholder="20:00" aria-label="Время, часы и минуты" />
             <label class="msk"><input type="checkbox" bind:checked={rMsk} /><span class="sw"><i></i></span>по Москве</label>
+            {#if rMsk && localFromMsk(rTime) !== rTime}<span class="conv">это {localFromMsk(rTime)} по вашим часам</span>{/if}
           </div>
         {/if}
       </div>
-      <div class="tpls">
-        {#each TEMPLATES as t (t.label)}
-          <button class="tpl" onclick={() => useTemplate(t)} title="Напомнить: {t.text}">
-            <span class="tpl-ico"><Icon name={t.icon} size={16} /></span>
-            <span class="tpl-txt"><b>{t.label}</b><small>{tplHint(t)}</small></span>
-            <span class="tpl-add"><Icon name="plus" size={14} /></span>
-          </button>
-        {/each}
+      <div class="c-go">
+        <span class="c-sum">{rText.trim() ? summary() : 'Напишите, о чём напомнить'}</span>
+        <button class="go" onclick={addReminder} disabled={!rText.trim()}><Icon name="bell" size={16} />Напомнить</button>
       </div>
+    </div>
+
+    <div class="quick">
+      <span class="q-label">Частые:</span>
+      {#each TEMPLATES as t (t.label)}
+        <button class="qchip" onclick={() => useTemplate(t)} title="Напомнить: {t.text} — {tplHint(t)}"><Icon name={t.icon} size={14} />{t.label}<small>{tplHint(t)}</small></button>
+      {/each}
     </div>
 
     {#if !notebook.reminders.length}
@@ -534,7 +554,6 @@
 
   /* ── Напоминания ── */
   .composer { display: grid; gap: 14px; padding: 16px; border-radius: 18px; background: var(--surface); border: 1px solid var(--border); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .03); }
-  .c-row { display: flex; gap: 10px; }
   .rinput { flex: 1; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; border-radius: 12px; background: var(--bg); border: 1px solid var(--border-strong); color: var(--accent); transition: border-color .15s, box-shadow .15s; }
   .rinput:focus-within { border-color: var(--accent-line); box-shadow: 0 0 0 4px rgba(255, 195, 0, .08); }
   .rinput input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-md); font-weight: 600; outline: none; }
@@ -559,15 +578,6 @@
   .sw i { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--text-dim); transition: transform .2s var(--ease2), background .15s; }
   .msk input:checked + .sw { background: var(--accent); }
   .msk input:checked + .sw i { transform: translateX(12px); background: var(--on-accent); }
-  .tpls { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 8px; padding-top: 14px; border-top: 1px solid var(--border); }
-  .tpl { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
-  .tpl:hover { border-color: var(--accent-line); background: color-mix(in oklab, var(--accent) 5%, var(--bg)); }
-  .tpl-ico { width: 32px; height: 32px; flex: none; border-radius: 9px; display: grid; place-items: center; background: var(--surface-2); color: var(--accent); }
-  .tpl-txt { flex: 1; min-width: 0; display: grid; gap: 1px; }
-  .tpl-txt b { font-size: 12.5px; font-weight: 700; line-height: 1.3; }
-  .tpl-txt small { font-size: 11px; color: var(--text-muted); font-weight: 600; }
-  .tpl-add { color: var(--text-muted); display: grid; opacity: 0; transition: opacity .15s; }
-  .tpl:hover .tpl-add { opacity: 1; color: var(--accent); }
 
   .rems { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   .rems li { --rc: var(--accent); position: relative; overflow: hidden; display: flex; align-items: center; gap: 16px; padding: 14px 14px 16px 18px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); }
@@ -665,6 +675,24 @@
   .tools .done-btn { margin-left: 6px; }
   @container (max-width: 520px) { .tool span { display: none; } }
 
+  .composer { gap: 12px; }
+  .c-go { display: flex; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .c-sum { flex: 1; font-size: var(--fs-sm); color: var(--text-dim); font-weight: 600; }
+  .go { display: inline-flex; align-items: center; gap: 8px; height: 42px; }
+  .conv { font-size: var(--fs-xs); color: var(--text-muted); font-weight: 600; }
+  .quick { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: -2px; }
+  .q-label { font-size: var(--fs-xs); color: var(--text-muted); font-weight: 700; margin-right: 2px; }
+  .qchip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-dim); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+  .qchip :global(svg) { color: var(--accent); }
+  .qchip small { color: var(--text-muted); font-weight: 600; }
+  .qchip:hover { color: var(--text); border-color: var(--accent-line); }
+
+  .time { width: 76px; text-align: center; font-size: 15px; letter-spacing: .02em; }
+  @container (max-width: 560px) {
+    .c-go { flex-direction: column; align-items: stretch; gap: 10px; }
+    .c-sum { text-align: center; }
+  }
+
   /* ── Вариант A: стикеры — заметки как цветная бумага ── */
   .v-a .card { background: var(--paper); border-color: transparent; color: #1b1a17; box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 14px 30px -18px rgba(0, 0, 0, .9); border-radius: 6px 6px 18px 6px; }
   .v-a .card:not(.tinted) { color: var(--text); background: var(--paper); box-shadow: inset 0 0 0 1px var(--border-strong); }
@@ -712,7 +740,6 @@
   @container (max-width: 620px) { .pane { grid-template-columns: 1fr; } .nlist { border-right: 0; border-bottom: 1px solid var(--border); max-height: 240px; } }
 
   @container (max-width: 560px) {
-    .c-row { flex-direction: column; }
     .go { width: 100%; }
     .when { width: 54px; }
     .when b { font-size: 19px; }
