@@ -234,7 +234,7 @@
               {@const items = filled(n)}
               {@const done = items.filter((i) => i.done).length}
               <div class="cw">
-              <button class="card" style:--nc={NV === 'd' ? undefined : colorHex(n.color)} style:--paper={paperHex(n.color)} class:tinted={NV !== 'd' && n.color !== 'none'} class:bare={!n.title} onclick={() => (openId = n.id)}>
+              <button class="card" style:--nc={colorHex(n.color)} style:--paper={paperHex(n.color)} class:tinted={n.color !== 'none'} class:bare={!n.title} onclick={() => (openId = n.id)}>
 
                 {#if n.title || (NV !== 'd' && n.overGame) || (NV === 'd' && n.top)}
                   <span class="c-top">
@@ -384,21 +384,19 @@
       <p class="e-hint">Enter — новый пункт · готово {open.items.filter((x) => x.done).length} из {open.items.length} {plural(open.items.length)}</p>
     {/if}
     {#if open.overGame}<p class="e-note"><Icon name="pin" size={14} />Заметка висит окном поверх игры. Двигать — {'Alt + Shift + Z'}.</p>{/if}
-    <div class="e-foot">
-      {#if NV === 'd' && open.kind === 'text'}
+    {#if NV === 'd' && open.kind === 'text'}
       <div class="e-fmt" role="toolbar" aria-label="Формат выделенного текста">
         {#each FORMATS as f (f.id)}
           <button class="etag" disabled={!menu} onmousedown={(e) => { e.preventDefault(); applyFmt(f.id); }} title={menu ? `Сделать выделенное: ${f.label.toLowerCase()}` : 'Сначала выделите текст в заметке'}><Icon name={f.icon} size={14} /><span>{f.label}</span></button>
         {/each}
       </div>
-      {/if}
-      {#if NV !== 'd'}
+    {/if}
+    <div class="e-foot">
       <div class="e-colors" role="radiogroup" aria-label="Цвет">
         {#each NOTE_COLORS as c (c.id)}
           <button role="radio" aria-checked={open.color === c.id} class="dot" class:on={open.color === c.id} class:none={c.id === 'none'} style:--dc={c.hex} title={c.label} aria-label={c.label} onclick={() => set({ color: c.id })}></button>
         {/each}
       </div>
-      {/if}
       <span class="grow"></span>
       <button class="icon-btn" onclick={() => { notebook.remove(open!.id); openId = null; }} title="Удалить заметку" aria-label="Удалить заметку"><Icon name="trash" size={17} /></button>
       {#if !inline}<button class="done-btn" onclick={close}>Готово</button>{/if}
@@ -410,7 +408,7 @@
 {#if open && !pane}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="scrim" onclick={close}></div>
-  <div class="editor" role="dialog" aria-label="Заметка" style:--nc={NV === 'd' ? undefined : colorHex(open.color)} class:tinted={NV !== 'd' && open.color !== 'none'}
+  <div class="editor" role="dialog" aria-label="Заметка" style:--nc={colorHex(open.color)} class:tinted={open.color !== 'none'}
     onkeydown={(e) => e.key === 'Escape' && close()} tabindex="-1">
     {@render editorUI(false)}
   </div>
