@@ -162,10 +162,11 @@
               {@const items = filled(n)}
               {@const done = items.filter((i) => i.done).length}
               <button class="card" style:--nc={colorHex(n.color)} style:--paper={paperHex(n.color)} class:tinted={n.color !== 'none'} class:bare={!n.title} onclick={() => (openId = n.id)}>
-                {#if NV === 'd'}<span class="theme"><span class="slant"><Icon name={tagOf(n).icon} size={12} />{tagOf(n).label}</span>{#if n.top}<span class="star"><Icon name="star" size={13} /></span>{/if}</span>{/if}
-                {#if n.title || n.overGame}
+
+                {#if n.title || n.overGame || (NV === 'd' && n.top)}
                   <span class="c-top">
                     {#if n.title}<b class="c-title">{n.title}</b>{/if}
+                    {#if NV === 'd' && n.top}<span class="star" title="Закреплена наверху"><Icon name="star" size={14} /></span>{/if}
                     {#if n.overGame}<span class="ingame" title="Висит окном поверх игры"><Icon name="pin" size={12} />В игре</span>{/if}
                   </span>
                 {/if}
@@ -504,7 +505,7 @@
   .theme { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
   .slant { display: inline-flex; align-items: center; gap: 5px; height: 21px; padding: 0 12px 0 9px; font-family: 'NovaWord', var(--font); font-style: italic; font-weight: 900; font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; color: #121212; background: var(--nc); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
   .slant :global(svg) { transform: skewX(-8deg); }
-  .theme .star { color: var(--accent); display: grid; margin-left: auto; }
+  .c-top .star { color: var(--accent); display: grid; flex: none; padding-top: 3px; }
   .v-d .c-top + .c-body, .v-d .c-top + .c-list { margin-top: 0; }
   .smart { display: grid; gap: 6px; white-space: normal; -webkit-line-clamp: unset; line-clamp: unset; }
   .ln { display: block; line-height: 1.6; }
