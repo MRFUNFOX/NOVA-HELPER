@@ -7,6 +7,7 @@ import { learn } from './learn.svelte';
 import { PIN_LIMIT, pinFrom, sameContent, type Pin } from './pins';
 import { changeCount } from './moves';
 import { reportError, used } from './stats';
+import { SERVER_KEY, docServer, serverById } from './servers';
 
 export type View =
   | { kind: 'home' }
@@ -85,7 +86,14 @@ export function shortTitle(t: string): string {
 }
 
 class AppState {
+  /** База как скачана: правила проекта и законы всех серверов */
+  private all: Db = { manifest: null, docs: [], changelogs: [] };
+  /** То, с чем работает программа: правила проекта + законы выбранного сервера (и «Что изменилось» — только по ним) */
   db = $state<Db>({ manifest: null, docs: [], changelogs: [] });
+  /** Выбранный сервер для «Законов» и помощника (id, '' — ещё не выбран). Общий для всех окон программы. */
+  server = $state(readStr('server'));
+  /** Открыт экран выбора сервера (кнопка «сменить» в «Законах» или в Настройках) */
+  pickServer = $state(false);
   index = $state.raw<Index>({ entries: [], byId: new Map() });
   settings = $state<Settings | null>(null);
   view = $state<View>({ kind: 'home' });
@@ -144,9 +152,43 @@ class AppState {
   });
 
   /** Есть ли в базе законы (у старой базы их нет — тогда переключатель разделов не нужен) */
-  hasLaws = $derived(this.db.docs.some((d) => d.scope === 'server'));
+  hasLaws = $state(false);
+  /** Сервер ещё не выбран — раздел «Законы» и помощник по законам сначала просят выбрать */
+  needServer = $derived(this.hasLaws && !serverById(this.server));
   /** Название сервера для подписи раздела законов */
-  serverName = $derived(this.db.manifest?.servers?.find((s) => !s.archived)?.name ?? 'сервера');
+  serverName = $derived(serverById(this.server)?.name ?? 'сервера');
+
+  /** Выбрать сервер: законы и помощник переключаются сразу, во всех окнах программы */
+  setServer(id: string) {
+    if (!serverById(id)) return;
+    const changed = id !== this.server;
+    this.server = id;
+    this.pickServer = false;
+    try { localStorage.setItem(SERVER_KEY, id); } catch { /* хранилище недоступно — выбор живёт до перезапуска */ }
+    if (!changed) return;
+    this.lastView.laws = undefined;
+    this.applyServer();
+    if (this.section === 'laws' && !this.query.trim()) this.open(this.mainDocId('laws'));
+  }
+
+  /** Законы выбранного сервера (и правила проекта) — из всей скачанной базы */
+  private applyServer() {
+    const mine = (x: { serverId?: string; id?: string; docId?: string; scope?: string }) => {
+      const s = docServer(x);
+      return !s || s === this.server;
+    };
+    const all = this.all;
+    const db: Db = {
+      ...all,
+      docs: all.docs.filter(mine),
+      changelogs: all.changelogs.map((c) => ({ ...c, documents: c.documents.filter(mine) })),
+    };
+    this.hasLaws = all.docs.some((d) => d.scope === 'server');
+    this.db = db;
+    this.index = buildIndex(db.docs);
+    // Открыт документ чужого сервера (сменили сервер) — вернуться к главному
+    if (this.view.kind === 'doc' && !this.doc(this.view.docId)) this.view = { kind: 'home' };
+  }
 
   categories = $derived.by(() => this.categoriesOf(this.section));
 
@@ -293,8 +335,8 @@ class AppState {
   doc(id: string) { return this.db.docs.find((d) => d.id === id); }
 
   setDb(db: Db) {
-    this.db = db;
-    this.index = buildIndex(db.docs);
+    this.all = db;
+    this.applyServer();
     this.loaded = true;
   }
 
@@ -304,7 +346,7 @@ class AppState {
     try {
       // Сначала только версия (маленький файл): сами правила — несколько мегабайт, читаем их лишь при изменении
       const now = await backend.dbVersion();
-      const was = this.db.manifest?.generatedAt ?? '';
+      const was = this.all.manifest?.generatedAt ?? '';
       if (now && now === was && this.ready) return;
       const db = await backend.loadDb();
       if ((db.manifest?.generatedAt ?? '') && (db.manifest?.generatedAt !== was || !this.ready)) {
@@ -322,6 +364,8 @@ class AppState {
     this.setDb(db);
     if (this.ready && this.view.kind === 'home') this.open(this.mainDocId());
     backend.on('overlay-shown', () => focusSearch());
+    // Сервер выбрали в другом окне программы (меню в игре или большое окно) — переключиться и здесь
+    window.addEventListener('storage', (e) => { if (e.key === SERVER_KEY && e.newValue && e.newValue !== this.server && serverById(e.newValue)) this.setServer(e.newValue); });
     if (!quiet) backend.on('check-updates', () => this.analyze(true));
     backend.on('settings-changed', (s) => { this.settings = s as Settings; if (this.settings?.editorHotkey) this.editorKey = this.settings.editorHotkey; });
     // Слой окон сообщает об откреплении крестиком
@@ -358,13 +402,16 @@ class AppState {
     const main = section === 'laws'
       ? docs.find((d) => /уголовный\s+кодекс/i.test(d.title))
       : docs.find((d) => /общие правила проекта/i.test(d.title));
-    return (main ?? docs[0] ?? this.db.docs[0])?.id ?? '';
+    return (main ?? docs[0] ?? (section === 'laws' ? undefined : this.db.docs[0]))?.id ?? '';
   }
 
   /** Переключить раздел меню и открыть последний документ в нём */
   setSection(section: Section) {
+    if (section !== 'laws') this.pickServer = false;
     if (section === this.section && this.view.kind === 'doc') return;
     this.section = section;
+    // Сервер ещё не выбран (или нет его законов) — App покажет выбор; документ не открываем
+    if (section === 'laws' && !this.mainDocId('laws')) { this.view = { kind: 'home' }; return; }
     // Во время поиска только меняем, где искать, — результаты сразу пересчитаются
     if (this.query.trim()) return;
     const last = this.lastView[section];
@@ -377,6 +424,7 @@ class AppState {
   openCategory(category: string) {
     const group = this.categories.find((c) => c.category === category);
     if (!group) return;
+    this.pickServer = false;
     if (group.docs.length === 1) { this.open(group.docs[0]!.id); return; }
     this.view = { kind: 'category', section: this.section, category };
     this.lastView[this.section] = this.view;
@@ -470,6 +518,7 @@ class AppState {
   }
 
   open(docId: string, focus?: string) {
+    this.pickServer = false;
     if (this.view.kind !== 'doc' || this.view.docId !== docId) this.filter = 'all';
     const d = this.doc(docId);
     if (d) { this.section = sectionOf(d); this.lastView[this.section] = { kind: 'doc', docId }; }

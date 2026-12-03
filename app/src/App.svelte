@@ -9,6 +9,7 @@
   import SearchResults from './lib/components/SearchResults.svelte';
   import Changes from './lib/components/Changes.svelte';
   import CategoryView from './lib/components/CategoryView.svelte';
+  import ServerPick from './lib/components/ServerPick.svelte';
   import SettingsView from './lib/components/SettingsView.svelte';
   import BuyersView from './lib/components/BuyersView.svelte';
   import { initAskGame } from './lib/askGame';
@@ -221,6 +222,17 @@
                   <CalcView page />
                 {:else if app.view.kind === 'changes'}
                   <Changes />
+                {:else if app.section === 'laws' && (app.needServer || app.pickServer)}
+                  <ServerPick />
+                {:else if app.section === 'laws' && !app.categories.length}
+                  <div class="empty">
+                    <div class="card">
+                      <span class="empty-ico"><Icon name="scale" size={22} /></span>
+                      <h1>Законы {app.serverName} скоро появятся</h1>
+                      <p>Законы этого сервера ещё не добавлены в программу. Они скачаются сами, как только появятся. Правила проекта уже работают.</p>
+                      <button class="btn" onclick={() => (app.pickServer = true)}>Сменить сервер</button>
+                    </div>
+                  </div>
                 {:else if app.view.kind === 'category'}
                   <CategoryView category={app.view.category} />
                 {:else if currentDoc}

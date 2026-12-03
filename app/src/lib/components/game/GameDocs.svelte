@@ -3,6 +3,7 @@
   // У каждого окна свой открытый документ: оба окна могут быть открыты одновременно.
   import Icon from '../Icon.svelte';
   import DocView from '../DocView.svelte';
+  import ServerPick from '../ServerPick.svelte';
   import { app, sectionOf, shortTitle, type Section } from '../../state.svelte';
   import { search } from '../../search';
 
@@ -26,12 +27,16 @@
   }
 </script>
 
+{#if law && (app.needServer || app.pickServer)}
+<div class="pickwrap"><ServerPick where="game" /></div>
+{:else}
 <div class="docs">
   <nav class="tree" aria-label={law ? 'Разделы законов' : 'Разделы правил'}>
     <label class="find">
       <Icon name="search" size={15} />
       <input type="search" bind:value={query} placeholder={law ? 'Поиск по законам: «ук 12.1»…' : 'Поиск по правилам: «дм», «4.1»…'} aria-label={law ? 'Поиск по законам' : 'Поиск по правилам'} />
     </label>
+    {#if law}<button class="server" onclick={() => (app.pickServer = true)} title="Выбрать другой сервер">Законы сервера {app.serverName} · <u>сменить</u></button>{/if}
     <div class="list">
       {#each groups as g (g.category)}
         {#if g.docs.length === 1}
@@ -73,7 +78,12 @@
   </div>
 </div>
 
+{/if}
 <style>
+  .pickwrap { height: 100%; overflow: auto; }
+  .server { all: unset; cursor: pointer; display: block; margin: 2px 4px 6px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+  .server:hover { color: var(--text); }
+  .server u { text-underline-offset: 2px; }
   .docs { flex: 1; min-height: 0; display: flex; }
   .tree { width: 250px; flex-shrink: 0; display: flex; flex-direction: column; border-right: 1px solid var(--border); min-height: 0; }
   .find { display: flex; align-items: center; gap: 8px; margin: 10px; height: 38px; padding: 0 10px; border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text-muted); }

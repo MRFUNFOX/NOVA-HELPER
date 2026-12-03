@@ -7,6 +7,7 @@
   import { ai, answerText, otherScope, pieces, sourceLabel, SCOPES, type NoteSource, type Source, type Turn } from '../ai.svelte';
   import type { Section } from '../state.svelte';
   import ModelPicker from './ModelPicker.svelte';
+  import ServerPick from './ServerPick.svelte';
   import { ease, ms } from '../motion';
   import { dayLabel, people, searchHistory, type HistItem } from '../aiExtras';
   import { learn } from '../learn.svelte';
@@ -98,6 +99,8 @@
 
   function send(text = input, sure = false, as?: Section) {
     if (!text.trim() || ai.busy) return;
+    // По законам — только когда выбран сервер: сначала выбор (он виден в панели), вопрос остаётся в поле
+    if ((as ?? scope) === 'laws' && app.needServer) { if (as) ai.setScope('laws'); return; }
     if (ai.confirmSend && !sure && text === input) { confirming = true; return; }
     confirming = false;
     view = 'chat';
@@ -177,7 +180,9 @@
     </div>
   {:else}
     <div class="body" bind:this={list}>
-      {#if !ai.turns.length}
+      {#if scope === 'laws' && app.needServer}
+        <ServerPick where="panel" />
+      {:else if !ai.turns.length}
         <p class="lead">{scope === 'laws' ? 'Спросите своими словами — помощник ответит по законам штата и покажет статьи, на которые опирается.' : 'Спросите своими словами — помощник ответит по правилам проекта и покажет пункты, на которые опирается.'}</p>
         <div class="examples">
           {#each examples as q (q)}<button onclick={() => send(q, true)}>{q}</button>{/each}

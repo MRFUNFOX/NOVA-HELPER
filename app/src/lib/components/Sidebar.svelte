@@ -62,7 +62,13 @@
   {/if}
 
   <div class="scroll" class:more bind:this={scroller} onscroll={measure}>
-    {#if !rail}<p class="caption">{app.section === 'laws' ? `Законы сервера ${app.serverName}` : 'Правила проекта'}</p>{/if}
+    {#if !rail}
+      {#if app.section === 'laws' && !app.needServer}
+        <p class="caption row-cap"><span>Законы {app.serverName}</span><button class="change" onclick={() => { app.pickServer = true; app.sidebarOpen = false; }} title="Выбрать другой сервер">сменить</button></p>
+      {:else}
+        <p class="caption">{app.section === 'laws' ? 'Законы сервера' : 'Правила проекта'}</p>
+      {/if}
+    {/if}
 
     {#if !app.loaded}
       {#each [70, 55, 82, 60, 74] as w, i (i)}
@@ -190,6 +196,10 @@
   .scroll > :global(*) { flex-shrink: 0; }
   .caption { margin: 10px 10px 6px; font-size: var(--fs-xs); font-weight: 600; color: var(--text-muted); }
   .caption.gap { margin-top: 18px; }
+  .row-cap { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+  .row-cap span { overflow: hidden; text-overflow: ellipsis; }
+  .caption .change { margin-left: auto; padding: 0 2px; font: inherit; font-weight: 600; color: var(--text-muted); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .caption .change:hover { color: var(--accent); }
   .divider { width: 28px; height: 1px; background: var(--border); margin: 10px 0; }
 
   button { border: 0; background: transparent; text-align: left; }
