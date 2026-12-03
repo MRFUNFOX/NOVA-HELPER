@@ -5,7 +5,7 @@
    */
   import { tick, untrack } from 'svelte';
   import Icon from './Icon.svelte';
-  import { notebook, NOTE_COLORS, TEMPLATES, colorHex, leftText, whenText, type Note, type ReminderKind } from '../notes.svelte';
+  import { notebook, NOTE_COLORS, TEMPLATES, agoText, colorHex, leftText, type Note, type Reminder, type ReminderKind } from '../notes.svelte';
 
   let { game = false, initialTab = 'notes' }: { game?: boolean; initialTab?: 'notes' | 'reminders' } = $props();
 
@@ -20,6 +20,22 @@
     return notebook.sorted.filter((n) => `${n.title} ${n.text} ${n.items.map((i) => i.text).join(' ')}`.toLowerCase().includes(q));
   });
   const activeReminders = $derived(notebook.reminders.filter((r) => r.on && !r.fired).length);
+  const topNotes = $derived(shown.filter((n) => n.top));
+  const restNotes = $derived(shown.filter((n) => !n.top));
+  const live = $derived(notebook.upcoming.filter((r) => r.on && !r.fired));
+  const idle = $derived(notebook.upcoming.filter((r) => !r.on || r.fired));
+
+  const filled = (n: Note) => n.items.filter((i) => i.text.trim());
+  const hm = (at: number) => { const d = new Date(at); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  function dayWord(at: number) {
+    const d = new Date(at), n = new Date(notebook.now);
+    const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const diff = Math.round((day(d) - day(n)) / 864e5);
+    return diff === 0 ? 'сегодня' : diff === 1 ? 'завтра' : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+  }
+  /** Сколько прошло от постановки до срабатывания, 0–1 */
+  const progress = (r: Reminder) => (r.start && r.next > r.start ? Math.min(1, Math.max(0, (notebook.now - r.start) / (r.next - r.start))) : 0);
+  const notesWord = (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'заметка' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'заметки' : 'заметок'}`;
 
   let titleField: HTMLInputElement | undefined = $state();
   async function create(kind: 'text' | 'list') {
@@ -77,109 +93,151 @@
 <section class="notebook" class:game>
   {#if !game}<nav class="crumbs" aria-label="Где вы"><span>Инструменты</span><Icon name="chevron" size={13} /><span class="here">Блокнот</span></nav>{/if}
 
-  <div class="head">
-    {#if !game}<h1>Блокнот</h1>{/if}
-    <div class="segmented" role="tablist" aria-label="Раздел блокнота">
-      <button role="tab" aria-selected={tab === 'notes'} class:on={tab === 'notes'} onclick={() => (tab = 'notes')}><Icon name="note" size={15} />Заметки</button>
-      <button role="tab" aria-selected={tab === 'reminders'} class:on={tab === 'reminders'} onclick={() => (tab = 'reminders')}><Icon name="bell" size={15} />Напоминания{#if activeReminders}<span class="count">{activeReminders}</span>{/if}</button>
+  <header class="head">
+    {#if !game}
+      <div class="ttl">
+        <h1>Блокнот</h1>
+        <p>{notesWord(notebook.notes.length)}{#if activeReminders}{' · '}{activeReminders} {activeReminders === 1 ? 'напоминание' : activeReminders < 5 ? 'напоминания' : 'напоминаний'} ждут{/if}</p>
+      </div>
+    {/if}
+    <div class="tabs" role="tablist" aria-label="Раздел блокнота">
+      <button role="tab" aria-selected={tab === 'notes'} class:on={tab === 'notes'} onclick={() => (tab = 'notes')}><Icon name="note" size={16} />Заметки</button>
+      <button role="tab" aria-selected={tab === 'reminders'} class:on={tab === 'reminders'} onclick={() => (tab = 'reminders')}><Icon name="bell" size={16} />Напоминания{#if activeReminders}<span class="count">{activeReminders}</span>{/if}</button>
     </div>
-  </div>
+  </header>
 
   {#if tab === 'notes'}
     <div class="bar">
-      <label class="find"><Icon name="search" size={15} /><input type="search" bind:value={query} placeholder="Найти в заметках" aria-label="Найти в заметках" /></label>
-      <button class="btn primary" onclick={() => create('text')}><Icon name="plus" size={16} />Заметка</button>
-      <button class="btn" onclick={() => create('list')}><Icon name="checklist" size={16} />Список</button>
+      <label class="find"><Icon name="search" size={16} /><input type="search" bind:value={query} placeholder="Найти в заметках" aria-label="Найти в заметках" /></label>
+      <div class="make">
+        <button class="mk main" onclick={() => create('text')}><Icon name="plus" size={16} />Заметка</button>
+        <button class="mk" onclick={() => create('list')} title="Новый список с галочками"><Icon name="checklist" size={16} />Список</button>
+      </div>
     </div>
 
     {#if !notebook.notes.length}
       <div class="empty">
-        <span class="empty-ico"><Icon name="note" size={22} /></span>
+        <span class="empty-ico"><Icon name="note" size={24} /></span>
         <h2>Здесь будут ваши заметки</h2>
         <p>Номер дома, номер машины, телефон знакомого, кто сколько должен — запишите, чтобы не держать в голове. Любую заметку можно повесить окном поверх игры.</p>
       </div>
     {:else if !shown.length}
       <p class="muted">Ничего не нашлось по «{query}».</p>
     {:else}
-      <div class="grid">
-        {#each shown as n (n.id)}
-          <button class="card" style:--nc={colorHex(n.color)} class:tinted={n.color !== 'none'} onclick={() => (openId = n.id)}>
-            <span class="marks">
-              {#if n.top}<span title="Сверху"><Icon name="star" size={13} /></span>{/if}
-              {#if n.overGame}<span class="over" title="Поверх игры"><Icon name="pin" size={13} /></span>{/if}
-            </span>
-            {#if n.title}<b class="t">{n.title}</b>{/if}
-            {#if n.kind === 'text'}
-              {#if n.text}<span class="body">{n.text}</span>{/if}
-            {:else}
-              <ul class="mini">
-                {#each n.items.filter((i) => i.text).slice(0, 6) as i (i.id)}
-                  <li class:done={i.done}><span class="box">{#if i.done}<Icon name="check" size={10} />{/if}</span>{i.text}</li>
-                {/each}
-              </ul>
-              {#if n.items.filter((i) => i.text).length > 6}<span class="more">ещё {n.items.filter((i) => i.text).length - 6}</span>{/if}
-            {/if}
-          </button>
-        {/each}
-      </div>
+      {#each [{ key: 'top', label: 'Закреплённые', list: topNotes }, { key: 'rest', label: topNotes.length ? 'Остальные' : '', list: restNotes }] as sec (sec.key)}
+        {#if sec.list.length}
+          {#if sec.label}<p class="sec">{#if sec.key === 'top'}<Icon name="star" size={13} />{/if}{sec.label}</p>{/if}
+          <div class="grid">
+            {#each sec.list as n (n.id)}
+              {@const items = filled(n)}
+              {@const done = items.filter((i) => i.done).length}
+              <button class="card" style:--nc={colorHex(n.color)} class:tinted={n.color !== 'none'} class:bare={!n.title} onclick={() => (openId = n.id)}>
+                {#if n.title || n.overGame}
+                  <span class="c-top">
+                    {#if n.title}<b class="c-title">{n.title}</b>{/if}
+                    {#if n.overGame}<span class="ingame" title="Висит окном поверх игры"><Icon name="pin" size={12} />В игре</span>{/if}
+                  </span>
+                {/if}
+                {#if n.kind === 'text'}
+                  {#if n.text}<span class="c-body">{n.text}</span>{/if}
+                {:else}
+                  <ul class="c-list">
+                    {#each items.slice(0, 6) as i (i.id)}
+                      <li class:done={i.done}><span class="tick">{#if i.done}<Icon name="check" size={11} />{/if}</span><span>{i.text}</span></li>
+                    {/each}
+                  </ul>
+                  {#if items.length > 6}<span class="c-more">и ещё {items.length - 6}</span>{/if}
+                {/if}
+                <span class="c-foot">
+                  <span>{agoText(n.updated, notebook.now)}</span>
+                  {#if n.kind === 'list' && items.length}
+                    <span class="prog"><i style:width="{(done / items.length) * 100}%"></i></span><span class="num">{done}/{items.length}</span>
+                  {/if}
+                </span>
+              </button>
+            {/each}
+          </div>
+        {/if}
+      {/each}
     {/if}
   {:else}
-    <div class="new">
-      <input class="rtext" type="text" bind:value={rText} placeholder="О чём напомнить? Например: забрать машину со штрафстоянки" maxlength="120"
-        onkeydown={(e) => e.key === 'Enter' && addReminder()} aria-label="О чём напомнить" />
-      <div class="when">
-        <div class="segmented sm" role="radiogroup" aria-label="Когда">
+    <div class="composer">
+      <div class="c-row">
+        <label class="rinput"><Icon name="bell" size={17} />
+          <input type="text" bind:value={rText} placeholder="О чём напомнить?" maxlength="120" onkeydown={(e) => e.key === 'Enter' && addReminder()} aria-label="О чём напомнить" />
+        </label>
+        <button class="go" onclick={addReminder} disabled={!rText.trim()}>Напомнить</button>
+      </div>
+      <div class="c-when">
+        <div class="seg" role="radiogroup" aria-label="Когда">
           <button role="radio" aria-checked={rKind === 'in'} class:on={rKind === 'in'} onclick={() => (rKind = 'in')}>Через</button>
           <button role="radio" aria-checked={rKind === 'at'} class:on={rKind === 'at'} onclick={() => (rKind = 'at')}>В время</button>
           <button role="radio" aria-checked={rKind === 'daily'} class:on={rKind === 'daily'} onclick={() => (rKind = 'daily')}>Каждый день</button>
         </div>
         {#if rKind === 'in'}
-          <div class="chips">
-            {#each QUICK as m (m)}<button class="chip" class:on={rMinutes === m} onclick={() => (rMinutes = m)}>{m >= 60 ? `${m / 60} ч` : `${m} мин`}</button>{/each}
-            <label class="minutes"><input type="number" min="1" max="1440" bind:value={rMinutes} aria-label="Минут" /><span>мин</span></label>
+          <div class="opts">
+            {#each QUICK as m (m)}<button class="opt" class:on={rMinutes === m} onclick={() => (rMinutes = m)}>{m >= 60 ? `${m / 60} ч` : `${m} мин`}</button>{/each}
+            <label class="mins"><input type="number" min="1" max="1440" bind:value={rMinutes} aria-label="Минут" />мин</label>
           </div>
         {:else}
-          <div class="chips">
+          <div class="opts">
             <input class="time" type="time" bind:value={rTime} aria-label="Время" />
-            <label class="msk"><input type="checkbox" bind:checked={rMsk} />по Москве</label>
+            <label class="msk"><input type="checkbox" bind:checked={rMsk} /><span class="sw"><i></i></span>по Москве</label>
           </div>
         {/if}
-        <button class="btn primary add" onclick={addReminder} disabled={!rText.trim()}><Icon name="bell" size={16} />Напомнить</button>
       </div>
-      <div class="tpl">
-        <span class="tpl-label">Быстро:</span>
+      <div class="tpls">
         {#each TEMPLATES as t (t.label)}
-          <button class="chip ghost" onclick={() => useTemplate(t)} title="{t.text} — {tplHint(t)}">{t.label}<small>{tplHint(t)}</small></button>
+          <button class="tpl" onclick={() => useTemplate(t)} title="Напомнить: {t.text}">
+            <span class="tpl-ico"><Icon name={t.icon} size={16} /></span>
+            <span class="tpl-txt"><b>{t.label}</b><small>{tplHint(t)}</small></span>
+            <span class="tpl-add"><Icon name="plus" size={14} /></span>
+          </button>
         {/each}
       </div>
     </div>
 
     {#if !notebook.reminders.length}
       <div class="empty">
-        <span class="empty-ico"><Icon name="bell" size={22} /></span>
+        <span class="empty-ico"><Icon name="bell" size={24} /></span>
         <h2>Напоминаний пока нет</h2>
         <p>Когда придёт время, программа покажет плашку прямо поверх игры и коротко прозвенит. Если игра не запущена — уведомление Windows.</p>
       </div>
     {:else}
-      <ul class="rems">
-        {#each notebook.upcoming as r (r.id)}
-          {@const live = r.on && !r.fired}
-          <li class:off={!live}>
-            <span class="r-ico" class:daily={r.kind === 'daily'}><Icon name={r.kind === 'daily' ? 'repeat' : 'clock'} size={17} /></span>
-            <span class="r-main">
-              <b>{r.text}</b>
-              <small>
-                {#if r.fired}Сработало
-                {:else if !r.on}Выключено
-                {:else}{whenText(r.next, notebook.now)}{r.msk ? ` (${r.time} МСК)` : ''} · {leftText(r.next - notebook.now)}{/if}
-                {#if r.kind === 'daily'} · каждый день{/if}
-              </small>
-            </span>
-            <button class="switch" role="switch" aria-checked={live} aria-label={live ? 'Выключить' : 'Включить'} onclick={() => notebook.toggle(r.id)} title={r.fired ? 'Запустить снова' : live ? 'Выключить' : 'Включить'}><i></i></button>
-            <button class="del" onclick={() => notebook.removeReminder(r.id)} aria-label="Удалить" title="Удалить"><Icon name="trash" size={16} /></button>
-          </li>
-        {/each}
-      </ul>
+      {#if live.length}
+        <p class="sec">Скоро</p>
+        <ul class="rems">
+          {#each live as r (r.id)}
+            <li class:daily={r.kind === 'daily'} style:--p={progress(r)}>
+              <span class="when"><b>{hm(r.next)}</b><small>{dayWord(r.next)}</small></span>
+              <span class="r-main">
+                <b>{r.text}</b>
+                <small>
+                  <span class="left">{leftText(r.next - notebook.now)}</span>
+                  {#if r.kind === 'daily'}<span class="tag"><Icon name="repeat" size={12} />каждый день</span>{/if}
+                  {#if r.msk}<span class="tag">{r.time} МСК</span>{/if}
+                </small>
+              </span>
+              <button class="switch" role="switch" aria-checked="true" aria-label="Выключить" title="Выключить" onclick={() => notebook.toggle(r.id)}><i></i></button>
+              <button class="del" onclick={() => notebook.removeReminder(r.id)} aria-label="Удалить" title="Удалить"><Icon name="trash" size={16} /></button>
+              <span class="track" aria-hidden="true"><i></i></span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      {#if idle.length}
+        <p class="sec">Выключены и сработавшие</p>
+        <ul class="rems idle">
+          {#each idle as r (r.id)}
+            <li>
+              <span class="when"><Icon name={r.fired ? 'check' : 'clock'} size={18} /></span>
+              <span class="r-main"><b>{r.text}</b><small>{r.fired ? 'Сработало' : 'Выключено'}</small></span>
+              <button class="again" onclick={() => notebook.toggle(r.id)}><Icon name="refresh" size={14} />{r.fired ? 'Ещё раз' : 'Включить'}</button>
+              <button class="del" onclick={() => notebook.removeReminder(r.id)} aria-label="Удалить" title="Удалить"><Icon name="trash" size={16} /></button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
     {/if}
   {/if}
 </section>
@@ -189,140 +247,213 @@
   <div class="scrim" onclick={close}></div>
   <div class="editor" role="dialog" aria-label="Заметка" style:--nc={colorHex(open.color)} class:tinted={open.color !== 'none'}
     onkeydown={(e) => e.key === 'Escape' && close()} tabindex="-1">
-    <input bind:this={titleField} class="e-title" type="text" value={open.title} oninput={(e) => set({ title: e.currentTarget.value })} placeholder="Заголовок" maxlength="80" />
+    <div class="e-head">
+      <input bind:this={titleField} class="e-title" type="text" value={open.title} oninput={(e) => set({ title: e.currentTarget.value })} placeholder="Заголовок" maxlength="80" />
+      <button class="tg" class:on={open.top} aria-pressed={open.top} onclick={() => set({ top: !open.top })} title={open.top ? 'Убрать из закреплённых' : 'Закрепить наверху'}><Icon name="star" size={17} /></button>
+      <button class="tg" class:on={open.overGame} aria-pressed={open.overGame} onclick={() => set({ overGame: !open.overGame })} title={open.overGame ? 'Убрать из игры' : 'Повесить поверх игры'}><Icon name="pin" size={17} /></button>
+    </div>
     {#if open.kind === 'text'}
       <textarea class="e-text" value={open.text} oninput={(e) => set({ text: e.currentTarget.value })} placeholder="Заметка…" rows="8"></textarea>
     {:else}
       <ul class="items">
         {#each open.items as it, i (it.id)}
           <li class:done={it.done}>
-            <input type="checkbox" checked={it.done} onchange={(e) => setItem(i, { done: e.currentTarget.checked })} aria-label="Готово" />
+            <button class="tick big" role="checkbox" aria-checked={it.done} aria-label="Готово" onclick={() => setItem(i, { done: !it.done })}>{#if it.done}<Icon name="check" size={13} />{/if}</button>
             <input type="text" value={it.text} oninput={(e) => setItem(i, { text: e.currentTarget.value })} onkeydown={(e) => itemKey(e, i)} placeholder="Пункт списка" />
           </li>
         {/each}
       </ul>
-      <p class="e-hint">Enter — новый пункт · {open.items.filter((x) => x.done).length} из {open.items.length} {plural(open.items.length)} готово</p>
+      <p class="e-hint">Enter — новый пункт · готово {open.items.filter((x) => x.done).length} из {open.items.length} {plural(open.items.length)}</p>
     {/if}
-    <div class="e-colors" role="radiogroup" aria-label="Цвет">
-      {#each NOTE_COLORS as c (c.id)}
-        <button role="radio" aria-checked={open.color === c.id} class="dot" class:on={open.color === c.id} class:none={c.id === 'none'} style:--dc={c.hex} title={c.label} aria-label={c.label} onclick={() => set({ color: c.id })}></button>
-      {/each}
-    </div>
-    <div class="e-actions">
-      <button class="btn sm" class:active={open.top} onclick={() => set({ top: !open.top })}><Icon name="star" size={14} />{open.top ? 'Сверху' : 'Наверх'}</button>
-      <button class="btn sm" class:active={open.overGame} onclick={() => set({ overGame: !open.overGame })}><Icon name="pin" size={14} />{open.overGame ? 'Висит поверх игры' : 'Поверх игры'}</button>
+    {#if open.overGame}<p class="e-note"><Icon name="pin" size={14} />Заметка висит окном поверх игры. Двигать — {'Alt + Shift + Z'}.</p>{/if}
+    <div class="e-foot">
+      <div class="e-colors" role="radiogroup" aria-label="Цвет">
+        {#each NOTE_COLORS as c (c.id)}
+          <button role="radio" aria-checked={open.color === c.id} class="dot" class:on={open.color === c.id} class:none={c.id === 'none'} style:--dc={c.hex} title={c.label} aria-label={c.label} onclick={() => set({ color: c.id })}></button>
+        {/each}
+      </div>
       <span class="grow"></span>
-      <button class="btn sm ghost" onclick={() => { notebook.remove(open.id); openId = null; }} title="Удалить заметку"><Icon name="trash" size={14} />Удалить</button>
-      <button class="btn sm primary" onclick={close}>Готово</button>
+      <button class="icon-btn" onclick={() => { notebook.remove(open.id); openId = null; }} title="Удалить заметку" aria-label="Удалить заметку"><Icon name="trash" size={17} /></button>
+      <button class="done-btn" onclick={close}>Готово</button>
     </div>
   </div>
 {/if}
 
 <style>
-  .notebook { max-width: 980px; padding: 22px 24px 64px; display: flex; flex-direction: column; gap: 14px; container-type: inline-size; }
+  .notebook { --ease2: cubic-bezier(.16, 1, .3, 1); max-width: 1000px; padding: 22px 24px 64px; display: flex; flex-direction: column; gap: 14px; container-type: inline-size; }
   .notebook.game { padding: 14px 16px 18px; max-width: none; }
   .crumbs { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 600; color: var(--text-muted); }
   .crumbs .here { color: var(--text-dim); }
-  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  .game .head { justify-content: flex-start; }
-  h1 { margin: 0; font-size: var(--fs-2xl); font-weight: 800; letter-spacing: -0.01em; }
-  .segmented { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--radius); background: var(--bg); border: 1px solid var(--border-strong); }
-  .segmented button { display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; padding: 7px 14px; border-radius: var(--radius-sm); font-size: var(--fs-sm); font-weight: 600; color: var(--text-dim); transition: background .15s var(--ease), color .15s var(--ease); }
-  .segmented button.on { background: var(--accent); color: var(--on-accent); }
-  .segmented.sm button { padding: 6px 11px; font-size: var(--fs-xs); }
-  .count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: inline-grid; place-items: center; font-size: 11px; font-weight: 800; background: rgba(0, 0, 0, .18); }
-  .segmented button:not(.on) .count { background: var(--accent-tint); color: var(--accent); }
 
-  /* ── Заметки ── */
-  .bar { display: flex; gap: 8px; align-items: center; }
-  .find { flex: 1; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); }
-  .find input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); outline: none; }
-  .bar .btn { height: 38px; }
+  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 4px; }
+  .ttl h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+  .ttl p { margin: 6px 0 0; font-size: var(--fs-sm); color: var(--text-muted); }
+  .tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--bg); border: 1px solid var(--border); }
+  .tabs button { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border: 0; border-radius: 10px; background: none; color: var(--text-dim); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; transition: background .2s var(--ease), color .2s var(--ease); }
+  .tabs button:hover { color: var(--text); }
+  .tabs button.on { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-strong), 0 6px 16px -10px rgba(0, 0, 0, .8); }
+  .tabs button.on :global(svg) { color: var(--accent); }
+  .count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: inline-grid; place-items: center; font-size: 11px; font-weight: 800; background: var(--accent); color: var(--on-accent); }
 
-  .grid { columns: 2 220px; column-gap: 12px; }
-  .card { break-inside: avoid; width: 100%; margin: 0 0 12px; display: flex; flex-direction: column; gap: 6px; text-align: left; position: relative;
-    padding: 14px 16px 15px; border-radius: 14px; color: var(--text); font: inherit; cursor: pointer;
-    background: var(--surface); border: 1px solid var(--border); transition: border-color .15s var(--ease), transform .15s var(--ease), background .15s var(--ease); }
-  .card.tinted { background: color-mix(in oklab, var(--nc) 13%, var(--surface)); border-color: color-mix(in oklab, var(--nc) 32%, transparent); }
-  .card:hover { border-color: color-mix(in oklab, var(--nc) 60%, var(--border-strong)); }
-  .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .marks { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; color: var(--text-muted); }
-  .marks .over { color: var(--accent); }
-  .t { font-size: var(--fs-md); font-weight: 700; padding-right: 40px; line-height: 1.3; }
-  .body { font-size: var(--fs-sm); color: var(--text-dim); line-height: 1.5; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 8; line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
-  .mini { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; font-size: var(--fs-sm); color: var(--text-dim); }
-  .mini li { display: flex; align-items: center; gap: 8px; }
-  .mini li.done { color: var(--text-muted); text-decoration: line-through; }
-  .box { width: 14px; height: 14px; flex: none; border-radius: 4px; border: 1.5px solid var(--text-muted); display: grid; place-items: center; }
-  .mini li.done .box { background: var(--text-muted); border-color: transparent; color: var(--bg); }
-  .more { font-size: var(--fs-xs); color: var(--text-muted); }
-
-  .empty { display: grid; justify-items: center; text-align: center; gap: 8px; padding: 40px 20px; border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); }
-  .empty-ico { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: var(--accent-tint); color: var(--accent); }
-  .empty h2 { margin: 6px 0 0; font-size: var(--fs-lg); }
-  .empty p { margin: 0; max-width: 430px; color: var(--text-dim); font-size: var(--fs-sm); line-height: 1.55; }
+  .sec { display: flex; align-items: center; gap: 6px; margin: 8px 2px -2px; font-size: var(--fs-xs); font-weight: 700; color: var(--text-muted); }
+  .sec :global(svg) { color: var(--accent); }
   .muted { color: var(--text-muted); font-size: var(--fs-sm); }
 
-  /* Редактор */
-  .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .5); z-index: 40; }
-  .editor { position: fixed; z-index: 41; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 80px); overflow: auto;
-    display: flex; flex-direction: column; gap: 10px; padding: 18px 18px 14px; border-radius: 18px; outline: none;
-    background: var(--surface); border: 1px solid var(--border-strong); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .7); }
-  .editor.tinted { background: color-mix(in oklab, var(--nc) 12%, var(--surface)); border-color: color-mix(in oklab, var(--nc) 40%, transparent); }
-  .e-title { border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-lg); font-weight: 800; outline: none; padding: 2px 0; }
-  .e-text { border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-md); line-height: 1.55; resize: vertical; min-height: 140px; outline: none; }
-  .e-title::placeholder, .e-text::placeholder, .items input[type=text]::placeholder { color: var(--text-muted); }
-  .items { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-  .items li { display: flex; align-items: center; gap: 10px; }
-  .items input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--accent); flex: none; }
-  .items input[type=text] { flex: 1; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-md); padding: 5px 0; outline: none; border-bottom: 1px solid transparent; }
-  .items input[type=text]:focus { border-bottom-color: var(--border-strong); }
-  .items li.done input[type=text] { color: var(--text-muted); text-decoration: line-through; }
+  /* ── Заметки ── */
+  .bar { display: flex; gap: 10px; align-items: center; }
+  .find { flex: 1; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); transition: border-color .15s; }
+  .find:focus-within { border-color: var(--border-strong); }
+  .find input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-md); outline: none; }
+  .make { display: flex; height: 44px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border-strong); }
+  .mk { display: inline-flex; align-items: center; gap: 7px; padding: 0 16px; border: 0; background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; transition: background .15s; }
+  .mk:hover { background: var(--surface-2); }
+  .mk.main { background: var(--accent); color: var(--on-accent); }
+  .mk.main:hover { background: var(--accent-soft); }
+  .mk + .mk { border-left: 1px solid var(--border-strong); }
+
+  .grid { columns: 2 230px; column-gap: 12px; }
+  .card { --nc: #3a3c42; break-inside: avoid; width: 100%; margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; text-align: left; position: relative; overflow: hidden;
+    padding: 16px 16px 12px; border-radius: 16px; color: var(--text); font: inherit; cursor: pointer;
+    background: var(--surface); border: 1px solid var(--border);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .03);
+    transition: border-color .2s var(--ease), transform .3s var(--ease2), box-shadow .3s var(--ease2); }
+  .card.tinted { background: linear-gradient(155deg, color-mix(in oklab, var(--nc) 20%, var(--surface)) 0%, color-mix(in oklab, var(--nc) 6%, var(--surface)) 60%);
+    border-color: color-mix(in oklab, var(--nc) 26%, var(--border)); }
+  .card.tinted::before { content: ''; position: absolute; left: 16px; right: 16px; top: 0; height: 2px; border-radius: 0 0 2px 2px; background: var(--nc); opacity: .85; }
+  .card:hover { border-color: color-mix(in oklab, var(--nc) 55%, var(--border-strong)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04), 0 18px 36px -24px color-mix(in oklab, var(--nc) 60%, #000); }
+  :global(html.fx) .card:hover { transform: translateY(-2px); }
+  .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .c-top { display: flex; align-items: flex-start; gap: 10px; }
+  .c-title { flex: 1; font-size: 16px; font-weight: 800; letter-spacing: -0.005em; line-height: 1.3; }
+  .ingame { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 800; color: var(--on-accent); background: var(--accent); }
+  .c-body { font-size: var(--fs-sm); color: color-mix(in oklab, var(--text-dim) 85%, var(--nc)); line-height: 1.55; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 8; line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
+  .card.bare .c-body { font-size: var(--fs-md); color: var(--text); font-weight: 600; }
+  .c-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: var(--fs-sm); color: var(--text-dim); }
+  .c-list li { display: flex; align-items: center; gap: 9px; }
+  .c-list li.done { color: var(--text-muted); }
+  .c-list li.done span:last-child { text-decoration: line-through; text-decoration-color: color-mix(in oklab, var(--text-muted) 70%, transparent); }
+  .tick { width: 16px; height: 16px; flex: none; border-radius: 5px; border: 1.6px solid color-mix(in oklab, var(--nc) 45%, var(--text-muted)); display: grid; place-items: center; color: var(--bg); background: none; padding: 0; }
+  li.done .tick { background: color-mix(in oklab, var(--nc) 70%, var(--text-dim)); border-color: transparent; }
+  .c-more { font-size: var(--fs-xs); color: var(--text-muted); padding-left: 25px; }
+  .c-foot { display: flex; align-items: center; gap: 8px; margin-top: 2px; padding-top: 10px; border-top: 1px solid color-mix(in oklab, var(--nc) 14%, rgba(255, 255, 255, .05)); font-size: 11.5px; color: var(--text-muted); font-weight: 600; }
+  .c-foot > span:first-child { flex: 1; }
+  .prog { width: 46px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+  .prog i { display: block; height: 100%; border-radius: inherit; background: color-mix(in oklab, var(--nc) 80%, var(--text-dim)); }
+  .num { font-variant-numeric: tabular-nums; color: var(--text-dim); }
+
+  .empty { display: grid; justify-items: center; text-align: center; gap: 8px; padding: 48px 20px; border-radius: 18px; background: radial-gradient(420px 180px at 50% 0%, var(--accent-tint), transparent 70%), var(--surface); border: 1px solid var(--border); }
+  .empty-ico { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); box-shadow: 0 12px 30px -12px rgba(255, 195, 0, .6); }
+  .empty h2 { margin: 8px 0 0; font-size: var(--fs-lg); font-weight: 800; }
+  .empty p { margin: 0; max-width: 440px; color: var(--text-dim); font-size: var(--fs-sm); line-height: 1.6; }
+
+  /* ── Редактор ── */
+  .scrim { position: fixed; inset: 0; background: rgba(8, 9, 11, .62); backdrop-filter: blur(3px); z-index: 400; animation: fadein .2s var(--ease) backwards; }
+  @keyframes fadein { from { opacity: 0; } }
+  .editor { position: fixed; z-index: 401; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 80px); overflow: auto;
+    display: flex; flex-direction: column; gap: 12px; padding: 20px 20px 14px; border-radius: 22px; outline: none;
+    background: var(--surface); border: 1px solid var(--border-strong); box-shadow: 0 40px 100px -30px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(255, 255, 255, .04);
+    animation: pop .35s var(--ease2) backwards; }
+  @keyframes pop { from { opacity: 0; transform: translate(-50%, -48%) scale(.97); } }
+  .editor.tinted { background: linear-gradient(160deg, color-mix(in oklab, var(--nc) 17%, var(--surface)) 0%, color-mix(in oklab, var(--nc) 5%, var(--surface)) 55%); border-color: color-mix(in oklab, var(--nc) 34%, var(--border-strong)); }
+  .e-head { display: flex; align-items: center; gap: 6px; }
+  .e-title { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 21px; font-weight: 800; letter-spacing: -0.01em; outline: none; padding: 2px 0; }
+  .tg { width: 36px; height: 36px; border-radius: 10px; border: 0; background: none; color: var(--text-muted); display: grid; place-items: center; cursor: pointer; transition: background .15s, color .15s; }
+  .tg:hover { background: rgba(255, 255, 255, .06); color: var(--text); }
+  .tg.on { color: var(--accent); background: var(--accent-tint); }
+  .e-text { border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-md); line-height: 1.6; resize: vertical; min-height: 150px; outline: none; }
+  .e-title::placeholder, .e-text::placeholder, .items input::placeholder { color: var(--text-muted); }
+  .items { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .items li { display: flex; align-items: center; gap: 12px; padding: 2px 0; }
+  .tick.big { width: 20px; height: 20px; border-radius: 6px; cursor: pointer; }
+  .items li.done .tick.big { background: var(--accent); color: var(--on-accent); }
+  .items input { flex: 1; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-md); padding: 7px 0; outline: none; border-bottom: 1px solid transparent; }
+  .items input:focus { border-bottom-color: color-mix(in oklab, var(--nc) 35%, var(--border-strong)); }
+  .items li.done input { color: var(--text-muted); text-decoration: line-through; }
   .e-hint { margin: 0; font-size: var(--fs-xs); color: var(--text-muted); }
-  .e-colors { display: flex; gap: 8px; padding-top: 4px; }
-  .dot { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; background: var(--dc); cursor: pointer; padding: 0; box-shadow: inset 0 0 0 2px var(--surface); }
-  .dot.none { background: var(--surface-2); border-color: var(--border-strong); box-shadow: none; }
-  .dot.on { border-color: var(--text); }
-  .e-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid color-mix(in oklab, var(--nc) 20%, var(--border)); }
-  .e-actions .grow { flex: 1; }
-  .e-actions .btn.active { border-color: var(--accent-line); color: var(--accent); background: var(--accent-tint); }
+  .e-note { margin: 0; display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 10px; font-size: var(--fs-xs); font-weight: 600; color: var(--accent); background: var(--accent-tint); }
+  .e-foot { display: flex; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid color-mix(in oklab, var(--nc) 18%, var(--border)); }
+  .e-colors { display: flex; gap: 6px; }
+  .dot { width: 22px; height: 22px; border-radius: 50%; border: 0; background: var(--dc); cursor: pointer; padding: 0; transition: transform .2s var(--ease2), box-shadow .2s; }
+  .dot:hover { transform: scale(1.12); }
+  .dot.none { background: var(--surface-2); box-shadow: inset 0 0 0 1.5px var(--border-strong); }
+  .dot.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--dc); }
+  .dot.none.on { box-shadow: inset 0 0 0 1.5px var(--border-strong), 0 0 0 2px var(--surface), 0 0 0 4px var(--text-muted); }
+  .grow { flex: 1; }
+  .icon-btn { width: 38px; height: 38px; border-radius: 10px; border: 0; background: none; color: var(--text-muted); display: grid; place-items: center; cursor: pointer; }
+  .icon-btn:hover { color: var(--danger); background: var(--danger-tint); }
+  .done-btn { height: 38px; padding: 0 20px; border-radius: 10px; border: 0; background: var(--accent); color: var(--on-accent); font: inherit; font-size: var(--fs-sm); font-weight: 800; cursor: pointer; }
+  .done-btn:hover { background: var(--accent-soft); }
 
   /* ── Напоминания ── */
-  .new { display: grid; gap: 12px; padding: 16px; border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); }
-  .rtext { height: 42px; padding: 0 14px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-md); outline: none; }
-  .rtext:focus { border-color: var(--accent-line); }
-  .when { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .chip { height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--text-dim); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-  .chip:hover { color: var(--text); border-color: var(--text-muted); }
-  .chip.on { background: var(--accent-tint); border-color: var(--accent-line); color: var(--accent); }
-  .chip small { font-weight: 600; color: var(--text-muted); }
-  .minutes { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--text-muted); }
-  .minutes input, .time { height: 32px; width: 64px; padding: 0 8px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-sm); color-scheme: dark; }
-  .time { width: 100px; }
-  .msk { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--text-dim); font-weight: 600; }
-  .msk input { accent-color: var(--accent); }
-  .add { margin-left: auto; height: 36px; }
-  .tpl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--border); }
-  .tpl-label { font-size: var(--fs-xs); color: var(--text-muted); font-weight: 600; margin-right: 2px; }
+  .composer { display: grid; gap: 14px; padding: 16px; border-radius: 18px; background: var(--surface); border: 1px solid var(--border); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .03); }
+  .c-row { display: flex; gap: 10px; }
+  .rinput { flex: 1; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; border-radius: 12px; background: var(--bg); border: 1px solid var(--border-strong); color: var(--accent); transition: border-color .15s, box-shadow .15s; }
+  .rinput:focus-within { border-color: var(--accent-line); box-shadow: 0 0 0 4px rgba(255, 195, 0, .08); }
+  .rinput input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-md); font-weight: 600; outline: none; }
+  .rinput input::placeholder { color: var(--text-muted); font-weight: 500; }
+  .go { height: 48px; padding: 0 22px; border-radius: 12px; border: 0; background: var(--accent); color: var(--on-accent); font: inherit; font-size: var(--fs-sm); font-weight: 800; cursor: pointer; transition: background .15s, opacity .15s; }
+  .go:hover { background: var(--accent-soft); }
+  .go:disabled { opacity: .4; cursor: default; }
+  .c-when { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--bg); border: 1px solid var(--border); }
+  .seg button { height: 32px; padding: 0 13px; border: 0; border-radius: 8px; background: none; color: var(--text-dim); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
+  .seg button.on { background: var(--surface-3); color: var(--text); }
+  .opts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .opt { height: 32px; padding: 0 12px; border-radius: 9px; border: 1px solid transparent; background: none; color: var(--text-dim); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; font-variant-numeric: tabular-nums; }
+  .opt:hover { color: var(--text); background: var(--surface-2); }
+  .opt.on { color: var(--accent); border-color: var(--accent-line); background: var(--accent-tint); }
+  .mins { display: inline-flex; align-items: center; gap: 6px; margin-left: 4px; font-size: var(--fs-xs); color: var(--text-muted); font-weight: 600; }
+  .mins input, .time { height: 32px; width: 58px; padding: 0 8px; border-radius: 9px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 700; font-variant-numeric: tabular-nums; color-scheme: dark; outline: none; }
+  .time { width: 96px; }
+  .msk { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-xs); color: var(--text-dim); font-weight: 700; cursor: pointer; }
+  .msk input { position: absolute; opacity: 0; pointer-events: none; }
+  .sw { width: 30px; height: 18px; border-radius: 9px; background: var(--surface-3); position: relative; transition: background .15s; }
+  .sw i { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--text-dim); transition: transform .2s var(--ease2), background .15s; }
+  .msk input:checked + .sw { background: var(--accent); }
+  .msk input:checked + .sw i { transform: translateX(12px); background: var(--on-accent); }
+  .tpls { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 8px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .tpl { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+  .tpl:hover { border-color: var(--accent-line); background: color-mix(in oklab, var(--accent) 5%, var(--bg)); }
+  .tpl-ico { width: 32px; height: 32px; flex: none; border-radius: 9px; display: grid; place-items: center; background: var(--surface-2); color: var(--accent); }
+  .tpl-txt { flex: 1; min-width: 0; display: grid; gap: 1px; }
+  .tpl-txt b { font-size: 12.5px; font-weight: 700; line-height: 1.3; }
+  .tpl-txt small { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+  .tpl-add { color: var(--text-muted); display: grid; opacity: 0; transition: opacity .15s; }
+  .tpl:hover .tpl-add { opacity: 1; color: var(--accent); }
 
   .rems { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-  .rems li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
-  .rems li.off { opacity: .55; }
-  .r-ico { width: 36px; height: 36px; flex: none; border-radius: 11px; display: grid; place-items: center; background: var(--accent-tint); color: var(--accent); }
-  .r-ico.daily { background: var(--info-tint); color: var(--info); }
-  .r-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .rems li { --rc: var(--accent); position: relative; overflow: hidden; display: flex; align-items: center; gap: 16px; padding: 14px 14px 16px 18px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); }
+  .rems li.daily { --rc: var(--info); }
+  .when { width: 64px; flex: none; display: grid; justify-items: start; gap: 1px; color: var(--text-muted); }
+  .when b { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--text); line-height: 1.1; }
+  .when small { font-size: 11px; font-weight: 700; color: var(--rc); }
+  .r-main { flex: 1; min-width: 0; display: grid; gap: 4px; padding-left: 16px; border-left: 1px solid var(--border); }
   .r-main b { font-size: var(--fs-md); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .r-main small { font-size: var(--fs-xs); color: var(--text-muted); }
-  .switch { width: 38px; height: 22px; flex: none; border-radius: 11px; border: 0; background: var(--surface-3); position: relative; cursor: pointer; padding: 0; transition: background .15s var(--ease); }
-  .switch i { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-dim); transition: transform .18s var(--ease), background .15s; }
-  .switch[aria-checked='true'] { background: var(--accent); }
-  .switch[aria-checked='true'] i { transform: translateX(16px); background: var(--on-accent); }
-  .del { border: 0; background: none; color: var(--text-muted); padding: 6px; border-radius: 8px; cursor: pointer; display: grid; }
+  .r-main small { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--fs-xs); color: var(--text-muted); font-weight: 600; }
+  .left { color: var(--text-dim); }
+  .tag { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 6px; background: var(--surface-2); color: var(--text-dim); font-size: 11px; }
+  .track { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, .04); }
+  .track i { display: block; height: 100%; width: calc(var(--p) * 100%); background: linear-gradient(90deg, color-mix(in oklab, var(--rc) 40%, transparent), var(--rc)); border-radius: 0 2px 2px 0; transition: width 1s linear; }
+  .switch { width: 40px; height: 24px; flex: none; border-radius: 12px; border: 0; background: var(--surface-3); position: relative; cursor: pointer; padding: 0; }
+  .switch i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--text-dim); transition: transform .2s var(--ease2), background .15s; }
+  .switch[aria-checked='true'] { background: var(--rc); }
+  .switch[aria-checked='true'] i { transform: translateX(16px); background: var(--bg); }
+  .del { border: 0; background: none; color: var(--text-muted); padding: 7px; border-radius: 9px; cursor: pointer; display: grid; opacity: .5; transition: opacity .15s, color .15s, background .15s; }
+  .rems li:hover .del { opacity: 1; }
   .del:hover { color: var(--danger); background: var(--danger-tint); }
+  .rems.idle li { padding: 10px 14px 10px 18px; background: transparent; border-style: dashed; }
+  .rems.idle .when { width: 64px; color: var(--text-muted); justify-items: center; }
+  .rems.idle .r-main b { color: var(--text-dim); font-weight: 600; }
+  .again { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-dim); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
+  .again:hover { color: var(--text); border-color: var(--text-muted); }
 
-  @container (max-width: 520px) {
-    .add { margin-left: 0; width: 100%; }
-    .bar .btn { padding: 0 10px; }
+  @container (max-width: 560px) {
+    .c-row { flex-direction: column; }
+    .go { width: 100%; }
+    .mk { padding: 0 12px; }
+    .when { width: 54px; }
+    .when b { font-size: 19px; }
+    .r-main { padding-left: 12px; }
   }
+  @media (prefers-reduced-motion: reduce) { .editor, .scrim { animation: none; } .track i { transition: none; } }
 </style>

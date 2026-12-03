@@ -8,6 +8,8 @@
  * Напоминание — через N минут, на время или каждый день; в игре — плашка поверх игры со звуком.
  */
 
+import type { IconName } from './components/Icon.svelte';
+
 export type NoteColor = 'none' | 'yellow' | 'green' | 'blue' | 'purple' | 'red' | 'orange';
 
 export const NOTE_COLORS: { id: NoteColor; label: string; hex: string }[] = [
@@ -52,18 +54,20 @@ export interface Reminder {
   msk?: boolean;
   /** Когда сработает, мс */
   next: number;
+  /** С какого момента идёт отсчёт — для полоски «сколько осталось» */
+  start?: number;
   on: boolean;
   /** Разовое уже сработало */
   fired?: boolean;
 }
 
 /** Готовые напоминания под частые игровые таймеры (по логу изменений NOVA, не по памятке администратора) */
-export const TEMPLATES: { label: string; text: string; kind: ReminderKind; minutes?: number; time?: string; msk?: boolean }[] = [
-  { label: 'Инвестиции', text: 'Забрать инвестиции', kind: 'in', minutes: 180 },
-  { label: 'Ограбление магазина', text: 'Магазин снова можно ограбить', kind: 'in', minutes: 60 },
-  { label: 'Самореанимация', text: 'Самореанимация снова доступна', kind: 'in', minutes: 60 },
-  { label: 'Задания пропуска', text: 'Новые ежедневные задания пропуска', kind: 'daily', time: '04:00', msk: true },
-  { label: 'Мероприятие семьи', text: 'Мероприятие семьи', kind: 'at', time: '20:00', msk: true },
+export const TEMPLATES: { label: string; icon: IconName; text: string; kind: ReminderKind; minutes?: number; time?: string; msk?: boolean }[] = [
+  { label: 'Инвестиции', icon: 'coin', text: 'Забрать инвестиции', kind: 'in', minutes: 180 },
+  { label: 'Ограбление магазина', icon: 'mask', text: 'Магазин снова можно ограбить', kind: 'in', minutes: 60 },
+  { label: 'Самореанимация', icon: 'shield', text: 'Самореанимация снова доступна', kind: 'in', minutes: 60 },
+  { label: 'Задания пропуска', icon: 'calendar', text: 'Новые ежедневные задания пропуска', kind: 'daily', time: '04:00', msk: true },
+  { label: 'Мероприятие семьи', icon: 'users', text: 'Мероприятие семьи', kind: 'at', time: '20:00', msk: true },
 ];
 
 const NOTES = 'nova.notes';
@@ -114,6 +118,15 @@ export function whenText(at: number, now = Date.now()): string {
   return diff === 0 ? `в ${hm}` : diff === 1 ? `завтра в ${hm}` : `${d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })} в ${hm}`;
 }
 
+/** «сегодня, 22:40», «вчера», «2 декабря» */
+export function agoText(at: number, now = Date.now()): string {
+  const d = new Date(at), n = new Date(now);
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(n) - day(d)) / 864e5);
+  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return diff === 0 ? `сегодня, ${hm}` : diff === 1 ? `вчера, ${hm}` : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+}
+
 class Notebook {
   notes = $state<Note[]>(read(NOTES, []));
   reminders = $state<Reminder[]>(read(REMINDERS, []));
@@ -160,21 +173,21 @@ class Notebook {
   // ── Напоминания ──
   addReminder(r: { text: string; kind: ReminderKind; minutes?: number; time?: string; msk?: boolean }) {
     const next = r.kind === 'in' ? Date.now() + (r.minutes ?? 30) * 60e3 : nextAt(r.time ?? '20:00', r.msk);
-    this.reminders = [{ id: uid(), on: true, ...r, next }, ...this.reminders];
+    this.reminders = [{ id: uid(), on: true, ...r, next, start: Date.now() }, ...this.reminders];
     this.saveReminders();
   }
   toggle(id: string) {
     this.reminders = this.reminders.map((r) => {
       if (r.id !== id) return r;
       const on = !r.on || !!r.fired;
-      return { ...r, on, fired: false, next: on ? this.restart(r) : r.next };
+      return { ...r, on, fired: false, next: on ? this.restart(r) : r.next, start: on ? Date.now() : r.start };
     });
     this.saveReminders();
   }
   removeReminder(id: string) { this.reminders = this.reminders.filter((r) => r.id !== id); this.saveReminders(); }
   /** Отложить сработавшее на 10 минут */
   snooze(id: string, min = 10) {
-    this.reminders = this.reminders.map((r) => (r.id === id ? { ...r, on: true, fired: false, next: Date.now() + min * 60e3 } : r));
+    this.reminders = this.reminders.map((r) => (r.id === id ? { ...r, on: true, fired: false, next: Date.now() + min * 60e3, start: Date.now() } : r));
     this.ringing = this.ringing.filter((r) => r.id !== id);
     this.saveReminders();
   }
@@ -190,7 +203,7 @@ class Notebook {
     if (!due.length) return;
     this.reminders = this.reminders.map((r) => {
       if (!due.includes(r)) return r;
-      return r.kind === 'daily' ? { ...r, next: nextAt(r.time ?? '20:00', r.msk, now + 60e3) } : { ...r, fired: true };
+      return r.kind === 'daily' ? { ...r, next: nextAt(r.time ?? '20:00', r.msk, now + 60e3), start: now } : { ...r, fired: true };
     });
     this.ringing = [...this.ringing, ...due];
     this.saveReminders();
