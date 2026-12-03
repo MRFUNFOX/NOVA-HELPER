@@ -42,7 +42,7 @@ export const tagOf = (n: { tag?: NoteTag }) => TAGS.find((t) => t.id === n.tag) 
  *  В тексте заметки хранится как ⟦plate|NV 4821⟧. Деньги ($…) и ники Имя_Фамилия подсвечиваются и сами. */
 export type Fmt = 'plate' | 'phone' | 'money' | 'nick';
 export const FORMATS: { id: Fmt; label: string; icon: IconName }[] = [
-  { id: 'plate', label: 'Номер авто', icon: 'car' },
+  { id: 'plate', label: 'Номер', icon: 'car' },
   { id: 'phone', label: 'Телефон', icon: 'phone' },
   { id: 'money', label: 'Сумма', icon: 'coin' },
   { id: 'nick', label: 'Ник', icon: 'idcard' },

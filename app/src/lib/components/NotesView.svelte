@@ -60,6 +60,10 @@
     c.replaceWith(document.createTextNode(c.querySelector('b')?.textContent ?? ''));
     syncRich();
   }
+  let paletteOpen = $state(false);
+  /** Нажали формат, ничего не выделив — короткая подсказка */
+  let fmtTip = $state(false);
+  let tipTimer: ReturnType<typeof setTimeout> | undefined;
   /** Меню форматов над выделенным текстом */
   let menu = $state<{ x: number; y: number } | null>(null);
   function onSelect() {
@@ -72,10 +76,11 @@
   $effect(() => { document.addEventListener('selectionchange', onSelect); return () => document.removeEventListener('selectionchange', onSelect); });
   function applyFmt(k: Fmt) {
     const sel = getSelection();
-    if (!rich || !sel?.rangeCount) return;
+    const tip = () => { fmtTip = true; clearTimeout(tipTimer); tipTimer = setTimeout(() => (fmtTip = false), 2600); };
+    if (!rich || !sel?.rangeCount) { tip(); return; }
     const range = sel.getRangeAt(0);
     const text = range.toString().replace(/\s+/g, ' ').trim();
-    if (!text || !rich.contains(range.commonAncestorContainer)) return;
+    if (!text || !rich.contains(range.commonAncestorContainer)) { tip(); return; }
     range.deleteContents();
     const tpl = document.createElement('template');
     tpl.innerHTML = chip(k, text);
@@ -142,6 +147,7 @@
     titleField?.focus();
   }
   function close() {
+    paletteOpen = false;
     if (openId) notebook.dropIfEmpty(openId);
     openId = null;
   }
@@ -376,52 +382,49 @@
   {#if open}
     <div class="e-head">
       <input bind:this={titleField} class="e-title" type="text" value={open.title} oninput={(e) => set({ title: e.currentTarget.value })} placeholder="Заголовок" maxlength="80" />
-      <button class="tg" class:on={open.top} aria-pressed={open.top} onclick={() => set({ top: !open.top })} title={open.top ? 'Убрать из закреплённых' : 'Закрепить наверху'}><Icon name="star" size={17} /></button>
-      <button class="tg" class:on={open.overGame} aria-pressed={open.overGame} onclick={() => set({ overGame: !open.overGame })} title={open.overGame ? 'Убрать из игры' : 'Повесить поверх игры'}><Icon name="pin" size={17} /></button>
+      <button class="tg" class:on={open.top} aria-pressed={open.top} onclick={() => set({ top: !open.top })} title={open.top ? 'Убрать из закреплённых' : 'Закрепить наверху списка'}><Icon name="star" size={17} /></button>
+      <button class="tg" class:on={open.overGame} aria-pressed={open.overGame} onclick={() => set({ overGame: !open.overGame })} title={open.overGame ? 'Убрать с экрана игры' : 'Закрепить поверх игры'}><Icon name="pin" size={17} /></button>
     </div>
-    <div class="kind" role="radiogroup" aria-label="Вид заметки">
-      <button role="radio" aria-checked={open.kind === 'text'} class:on={open.kind === 'text'} onclick={() => toKind('text')}><Icon name="note" size={15} />Обычный текст</button>
-      <button role="radio" aria-checked={open.kind === 'list'} class:on={open.kind === 'list'} onclick={() => toKind('list')}><Icon name="checklist" size={15} />Список с галочками</button>
-    </div>
+
     {#if open.kind === 'text'}
-      {#if NV === 'd'}
-        <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <div class="e-text e-rich" bind:this={rich} contenteditable="true" role="textbox" tabindex="0" aria-multiline="true" aria-label="Текст заметки" data-ph="Заметка…"
-          oninput={syncRich} onkeydown={richKey} onpaste={richPaste} onclick={richClick}></div>
-        <p class="e-smart"><Icon name="info" size={14} />Выделите текст и выберите формат внизу. Нажмите на плашку — формат снимется. Суммы с $ и ники Имя_Фамилия выделяются сами.</p>
-      {:else}
-        <textarea class="e-text" value={open.text} oninput={(e) => set({ text: e.currentTarget.value })} placeholder="Заметка…" rows="8"></textarea>
-      {/if}
+      <!-- svelte-ignore a11y_click_events_have_key_events -->
+      <div class="e-text e-rich" bind:this={rich} contenteditable="true" role="textbox" tabindex="0" aria-multiline="true" aria-label="Текст заметки" data-ph="Напишите что-нибудь…"
+        oninput={syncRich} onkeydown={richKey} onpaste={richPaste} onclick={richClick}></div>
     {:else}
       <ul class="items">
         {#each open.items as it, i (it.id)}
           <li class:done={it.done}>
-            <button class="tick big" role="checkbox" aria-checked={it.done} aria-label="Готово" onclick={() => setItem(i, { done: !it.done })}>{#if it.done}<Icon name="check" size={13} />{/if}</button>
-            <input type="text" value={it.text} oninput={(e) => setItem(i, { text: e.currentTarget.value })} onkeydown={(e) => itemKey(e, i)} placeholder="Что сделать или купить" />
+            <button class="tick big" role="checkbox" aria-checked={it.done} aria-label="Выполнено" onclick={() => setItem(i, { done: !it.done })}>{#if it.done}<Icon name="check" size={13} />{/if}</button>
+            <input type="text" value={it.text} oninput={(e) => setItem(i, { text: e.currentTarget.value })} onkeydown={(e) => itemKey(e, i)} placeholder="Пункт" />
             <button class="rm" onclick={() => set({ items: open!.items.length > 1 ? open!.items.filter((_, j) => j !== i) : [notebook.newItem()] })} title="Убрать пункт" aria-label="Убрать пункт"><Icon name="close" size={14} /></button>
           </li>
         {/each}
+        <li class="add"><button onclick={addItem}><Icon name="plus" size={16} />Пункт</button></li>
       </ul>
-      <button class="additem" onclick={addItem}><Icon name="plus" size={15} />Добавить пункт</button>
-      <p class="e-hint">Нажмите на квадратик — пункт выполнен. Готово {open.items.filter((x) => x.done).length} из {open.items.length}.</p>
     {/if}
-    {#if open.overGame}<p class="e-note"><Icon name="pin" size={14} />Заметка висит окном поверх игры. Двигать — {'Alt + Shift + Z'}.</p>{/if}
-    {#if NV === 'd' && open.kind === 'text'}
-      <div class="e-fmt" role="toolbar" aria-label="Формат выделенного текста">
+
+    <div class="tools" role="toolbar" aria-label="Заметка">
+      <div class="pop">
+        <button class="tool" onclick={() => (paletteOpen = !paletteOpen)} aria-expanded={paletteOpen} title="Цвет заметки"><span class="cur" style:--dc={colorHex(open.color)} class:none={open.color === 'none'}></span></button>
+        {#if paletteOpen}
+          <div class="palette" role="radiogroup" aria-label="Цвет">
+            {#each NOTE_COLORS as c (c.id)}
+              <button role="radio" aria-checked={open.color === c.id} class="dot" class:on={open.color === c.id} class:none={c.id === 'none'} style:--dc={c.hex} title={c.label} aria-label={c.label} onclick={() => { set({ color: c.id }); paletteOpen = false; }}></button>
+            {/each}
+          </div>
+        {/if}
+      </div>
+      <button class="tool" class:on={open.kind === 'list'} aria-pressed={open.kind === 'list'} onclick={() => toKind(open!.kind === 'list' ? 'text' : 'list')} title={open.kind === 'list' ? 'Сделать обычным текстом' : 'Сделать списком с галочками'}><Icon name="checklist" size={17} /><span>Список</span></button>
+      {#if open.kind === 'text'}
+        <span class="sep" aria-hidden="true"></span>
         {#each FORMATS as f (f.id)}
-          <button class="etag" disabled={!menu} onmousedown={(e) => { e.preventDefault(); applyFmt(f.id); }} title={menu ? `Сделать выделенное: ${f.label.toLowerCase()}` : 'Сначала выделите текст в заметке'}><Icon name={f.icon} size={14} /><span>{f.label}</span></button>
+          <button class="tool" onmousedown={(e) => { e.preventDefault(); applyFmt(f.id); }} title="Выделите текст и нажмите — {f.id === 'plate' ? 'номер машины' : f.label.toLowerCase()}"><Icon name={f.icon} size={16} /><span>{f.label}</span></button>
         {/each}
-      </div>
-    {/if}
-    <div class="e-foot">
-      <div class="e-colors" role="radiogroup" aria-label="Цвет">
-        {#each NOTE_COLORS as c (c.id)}
-          <button role="radio" aria-checked={open.color === c.id} class="dot" class:on={open.color === c.id} class:none={c.id === 'none'} style:--dc={c.hex} title={c.label} aria-label={c.label} onclick={() => set({ color: c.id })}></button>
-        {/each}
-      </div>
+      {/if}
       <span class="grow"></span>
-      <button class="icon-btn" onclick={() => { notebook.remove(open!.id); openId = null; }} title="Удалить заметку" aria-label="Удалить заметку"><Icon name="trash" size={17} /></button>
+      <button class="tool del" onclick={() => { notebook.remove(open!.id); openId = null; }} title="Удалить заметку" aria-label="Удалить заметку"><Icon name="trash" size={17} /></button>
       {#if !inline}<button class="done-btn" onclick={close}>Готово</button>{/if}
+      {#if fmtTip}<span class="tip" role="status">Сначала выделите текст в заметке</span>{/if}
     </div>
   {/if}
 {/snippet}
@@ -520,18 +523,12 @@
   .items input { flex: 1; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-md); padding: 7px 0; outline: none; border-bottom: 1px solid transparent; }
   .items input:focus { border-bottom-color: color-mix(in oklab, var(--nc) 35%, var(--border-strong)); }
   .items li.done input { color: var(--text-muted); text-decoration: line-through; }
-  .e-hint { margin: 0; font-size: var(--fs-xs); color: var(--text-muted); }
-  .e-note { margin: 0; display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 10px; font-size: var(--fs-xs); font-weight: 600; color: var(--accent); background: var(--accent-tint); }
-  .e-foot { display: flex; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid color-mix(in oklab, var(--nc) 18%, var(--border)); }
-  .e-colors { display: flex; gap: 6px; }
   .dot { width: 22px; height: 22px; border-radius: 50%; border: 0; background: var(--dc); cursor: pointer; padding: 0; transition: transform .2s var(--ease2), box-shadow .2s; }
   .dot:hover { transform: scale(1.12); }
   .dot.none { background: var(--surface-2); box-shadow: inset 0 0 0 1.5px var(--border-strong); }
   .dot.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--dc); }
   .dot.none.on { box-shadow: inset 0 0 0 1.5px var(--border-strong), 0 0 0 2px var(--surface), 0 0 0 4px var(--text-muted); }
   .grow { flex: 1; }
-  .icon-btn { width: 38px; height: 38px; border-radius: 10px; border: 0; background: none; color: var(--text-muted); display: grid; place-items: center; cursor: pointer; }
-  .icon-btn:hover { color: var(--danger); background: var(--danger-tint); }
   .done-btn { height: 38px; padding: 0 20px; border-radius: 10px; border: 0; background: var(--accent); color: var(--on-accent); font: inherit; font-size: var(--fs-sm); font-weight: 800; cursor: pointer; }
   .done-btn:hover { background: var(--accent-soft); }
 
@@ -616,18 +613,6 @@
   .nick { display: inline-flex; align-items: center; height: 21px; padding: 0 7px; border-radius: 6px; background: var(--surface-3); color: var(--text); font-weight: 700; font-size: 12.5px; vertical-align: 1px; }
   .phone { display: inline-flex; align-items: center; gap: 4px; height: 21px; padding: 0 7px; border-radius: 6px; background: var(--info-tint); color: var(--info); font-weight: 700; font-size: 12.5px; font-variant-numeric: tabular-nums; vertical-align: 1px; }
   .v-d .card.bare .c-body { font-size: var(--fs-sm); font-weight: 500; color: var(--text-dim); }
-  .e-tags, .e-fmt { display: flex; flex-wrap: wrap; gap: 6px; }
-  .etag:disabled { opacity: .45; cursor: default; }
-  .etag:not(:disabled):hover { border-color: var(--accent-line); color: var(--text); }
-  .e-fmt .etag :global(svg) { color: var(--accent); }
-  .e-fmt { flex-wrap: nowrap; gap: 4px; }
-  .e-fmt .etag { height: 34px; padding: 0 10px; gap: 5px; }
-  .etag { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--border-strong); background: none; color: var(--text-dim); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
-  .etag :global(svg) { color: var(--dc); }
-  .etag:hover { color: var(--text); }
-  .etag.on { background: var(--dc); border-color: transparent; color: #121212; }
-  .etag.on :global(svg) { color: #121212; }
-  .v-d .e-foot { flex-wrap: wrap; row-gap: 10px; }
 
   .cw { position: relative; break-inside: avoid; margin: 0 0 12px; }
   .v-d .cw .card { margin: 0; }
@@ -638,7 +623,6 @@
   .pinbtn.on { background: var(--accent); color: var(--on-accent); }
   .pinbtn.on:hover { background: var(--accent-soft); color: var(--on-accent); }
   .c-top .star { margin-left: auto; }
-  .e-smart { margin: 0; display: flex; align-items: flex-start; gap: 8px; line-height: 1.45; font-size: var(--fs-xs); color: var(--text-muted); font-weight: 600; }
 
   .e-rich { white-space: pre-wrap; word-break: break-word; min-height: 160px; cursor: text; }
   .e-rich:empty::before { content: attr(data-ph); color: var(--text-muted); }
@@ -649,7 +633,6 @@
   .e-rich :global(.fmt-money b) { color: var(--success); font-weight: 800; }
   .e-rich :global(.fmt-nick) { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 6px; background: var(--surface-3); font-weight: 700; font-size: 13.5px; vertical-align: 1px; }
   .e-rich :global(.fmt-phone) { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 6px; background: var(--info-tint); color: var(--info); font-weight: 700; font-size: 13.5px; vertical-align: 1px; }
-  .e-smart :global(svg) { flex: none; }
   .fmenu { position: fixed; z-index: 500; transform: translate(-50%, calc(-100% - 10px)); display: flex; gap: 2px; padding: 4px; border-radius: 12px; background: #0f1012; border: 1px solid var(--border-strong); box-shadow: 0 14px 36px -10px rgba(0, 0, 0, .8); animation: fm .18s var(--ease2) backwards; }
   @keyframes fm { from { opacity: 0; transform: translate(-50%, calc(-100% - 4px)); } }
   .fmenu::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; background: #0f1012; border-right: 1px solid var(--border-strong); border-bottom: 1px solid var(--border-strong); transform: translateX(-50%) rotate(45deg); }
@@ -659,16 +642,28 @@
 
   .newnote { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 12px; border: 0; background: var(--accent); color: var(--on-accent); font: inherit; font-size: var(--fs-sm); font-weight: 800; cursor: pointer; white-space: nowrap; }
   .newnote:hover { background: var(--accent-soft); }
-  .kind { display: inline-flex; align-self: flex-start; gap: 2px; padding: 3px; border-radius: 11px; background: rgba(0, 0, 0, .25); border: 1px solid var(--border); }
-  .kind button { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px; border: 0; border-radius: 8px; background: none; color: var(--text-dim); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
-  .kind button.on { background: var(--surface-3); color: var(--text); }
-  .kind button.on :global(svg) { color: var(--accent); }
   .items .rm { width: 28px; height: 28px; flex: none; border: 0; border-radius: 7px; background: none; color: var(--text-muted); display: grid; place-items: center; cursor: pointer; opacity: 0; transition: opacity .15s; }
   .items li:hover .rm, .items li:focus-within .rm { opacity: 1; }
   .items .rm:hover { color: var(--danger); background: var(--danger-tint); }
-  .additem { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px 0 10px; margin-left: -2px; border-radius: 10px; border: 1px dashed var(--border-strong); background: none; color: var(--text-dim); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
-  .additem:hover { color: var(--text); border-color: var(--accent-line); }
-  .additem :global(svg) { color: var(--accent); }
+
+  .editor { width: min(680px, calc(100vw - 32px)); gap: 14px; }
+  .e-rich { min-height: 180px; font-size: 15.5px; }
+  .items .add button { display: inline-flex; align-items: center; gap: 12px; height: 36px; padding: 0; border: 0; background: none; color: var(--text-muted); font: inherit; font-size: var(--fs-md); cursor: pointer; }
+  .items .add button :global(svg) { width: 20px; color: var(--text-muted); }
+  .items .add button:hover, .items .add button:hover :global(svg) { color: var(--text); }
+  .tools { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding-top: 12px; border-top: 1px solid color-mix(in oklab, var(--nc, #3a3c42) 18%, var(--border)); }
+  .tool { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 9px; border: 0; border-radius: 9px; background: none; color: var(--text-dim); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: background .15s, color .15s; }
+  .tool:hover { background: rgba(255, 255, 255, .06); color: var(--text); }
+  .tool.on { color: var(--accent); background: var(--accent-tint); }
+  .tool.del:hover { color: var(--danger); background: var(--danger-tint); }
+  .sep { width: 1px; height: 20px; margin: 0 6px; background: var(--border-strong); }
+  .cur { width: 18px; height: 18px; border-radius: 50%; background: var(--dc); box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px rgba(255, 255, 255, .18); }
+  .cur.none { background: var(--surface-3); }
+  .pop { position: relative; }
+  .palette { position: absolute; left: -4px; bottom: calc(100% + 8px); display: flex; gap: 8px; padding: 10px 12px; border-radius: 14px; background: #0f1012; border: 1px solid var(--border-strong); box-shadow: 0 16px 40px -12px rgba(0, 0, 0, .8); z-index: 2; }
+  .tip { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 7px 12px; border-radius: 9px; background: #0f1012; border: 1px solid var(--accent-line); color: var(--text); font-size: 12.5px; font-weight: 700; white-space: nowrap; pointer-events: none; animation: fadein .2s var(--ease) backwards; }
+  .tools .done-btn { margin-left: 6px; }
+  @container (max-width: 520px) { .tool span { display: none; } }
 
   /* ── Вариант A: стикеры — заметки как цветная бумага ── */
   .v-a .card { background: var(--paper); border-color: transparent; color: #1b1a17; box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 14px 30px -18px rgba(0, 0, 0, .9); border-radius: 6px 6px 18px 6px; }
@@ -714,7 +709,6 @@
   .editor.inline { position: static; transform: none; width: auto; max-height: none; border: 0; border-radius: 0; box-shadow: none; animation: none; padding: 22px 26px 16px; background: var(--surface); }
   .editor.inline.tinted { background: linear-gradient(180deg, color-mix(in oklab, var(--nc) 12%, var(--surface)) 0%, var(--surface) 240px); }
   .editor.inline .e-text { flex: 1; min-height: 260px; resize: none; }
-  .editor.inline .e-foot { margin-top: auto; }
   @container (max-width: 620px) { .pane { grid-template-columns: 1fr; } .nlist { border-right: 0; border-bottom: 1px solid var(--border); max-height: 240px; } }
 
   @container (max-width: 560px) {
