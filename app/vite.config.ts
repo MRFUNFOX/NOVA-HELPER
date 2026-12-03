@@ -25,6 +25,7 @@ export default defineConfig({
         pins: fileURLToPath(new URL('./pins.html', import.meta.url)),
         game: fileURLToPath(new URL('./game.html', import.meta.url)),
         ask: fileURLToPath(new URL('./ask.html', import.meta.url)),
+        remind: fileURLToPath(new URL('./remind.html', import.meta.url)),
       },
     },
   },

@@ -7,7 +7,8 @@
     "hint",
     "pins",
     "game",
-    "ask"
+    "ask",
+    "remind"
   ],
   "permissions": [
     "core:default",

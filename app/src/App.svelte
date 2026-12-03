@@ -14,6 +14,8 @@
   import { notebook } from './lib/notes.svelte';
   import { notePin } from './lib/pins';
   // Часы напоминаний — в главном окне (оно живёт всё время, пока программа запущена)
+  // Сработало напоминание — показать окно плашки (оно само читает, что показывать, и звенит)
+  notebook.onRing = () => void backend.remindShow().catch(() => {});
   notebook.start(true);
   // Заметки «поверх игры» ↔ окна поверх игры. Открепили крестиком в редакторе окон — снять булавку и у заметки.
   let notePins = new Set<string>();

@@ -250,7 +250,8 @@ class AppState {
   get buyersEnabled() { return this.pinsEnabled && (PUBLIC.buyers || this.devMode); }
   /** Калькулятор прибыли (экспериментально): открыт всем или режим разработчика */
   get calcEnabled() { return PUBLIC.calc || this.devMode; }
-  get notesEnabled() { return PUBLIC.notes || this.devMode; }
+  /** Блокнот пока в тесте: виден в режиме разработчика и команде («Управление»), 03.12.2026 */
+  get notesEnabled() { return PUBLIC.notes || this.devMode || learn.staffHere; }
   isPinned(nodeId: string) { return this.pins.some((p) => !p.kind && p.nodeId === nodeId); }
   /** Закреплённые пункты правил (без окон скупщика и калькулятора) */
   get rulePins() { return this.pins.filter((p) => !p.kind); }

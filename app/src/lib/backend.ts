@@ -149,6 +149,10 @@ export const backend = {
   // ── Вопрос голосом прямо в игре: окно ответа поверх игры ──
   askShow: (state: AskState) => invoke<void>('ask_show', { state }),
   askHide: () => invoke<void>('ask_hide'),
+  /** Плашка напоминания: показать (в игре — вверху, иначе — в углу рабочего стола) или спрятать */
+  remindShow: () => invoke<void>('remind_show'),
+  remindHide: () => invoke<void>('remind_hide'),
+  remindMode: () => invoke<{ inGame: boolean; menu: boolean }>('remind_mode'),
   askSize: (height: number) => invoke<void>('ask_size', { height }),
   askLayout: () => invoke<AskInfo>('ask_layout'),
   askLayoutSave: (layout: AskLayout) => invoke<void>('ask_layout_save', { layout }),
@@ -560,6 +564,11 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
     case 'ask_show':
       mockEmit('ask-state', args!.state);
       return;
+    case 'remind_show':
+    case 'remind_hide':
+      return;
+    case 'remind_mode':
+      return { inGame: params.has('ingame'), menu: params.has('menu') };
     case 'ask_hide':
     case 'ask_size':
     case 'suspend_ask_hotkey':

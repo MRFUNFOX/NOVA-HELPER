@@ -1,5 +1,6 @@
 mod ai;
 mod ask;
+mod remind;
 mod game;
 mod gamemenu;
 mod stats;
@@ -204,6 +205,9 @@ pub fn run() {
             ai::ai_clear_key,
             ai::ai_use,
             stats::stat,
+            remind::remind_show,
+            remind::remind_hide,
+            remind::remind_mode,
             pins::pins_get,
             pins::pins_set,
             pins::pins_layout,

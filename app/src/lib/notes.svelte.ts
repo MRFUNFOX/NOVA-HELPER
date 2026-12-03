@@ -115,6 +115,9 @@ export const TEMPLATES: { label: string; icon: IconName; text: string; kind: Rem
 
 const NOTES = 'nova.notes';
 const REMINDERS = 'nova.reminders';
+/** Сработавшие и ещё не закрытые — их показывает окно плашки (общий ключ для всех окон) */
+export const RINGING = 'nova.ringing';
+export type Ringing = Reminder & { missedAt?: number };
 
 const read = <T,>(key: string, fallback: T): T => {
   try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
@@ -175,7 +178,9 @@ class Notebook {
   reminders = $state<Reminder[]>(read(REMINDERS, []));
   now = $state(Date.now());
   /** Сработавшие напоминания, которые сейчас показаны */
-  ringing = $state<Reminder[]>([]);
+  ringing = $state<Ringing[]>(read(RINGING, []));
+  /** Главное окно: что делать, когда сработало (показать окно плашки) */
+  onRing: (() => void) | null = null;
 
   sorted = $derived([...this.notes].sort((a, b) => Number(b.top) - Number(a.top) || b.updated - a.updated));
   upcoming = $derived([...this.reminders].sort((a, b) => Number(b.on && !b.fired) - Number(a.on && !a.fired) || a.next - b.next));
@@ -189,7 +194,9 @@ class Notebook {
     addEventListener('storage', (e) => {
       if (e.key === NOTES) this.notes = read(NOTES, []);
       if (e.key === REMINDERS) this.reminders = read(REMINDERS, []);
+      if (e.key === RINGING) this.ringing = read(RINGING, []);
     });
+    if (ring) this.catchUp();
     setInterval(() => { this.now = Date.now(); if (ring) this.check(); }, 1000);
   }
 
@@ -233,8 +240,9 @@ class Notebook {
     this.reminders = this.reminders.map((r) => (r.id === id ? { ...r, on: true, fired: false, next: Date.now() + min * 60e3, start: Date.now() } : r));
     this.ringing = this.ringing.filter((r) => r.id !== id);
     this.saveReminders();
+    write(RINGING, this.ringing);
   }
-  dismiss(id: string) { this.ringing = this.ringing.filter((r) => r.id !== id); }
+  dismiss(id: string) { this.ringing = this.ringing.filter((r) => r.id !== id); write(RINGING, this.ringing); }
 
   private restart(r: Reminder) {
     return r.kind === 'in' ? Date.now() + (r.minutes ?? 30) * 60e3 : nextAt(r.time ?? '20:00', r.msk);
@@ -248,8 +256,26 @@ class Notebook {
       if (!due.includes(r)) return r;
       return r.kind === 'daily' ? { ...r, next: nextAt(r.time ?? '20:00', r.msk, now + 60e3), start: now } : { ...r, fired: true };
     });
-    this.ringing = [...this.ringing, ...due];
+    this.ring(due);
     this.saveReminders();
+  }
+
+  private ring(list: Ringing[]) {
+    const ids = new Set(list.map((r) => r.id));
+    this.ringing = [...this.ringing.filter((r) => !ids.has(r.id)), ...list].slice(-4);
+    write(RINGING, this.ringing);
+    this.onRing?.();
+  }
+
+  /** Запуск программы: что сработало, пока она была выключена — показать «Пропущено» (решение владельца 03.12.2026) */
+  private catchUp() {
+    const now = Date.now();
+    const missed = this.reminders.filter((r) => r.on && !r.fired && r.next < now - 60e3);
+    if (!missed.length) { if (this.ringing.length) this.onRing?.(); return; }
+    this.reminders = this.reminders.map((r) => (!missed.includes(r) ? r : r.kind === 'daily' ? { ...r, next: nextAt(r.time ?? '20:00', r.msk, now), start: now } : { ...r, fired: true }));
+    this.saveReminders();
+    // Показать чуть позже: главное окно должно успеть подписать onRing
+    setTimeout(() => this.ring(missed.map((r) => ({ ...r, missedAt: r.next }))), 1500);
   }
   private saveReminders() { write(REMINDERS, this.reminders); }
 }

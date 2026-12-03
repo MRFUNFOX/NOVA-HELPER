@@ -352,6 +352,7 @@
         <button class="qchip" onclick={() => useTemplate(t)} title="Напомнить: {t.text} — {tplHint(t)}"><Icon name={t.icon} size={14} />{t.label}<small>{tplHint(t)}</small></button>
       {/each}
     </div>
+    <p class="works"><Icon name="info" size={14} />Напоминания срабатывают, пока NOVA HELPER запущен — можно свёрнутым в трее.</p>
 
     {#if !notebook.reminders.length}
       <div class="empty">
@@ -692,6 +693,8 @@
     .c-go { flex-direction: column; align-items: stretch; gap: 10px; }
     .c-sum { text-align: center; }
   }
+
+  .works { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-xs); color: var(--text-muted); font-weight: 600; }
 
   /* ── Вариант A: стикеры — заметки как цветная бумага ── */
   .v-a .card { background: var(--paper); border-color: transparent; color: #1b1a17; box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 14px 30px -18px rgba(0, 0, 0, .9); border-radius: 6px 6px 18px 6px; }
