@@ -72,7 +72,9 @@ def rsvg(text, N):
 
 
 def hinted(N, ss=8):
-    """Рамка и плитка — из вектора (целые пиксели, и так чёткие); звезда — по сетке: покрытие 30–65% растягиваем до 0–100%."""
+    """Рамка и плитка — из вектора (целые пиксели, и так чёткие); звезда — со сглаживанием: покрытие по
+    подпикселям 8×8, края мягкие, без «лесенки». 03.12.2026: прежняя отсечка 30–65% давала ступеньки на
+    наклонных лучах — владелец: «Чёткий, но не пиксельный»."""
     base = rsvg(svg(N, star=False), N)
     big = Image.new('RGBA', (N * ss, N * ss), (0, 0, 0, 0))
     mask = Image.new('L', (N * ss, N * ss), 0)
@@ -82,7 +84,7 @@ def hinted(N, ss=8):
         d.polygon(sp, fill=col)
         dm.polygon(sp, fill=255)
     col, cov = big.reduce(ss), mask.reduce(ss)
-    alpha = cov.point(lambda v: 0 if v < 77 else 255 if v > 166 else int((v - 77) * 255 / 89))
+    alpha = cov  # сглаживание как есть: доля покрытия пикселя
     star = Image.new('RGBA', (N, N))
     pc, pa, ps = col.load(), alpha.load(), star.load()
     for y in range(N):
@@ -99,7 +101,9 @@ SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
 
 
 def icon_png(N):
-    return hinted(N) if N <= 48 else rsvg(svg(N), N)
+    # Все размеры — из вектора с обычным сглаживанием (03.12.2026: «Чёткий, но не пиксельный»).
+    # Рамка резкая сама: её толщина и края — целые пиксели. hinted() оставлен для сравнения.
+    return rsvg(svg(N), N)
 
 
 def main():
