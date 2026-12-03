@@ -88,6 +88,25 @@
     syncRich();
   }
 
+  /** Переключить вид: строки текста ↔ пункты списка (ничего не теряется) */
+  function toKind(kind: 'text' | 'list') {
+    if (!open || open.kind === kind) return;
+    if (kind === 'list') {
+      const lines = plain(open.text).split('\n').map((s) => s.trim()).filter(Boolean);
+      set({ kind, items: (lines.length ? lines : ['']).map((text) => ({ ...notebook.newItem(), text })) });
+    } else {
+      richFor = '';
+      set({ kind, text: open.items.map((x) => x.text).filter((x) => x.trim()).join('\n') });
+    }
+  }
+  async function addItem() {
+    if (!open) return;
+    set({ items: [...open.items, notebook.newItem()] });
+    await tick();
+    const all = document.querySelectorAll<HTMLInputElement>('.items input[type=text]');
+    all[all.length - 1]?.focus();
+  }
+
   function pick(id: string) { if (openId && openId !== id) notebook.dropIfEmpty(openId); openId = id; }
   let openId = $state<string | null>(null);
   let query = $state('');
@@ -188,17 +207,14 @@
   {#if tab === 'notes'}
     <div class="bar">
       <label class="find"><Icon name="search" size={16} /><input type="search" bind:value={query} placeholder="Найти в заметках" aria-label="Найти в заметках" /></label>
-      <div class="make">
-        <button class="mk main" onclick={() => create('text')}><Icon name="plus" size={16} />Заметка</button>
-        <button class="mk" onclick={() => create('list')} title="Новый список с галочками"><Icon name="checklist" size={16} />Список</button>
-      </div>
+      <button class="newnote" onclick={() => create('text')}><Icon name="plus" size={17} />Новая заметка</button>
     </div>
 
     {#if !notebook.notes.length}
       <div class="empty">
         <span class="empty-ico"><Icon name="note" size={24} /></span>
         <h2>Здесь будут ваши заметки</h2>
-        <p>Номер дома, номер машины, телефон знакомого, кто сколько должен — запишите, чтобы не держать в голове. Любую заметку можно повесить окном поверх игры.</p>
+        <p>Номер дома, номер машины, телефон знакомого, кто сколько должен — запишите, чтобы не держать в голове. Нажмите «Новая заметка» — можно писать обычным текстом или сделать список с галочками.</p>
       </div>
     {:else if !shown.length}
       <p class="muted">Ничего не нашлось по «{query}».</p>
@@ -363,6 +379,10 @@
       <button class="tg" class:on={open.top} aria-pressed={open.top} onclick={() => set({ top: !open.top })} title={open.top ? 'Убрать из закреплённых' : 'Закрепить наверху'}><Icon name="star" size={17} /></button>
       <button class="tg" class:on={open.overGame} aria-pressed={open.overGame} onclick={() => set({ overGame: !open.overGame })} title={open.overGame ? 'Убрать из игры' : 'Повесить поверх игры'}><Icon name="pin" size={17} /></button>
     </div>
+    <div class="kind" role="radiogroup" aria-label="Вид заметки">
+      <button role="radio" aria-checked={open.kind === 'text'} class:on={open.kind === 'text'} onclick={() => toKind('text')}><Icon name="note" size={15} />Обычный текст</button>
+      <button role="radio" aria-checked={open.kind === 'list'} class:on={open.kind === 'list'} onclick={() => toKind('list')}><Icon name="checklist" size={15} />Список с галочками</button>
+    </div>
     {#if open.kind === 'text'}
       {#if NV === 'd'}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -377,11 +397,13 @@
         {#each open.items as it, i (it.id)}
           <li class:done={it.done}>
             <button class="tick big" role="checkbox" aria-checked={it.done} aria-label="Готово" onclick={() => setItem(i, { done: !it.done })}>{#if it.done}<Icon name="check" size={13} />{/if}</button>
-            <input type="text" value={it.text} oninput={(e) => setItem(i, { text: e.currentTarget.value })} onkeydown={(e) => itemKey(e, i)} placeholder="Пункт списка" />
+            <input type="text" value={it.text} oninput={(e) => setItem(i, { text: e.currentTarget.value })} onkeydown={(e) => itemKey(e, i)} placeholder="Что сделать или купить" />
+            <button class="rm" onclick={() => set({ items: open!.items.length > 1 ? open!.items.filter((_, j) => j !== i) : [notebook.newItem()] })} title="Убрать пункт" aria-label="Убрать пункт"><Icon name="close" size={14} /></button>
           </li>
         {/each}
       </ul>
-      <p class="e-hint">Enter — новый пункт · готово {open.items.filter((x) => x.done).length} из {open.items.length} {plural(open.items.length)}</p>
+      <button class="additem" onclick={addItem}><Icon name="plus" size={15} />Добавить пункт</button>
+      <p class="e-hint">Нажмите на квадратик — пункт выполнен. Готово {open.items.filter((x) => x.done).length} из {open.items.length}.</p>
     {/if}
     {#if open.overGame}<p class="e-note"><Icon name="pin" size={14} />Заметка висит окном поверх игры. Двигать — {'Alt + Shift + Z'}.</p>{/if}
     {#if NV === 'd' && open.kind === 'text'}
@@ -439,12 +461,6 @@
   .find { flex: 1; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); transition: border-color .15s; }
   .find:focus-within { border-color: var(--border-strong); }
   .find input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-md); outline: none; }
-  .make { display: flex; height: 44px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border-strong); }
-  .mk { display: inline-flex; align-items: center; gap: 7px; padding: 0 16px; border: 0; background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; transition: background .15s; }
-  .mk:hover { background: var(--surface-2); }
-  .mk.main { background: var(--accent); color: var(--on-accent); }
-  .mk.main:hover { background: var(--accent-soft); }
-  .mk + .mk { border-left: 1px solid var(--border-strong); }
 
   .grid { columns: 2 230px; column-gap: 12px; }
   .card { --nc: #3a3c42; break-inside: avoid; width: 100%; margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; text-align: left; position: relative; overflow: hidden;
@@ -641,6 +657,19 @@
   .fmenu button:hover { background: var(--surface-2); }
   .fmenu button :global(svg) { color: var(--accent); }
 
+  .newnote { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 12px; border: 0; background: var(--accent); color: var(--on-accent); font: inherit; font-size: var(--fs-sm); font-weight: 800; cursor: pointer; white-space: nowrap; }
+  .newnote:hover { background: var(--accent-soft); }
+  .kind { display: inline-flex; align-self: flex-start; gap: 2px; padding: 3px; border-radius: 11px; background: rgba(0, 0, 0, .25); border: 1px solid var(--border); }
+  .kind button { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px; border: 0; border-radius: 8px; background: none; color: var(--text-dim); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+  .kind button.on { background: var(--surface-3); color: var(--text); }
+  .kind button.on :global(svg) { color: var(--accent); }
+  .items .rm { width: 28px; height: 28px; flex: none; border: 0; border-radius: 7px; background: none; color: var(--text-muted); display: grid; place-items: center; cursor: pointer; opacity: 0; transition: opacity .15s; }
+  .items li:hover .rm, .items li:focus-within .rm { opacity: 1; }
+  .items .rm:hover { color: var(--danger); background: var(--danger-tint); }
+  .additem { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px 0 10px; margin-left: -2px; border-radius: 10px; border: 1px dashed var(--border-strong); background: none; color: var(--text-dim); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
+  .additem:hover { color: var(--text); border-color: var(--accent-line); }
+  .additem :global(svg) { color: var(--accent); }
+
   /* ── Вариант A: стикеры — заметки как цветная бумага ── */
   .v-a .card { background: var(--paper); border-color: transparent; color: #1b1a17; box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 14px 30px -18px rgba(0, 0, 0, .9); border-radius: 6px 6px 18px 6px; }
   .v-a .card:not(.tinted) { color: var(--text); background: var(--paper); box-shadow: inset 0 0 0 1px var(--border-strong); }
@@ -691,7 +720,6 @@
   @container (max-width: 560px) {
     .c-row { flex-direction: column; }
     .go { width: 100%; }
-    .mk { padding: 0 12px; }
     .when { width: 54px; }
     .when b { font-size: 19px; }
     .r-main { padding-left: 12px; }
