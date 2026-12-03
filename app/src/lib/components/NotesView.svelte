@@ -5,11 +5,18 @@
    */
   import { tick, untrack } from 'svelte';
   import Icon from './Icon.svelte';
-  import { notebook, NOTE_COLORS, TEMPLATES, agoText, colorHex, leftText, type Note, type Reminder, type ReminderKind } from '../notes.svelte';
+  import { notebook, NOTE_COLORS, TEMPLATES, agoText, colorHex, paperHex, leftText, TAGS, tagOf, pieces, type Note, type Reminder, type ReminderKind } from '../notes.svelte';
 
   let { game = false, initialTab = 'notes' }: { game?: boolean; initialTab?: 'notes' | 'reminders' } = $props();
 
   let tab = $state<'notes' | 'reminders'>(untrack(() => initialTab));
+  /** Варианты вида заметок для выбора владельцем (03.12.2026): a — стикеры, b — список и страница, c — плитки.
+   *  При разработке — game.html / ?nv=a|b|c */
+  const NV = (import.meta.env.DEV && new URLSearchParams(location.search).get('nv')) || 'd';
+  const pane = $derived(NV === 'b' && !game);
+  // В виде «список и страница» всегда открыта какая-то заметка
+  $effect(() => { if (pane && tab === 'notes' && !openId && notebook.sorted[0]) untrack(() => (openId = notebook.sorted[0]!.id)); });
+  function pick(id: string) { if (openId && openId !== id) notebook.dropIfEmpty(openId); openId = id; }
   let openId = $state<string | null>(null);
   let query = $state('');
   const open = $derived(notebook.notes.find((n) => n.id === openId) ?? null);
@@ -90,7 +97,7 @@
   const plural = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'пункт' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'пункта' : 'пунктов');
 </script>
 
-<section class="notebook" class:game>
+<section class="notebook v-{NV}" class:game>
   {#if !game}<nav class="crumbs" aria-label="Где вы"><span>Инструменты</span><Icon name="chevron" size={13} /><span class="here">Блокнот</span></nav>{/if}
 
   <header class="head">
@@ -123,15 +130,39 @@
       </div>
     {:else if !shown.length}
       <p class="muted">Ничего не нашлось по «{query}».</p>
+    {:else if pane}
+      <div class="pane">
+        <ul class="nlist" aria-label="Заметки">
+          {#each [...topNotes, ...restNotes] as n (n.id)}
+            {@const items = filled(n)}
+            <li>
+              <button class="nrow" class:sel={openId === n.id} style:--nc={colorHex(n.color)} class:tinted={n.color !== 'none'} onclick={() => pick(n.id)}>
+                <span class="nr-main">
+                  <b>{#if n.top}<Icon name="star" size={12} />{/if}{n.title || (n.kind === 'text' ? n.text.split('\n')[0] : items[0]?.text) || 'Без названия'}</b>
+                  <small>{#if n.kind === 'list'}{items.filter((i) => i.done).length} из {items.length}{' · '}{/if}{n.kind === 'text' ? (n.title ? n.text.replace(/\n/g, ' ') : n.text.split('\n').slice(1).join(' ')) : items.filter((i) => !i.done).map((i) => i.text).join(', ')}</small>
+                </span>
+                <span class="nr-side">
+                  <span>{agoText(n.updated, notebook.now).replace('сегодня, ', '')}</span>
+                  {#if n.overGame}<span class="ingame sm" title="Висит поверх игры"><Icon name="pin" size={11} /></span>{/if}
+                </span>
+              </button>
+            </li>
+          {/each}
+        </ul>
+        {#if open}
+          <div class="editor inline" style:--nc={colorHex(open.color)} class:tinted={open.color !== 'none'}>{@render editorUI(true)}</div>
+        {/if}
+      </div>
     {:else}
-      {#each [{ key: 'top', label: 'Закреплённые', list: topNotes }, { key: 'rest', label: topNotes.length ? 'Остальные' : '', list: restNotes }] as sec (sec.key)}
+      {#each NV === 'd' ? [{ key: 'all', label: '', list: [...topNotes, ...restNotes] }] : [{ key: 'top', label: 'Закреплённые', list: topNotes }, { key: 'rest', label: topNotes.length ? 'Остальные' : '', list: restNotes }] as sec (sec.key)}
         {#if sec.list.length}
           {#if sec.label}<p class="sec">{#if sec.key === 'top'}<Icon name="star" size={13} />{/if}{sec.label}</p>{/if}
           <div class="grid">
             {#each sec.list as n (n.id)}
               {@const items = filled(n)}
               {@const done = items.filter((i) => i.done).length}
-              <button class="card" style:--nc={colorHex(n.color)} class:tinted={n.color !== 'none'} class:bare={!n.title} onclick={() => (openId = n.id)}>
+              <button class="card" style:--nc={colorHex(n.color)} style:--paper={paperHex(n.color)} class:tinted={n.color !== 'none'} class:bare={!n.title} onclick={() => (openId = n.id)}>
+                {#if NV === 'd'}<span class="theme"><span class="slant"><Icon name={tagOf(n).icon} size={12} />{tagOf(n).label}</span>{#if n.top}<span class="star"><Icon name="star" size={13} /></span>{/if}</span>{/if}
                 {#if n.title || n.overGame}
                   <span class="c-top">
                     {#if n.title}<b class="c-title">{n.title}</b>{/if}
@@ -139,7 +170,11 @@
                   </span>
                 {/if}
                 {#if n.kind === 'text'}
-                  {#if n.text}<span class="c-body">{n.text}</span>{/if}
+                  {#if n.text}
+                    {#if NV === 'd'}
+                      <span class="c-body smart">{#each n.text.split('\n') as line, li (li)}<span class="ln">{#each pieces(line) as pc, pi (pi)}{#if pc.t === 'plate'}<span class="plate"><small>SAN ANDREAS</small>{pc.v}</span>{:else if pc.t === 'money'}<b class="money">{pc.v}</b>{:else if pc.t === 'nick'}<span class="nick">{pc.v}</span>{:else if pc.t === 'phone'}<span class="phone"><Icon name="phone" size={12} />{pc.v}</span>{:else}{pc.v}{/if}{/each}</span>{/each}</span>
+                    {:else}<span class="c-body">{n.text}</span>{/if}
+                  {/if}
                 {:else}
                   <ul class="c-list">
                     {#each items.slice(0, 6) as i (i.id)}
@@ -242,11 +277,8 @@
   {/if}
 </section>
 
-{#if open}
-  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="scrim" onclick={close}></div>
-  <div class="editor" role="dialog" aria-label="Заметка" style:--nc={colorHex(open.color)} class:tinted={open.color !== 'none'}
-    onkeydown={(e) => e.key === 'Escape' && close()} tabindex="-1">
+{#snippet editorUI(inline: boolean)}
+  {#if open}
     <div class="e-head">
       <input bind:this={titleField} class="e-title" type="text" value={open.title} oninput={(e) => set({ title: e.currentTarget.value })} placeholder="Заголовок" maxlength="80" />
       <button class="tg" class:on={open.top} aria-pressed={open.top} onclick={() => set({ top: !open.top })} title={open.top ? 'Убрать из закреплённых' : 'Закрепить наверху'}><Icon name="star" size={17} /></button>
@@ -267,15 +299,32 @@
     {/if}
     {#if open.overGame}<p class="e-note"><Icon name="pin" size={14} />Заметка висит окном поверх игры. Двигать — {'Alt + Shift + Z'}.</p>{/if}
     <div class="e-foot">
+      {#if NV === 'd'}
+      <div class="e-tags" role="radiogroup" aria-label="Тема">
+        {#each TAGS as tg (tg.id)}
+          <button role="radio" aria-checked={tagOf(open).id === tg.id} class="etag" class:on={tagOf(open).id === tg.id} style:--dc={colorHex(tg.color)} onclick={() => set({ tag: tg.id, color: tg.color })} title={tg.label}><Icon name={tg.icon} size={14} /><span>{tg.label}</span></button>
+        {/each}
+      </div>
+      {:else}
       <div class="e-colors" role="radiogroup" aria-label="Цвет">
         {#each NOTE_COLORS as c (c.id)}
           <button role="radio" aria-checked={open.color === c.id} class="dot" class:on={open.color === c.id} class:none={c.id === 'none'} style:--dc={c.hex} title={c.label} aria-label={c.label} onclick={() => set({ color: c.id })}></button>
         {/each}
       </div>
+      {/if}
       <span class="grow"></span>
-      <button class="icon-btn" onclick={() => { notebook.remove(open.id); openId = null; }} title="Удалить заметку" aria-label="Удалить заметку"><Icon name="trash" size={17} /></button>
-      <button class="done-btn" onclick={close}>Готово</button>
+      <button class="icon-btn" onclick={() => { notebook.remove(open!.id); openId = null; }} title="Удалить заметку" aria-label="Удалить заметку"><Icon name="trash" size={17} /></button>
+      {#if !inline}<button class="done-btn" onclick={close}>Готово</button>{/if}
     </div>
+  {/if}
+{/snippet}
+
+{#if open && !pane}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="scrim" onclick={close}></div>
+  <div class="editor" role="dialog" aria-label="Заметка" style:--nc={colorHex(open.color)} class:tinted={open.color !== 'none'}
+    onkeydown={(e) => e.key === 'Escape' && close()} tabindex="-1">
+    {@render editorUI(false)}
   </div>
 {/if}
 
@@ -446,6 +495,79 @@
   .rems.idle .r-main b { color: var(--text-dim); font-weight: 600; }
   .again { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-dim); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
   .again:hover { color: var(--text); border-color: var(--text-muted); }
+
+  /* ── Вариант D (основной): в стиле NOVA — тема заметки косой плашкой, номера/деньги/ники подсвечены ── */
+  .v-d .grid { columns: 2 250px; }
+  .v-d .card { background: linear-gradient(180deg, color-mix(in oklab, var(--nc) 9%, var(--surface)) 0%, var(--surface) 90px); border-color: var(--border); padding-top: 14px; }
+  .v-d .card.tinted::before { left: 0; right: 0; top: 0; height: 3px; border-radius: 0; background: linear-gradient(90deg, var(--nc), color-mix(in oklab, var(--nc) 0%, transparent)); }
+  .v-d .card:hover { border-color: color-mix(in oklab, var(--nc) 45%, var(--border-strong)); }
+  .theme { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+  .slant { display: inline-flex; align-items: center; gap: 5px; height: 21px; padding: 0 12px 0 9px; font-family: 'NovaWord', var(--font); font-style: italic; font-weight: 900; font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; color: #121212; background: var(--nc); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+  .slant :global(svg) { transform: skewX(-8deg); }
+  .theme .star { color: var(--accent); display: grid; margin-left: auto; }
+  .v-d .c-top + .c-body, .v-d .c-top + .c-list { margin-top: 0; }
+  .smart { display: grid; gap: 6px; white-space: normal; -webkit-line-clamp: unset; line-clamp: unset; }
+  .ln { display: block; line-height: 1.6; }
+  .plate { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: -2px 2px; padding: 1px 7px 2px; border-radius: 4px; background: #f4f3ee; color: #1d3a8a; font-family: 'Manrope Variable', monospace; font-weight: 800; font-size: 12.5px; letter-spacing: .06em; line-height: 1.1; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25), 0 0 0 1px rgba(255, 255, 255, .06); }
+  .plate small { font-family: 'NovaWord', var(--font); font-style: italic; font-size: 5.5px; letter-spacing: .12em; color: #c0392b; font-weight: 900; }
+  .money { color: var(--success); font-weight: 800; font-variant-numeric: tabular-nums; }
+  .nick { display: inline-flex; align-items: center; height: 21px; padding: 0 7px; border-radius: 6px; background: var(--surface-3); color: var(--text); font-weight: 700; font-size: 12.5px; vertical-align: 1px; }
+  .phone { display: inline-flex; align-items: center; gap: 4px; height: 21px; padding: 0 7px; border-radius: 6px; background: var(--info-tint); color: var(--info); font-weight: 700; font-size: 12.5px; font-variant-numeric: tabular-nums; vertical-align: 1px; }
+  .v-d .card.bare .c-body { font-size: var(--fs-sm); font-weight: 500; color: var(--text-dim); }
+  .e-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .etag { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--border-strong); background: none; color: var(--text-dim); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .etag :global(svg) { color: var(--dc); }
+  .etag:hover { color: var(--text); }
+  .etag.on { background: var(--dc); border-color: transparent; color: #121212; }
+  .etag.on :global(svg) { color: #121212; }
+  .v-d .e-foot { flex-wrap: wrap; row-gap: 10px; }
+
+  /* ── Вариант A: стикеры — заметки как цветная бумага ── */
+  .v-a .card { background: var(--paper); border-color: transparent; color: #1b1a17; box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 14px 30px -18px rgba(0, 0, 0, .9); border-radius: 6px 6px 18px 6px; }
+  .v-a .card:not(.tinted) { color: var(--text); background: var(--paper); box-shadow: inset 0 0 0 1px var(--border-strong); }
+  .v-a .card.tinted::before { display: none; }
+  .v-a .card.tinted::after { content: ''; position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; background: linear-gradient(135deg, transparent 50%, rgba(0, 0, 0, .16) 50%); border-radius: 0 0 18px 0; }
+  .v-a .card.tinted .c-title { color: #14130f; }
+  .v-a .card.tinted .c-body, .v-a .card.tinted .c-list { color: rgba(20, 19, 15, .78); }
+  .v-a .card.tinted .c-list li.done { color: rgba(20, 19, 15, .45); }
+  .v-a .card.tinted .tick { border-color: rgba(20, 19, 15, .45); }
+  .v-a .card.tinted li.done .tick { background: rgba(20, 19, 15, .7); color: var(--paper); }
+  .v-a .card.tinted .c-foot { color: rgba(20, 19, 15, .55); border-top-color: rgba(20, 19, 15, .12); }
+  .v-a .card.tinted .ingame { background: #14130f; color: var(--paper); }
+  .v-a .card.tinted .prog { background: rgba(20, 19, 15, .12); }
+  .v-a .card.tinted .prog i { background: rgba(20, 19, 15, .7); }
+  .v-a .card.tinted .num { color: rgba(20, 19, 15, .7); }
+  .v-a .card:hover { box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 22px 40px -18px rgba(0, 0, 0, .95); }
+
+  /* ── Вариант C: плитки — тёмные, одинаковой высоты, цвет только точкой ── */
+  .v-c .grid { columns: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+  .v-c .card { margin: 0; height: 196px; background: var(--surface); border-color: var(--border); }
+  .v-c .card.tinted { background: var(--surface); border-color: var(--border); }
+  .v-c .card.tinted::before { left: 16px; right: auto; top: 20px; width: 8px; height: 8px; border-radius: 50%; }
+  .v-c .card.tinted .c-top { padding-left: 16px; }
+  .v-c .c-body { -webkit-line-clamp: 4; line-clamp: 4; color: var(--text-dim); }
+  .v-c .c-list li:nth-child(n + 4) { display: none; }
+  .v-c .c-foot { margin-top: auto; }
+  .v-c .card:hover { border-color: color-mix(in oklab, var(--nc) 60%, var(--border-strong)); }
+
+  /* ── Вариант B: список слева, заметка справа (как Notes на компьютере) ── */
+  .pane { display: grid; grid-template-columns: minmax(240px, 34%) 1fr; gap: 0; min-height: 460px; border-radius: 18px; border: 1px solid var(--border); background: var(--surface); overflow: hidden; }
+  .nlist { list-style: none; margin: 0; padding: 8px; display: grid; align-content: start; gap: 2px; border-right: 1px solid var(--border); background: var(--bg); overflow: auto; max-height: 640px; }
+  .nrow { --nc: #3a3c42; width: 100%; display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px 11px 14px; border: 0; border-radius: 12px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; position: relative; }
+  .nrow.tinted::before { content: ''; position: absolute; left: 4px; top: 13px; bottom: 13px; width: 3px; border-radius: 2px; background: var(--nc); }
+  .nrow:hover { background: var(--surface); }
+  .nrow.sel { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border-strong); }
+  .nr-main { flex: 1; min-width: 0; display: grid; gap: 3px; }
+  .nr-main b { display: flex; align-items: center; gap: 5px; font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nr-main b :global(svg) { color: var(--accent); flex: none; }
+  .nr-main small { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nr-side { display: grid; justify-items: end; gap: 5px; font-size: 11px; color: var(--text-muted); font-weight: 600; flex: none; }
+  .ingame.sm { height: 18px; padding: 0 5px; }
+  .editor.inline { position: static; transform: none; width: auto; max-height: none; border: 0; border-radius: 0; box-shadow: none; animation: none; padding: 22px 26px 16px; background: var(--surface); }
+  .editor.inline.tinted { background: linear-gradient(180deg, color-mix(in oklab, var(--nc) 12%, var(--surface)) 0%, var(--surface) 240px); }
+  .editor.inline .e-text { flex: 1; min-height: 260px; resize: none; }
+  .editor.inline .e-foot { margin-top: auto; }
+  @container (max-width: 620px) { .pane { grid-template-columns: 1fr; } .nlist { border-right: 0; border-bottom: 1px solid var(--border); max-height: 240px; } }
 
   @container (max-width: 560px) {
     .c-row { flex-direction: column; }

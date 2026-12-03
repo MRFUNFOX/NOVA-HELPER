@@ -12,16 +12,45 @@ import type { IconName } from './components/Icon.svelte';
 
 export type NoteColor = 'none' | 'yellow' | 'green' | 'blue' | 'purple' | 'red' | 'orange';
 
-export const NOTE_COLORS: { id: NoteColor; label: string; hex: string }[] = [
-  { id: 'none', label: 'Без цвета', hex: '#3a3c42' },
-  { id: 'yellow', label: 'Жёлтый', hex: '#ffc300' },
-  { id: 'orange', label: 'Оранжевый', hex: '#ff8f3d' },
-  { id: 'red', label: 'Красный', hex: '#ff6b6b' },
-  { id: 'purple', label: 'Фиолетовый', hex: '#b48cff' },
-  { id: 'blue', label: 'Синий', hex: '#5fb0ff' },
-  { id: 'green', label: 'Зелёный', hex: '#4fd18b' },
+export const NOTE_COLORS: { id: NoteColor; label: string; hex: string; paper: string }[] = [
+  { id: 'none', label: 'Без цвета', hex: '#3a3c42', paper: '#2a2b30' },
+  { id: 'yellow', label: 'Жёлтый', hex: '#ffc300', paper: '#ffe17a' },
+  { id: 'orange', label: 'Оранжевый', hex: '#ff8f3d', paper: '#ffbf85' },
+  { id: 'red', label: 'Красный', hex: '#ff6b6b', paper: '#ffa3a3' },
+  { id: 'purple', label: 'Фиолетовый', hex: '#b48cff', paper: '#d2bdff' },
+  { id: 'blue', label: 'Синий', hex: '#5fb0ff', paper: '#a6d4ff' },
+  { id: 'green', label: 'Зелёный', hex: '#4fd18b', paper: '#a3e9bf' },
 ];
 export const colorHex = (c: NoteColor) => NOTE_COLORS.find((x) => x.id === c)?.hex ?? '#3a3c42';
+/** Цвет «бумаги» для вида «Стикеры» */
+export const paperHex = (c: NoteColor) => NOTE_COLORS.find((x) => x.id === c)?.paper ?? '#2a2b30';
+
+/** Темы заметок — по жизни в NOVA (03.12.2026: «ближе к нашей тематике»). Тема задаёт цвет и значок. */
+export type NoteTag = 'personal' | 'cars' | 'house' | 'money' | 'org' | 'people';
+export const TAGS: { id: NoteTag; label: string; icon: IconName; color: NoteColor }[] = [
+  { id: 'personal', label: 'Личное', icon: 'note', color: 'yellow' },
+  { id: 'cars', label: 'Машины', icon: 'car', color: 'blue' },
+  { id: 'house', label: 'Недвижимость', icon: 'home', color: 'purple' },
+  { id: 'money', label: 'Деньги', icon: 'coin', color: 'green' },
+  { id: 'org', label: 'Семья и фракция', icon: 'users', color: 'red' },
+  { id: 'people', label: 'Контакты', icon: 'idcard', color: 'orange' },
+];
+export const tagOf = (n: { tag?: NoteTag }) => TAGS.find((t) => t.id === n.tag) ?? TAGS[0]!;
+
+/** Кусочки текста заметки: номера машин, суммы, ники и телефоны подсвечиваются по-игровому */
+export type Piece = { t: 'text' | 'plate' | 'money' | 'nick' | 'phone'; v: string };
+const SMART = /(\$\s?\d[\d\s.,]*\d|\$\d)|(\b[A-Z]{2}[\s-]?\d{3,4}\b)|(\b[A-Z][a-z]+_[A-Z][a-z]+\b)|(\b\d{3}-\d{4}\b)/g;
+export function pieces(s: string): Piece[] {
+  const out: Piece[] = [];
+  let last = 0;
+  for (const m of s.matchAll(SMART)) {
+    if (m.index! > last) out.push({ t: 'text', v: s.slice(last, m.index) });
+    out.push({ t: m[1] ? 'money' : m[2] ? 'plate' : m[3] ? 'nick' : 'phone', v: m[0].trim() });
+    last = m.index! + m[0].length;
+  }
+  if (last < s.length) out.push({ t: 'text', v: s.slice(last) });
+  return out;
+}
 
 export interface CheckItem { id: string; text: string; done: boolean }
 
@@ -33,6 +62,8 @@ export interface Note {
   text: string;
   items: CheckItem[];
   color: NoteColor;
+  /** Тема (цвет и значок берутся из неё) */
+  tag?: NoteTag;
   /** Закреплена сверху списка */
   top: boolean;
   /** Висит окном поверх игры */

@@ -2,7 +2,7 @@
   export type IconName =
     | 'search' | 'close' | 'minus' | 'square' | 'squares' | 'settings' | 'spark' | 'menu' | 'book' | 'history'
     | 'refresh' | 'external' | 'copy' | 'check' | 'chevron' | 'alert' | 'keyboard' | 'download' | 'window' | 'shield'
-    | 'gavel' | 'info' | 'users' | 'building' | 'calendar' | 'mask' | 'chat' | 'collapse' | 'list' | 'ban' | 'layers' | 'exception' | 'pin' | 'lock' | 'unlock' | 'contrast' | 'scale' | 'scroll' | 'chartline' | 'calc' | 'coin' | 'compass' | 'map' | 'idcard' | 'question' | 'route' | 'mic' | 'speaker' | 'thumbup' | 'thumbdown' | 'idcheck' | 'note' | 'bell' | 'checklist' | 'star' | 'trash' | 'plus' | 'clock' | 'repeat';
+    | 'gavel' | 'info' | 'users' | 'building' | 'calendar' | 'mask' | 'chat' | 'collapse' | 'list' | 'ban' | 'layers' | 'exception' | 'pin' | 'lock' | 'unlock' | 'contrast' | 'scale' | 'scroll' | 'chartline' | 'calc' | 'coin' | 'compass' | 'map' | 'idcard' | 'question' | 'route' | 'mic' | 'speaker' | 'thumbup' | 'thumbdown' | 'idcheck' | 'note' | 'bell' | 'checklist' | 'star' | 'trash' | 'plus' | 'clock' | 'repeat' | 'car' | 'home' | 'phone';
 </script>
 
 <script lang="ts">
@@ -29,6 +29,9 @@
   {:else if name === 'unlock'}<rect x="4.5" y="9" width="11" height="8" rx="1.5" /><path d="M7 9V6.5a3 3 0 0 1 5.8-1" />
   {:else if name === 'scale'}<path d="M10 3v14M6.5 17h7" /><path d="M4 6h12" /><path d="M4 6l-2.2 5a2.4 2.4 0 0 0 4.4 0L4 6ZM16 6l-2.2 5a2.4 2.4 0 0 0 4.4 0L16 6Z" />
   {:else if name === 'scroll'}<path d="M6 3.5h9a1.5 1.5 0 0 1 1.5 1.5v1.5H14" /><path d="M14 5v10.5a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 3 15.5V14h8.5v1.5A1.5 1.5 0 0 0 13 17" /><path d="M6 3.5A1.5 1.5 0 0 0 4.5 5v9" /><path d="M7.5 7.5h4M7.5 10.5h4" />
+  {:else if name === 'car'}<path d="M3.5 13.5v-3l1.6-4a1.6 1.6 0 0 1 1.5-1h6.8a1.6 1.6 0 0 1 1.5 1l1.6 4v3" /><rect x="2.5" y="10.5" width="15" height="4" rx="1.2" /><path d="M5 14.5v1.8M15 14.5v1.8M5.6 12.5h.1M14.4 12.5h.1" />
+  {:else if name === 'home'}<path d="M3 9.2 10 3.5l7 5.7" /><path d="M5 8v8.5h10V8" /><path d="M8.3 16.5v-4.3h3.4v4.3" />
+  {:else if name === 'phone'}<rect x="5.5" y="2.5" width="9" height="15" rx="2" /><path d="M8.8 15h2.4" />
   {:else if name === 'note'}<path d="M5 2.8h7.2L15.5 6v10.2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V3.8a1 1 0 0 1 1-1Z" /><path d="M12 2.8V6h3.5M7 9.5h6M7 12.5h4" />
   {:else if name === 'bell'}<path d="M5.2 13.8V9a4.8 4.8 0 0 1 9.6 0v4.8l1.4 1.7H3.8l1.4-1.7Z" /><path d="M8.3 17.5a1.9 1.9 0 0 0 3.4 0" />
   {:else if name === 'checklist'}<path d="m3.5 5.5 1.4 1.4 2.4-2.6M3.5 11.5l1.4 1.4 2.4-2.6" /><path d="M10 5.8h6.5M10 11.8h6.5M10 16.5h6.5M4.6 16.5h.1" />
