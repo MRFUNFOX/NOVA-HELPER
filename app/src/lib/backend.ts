@@ -36,6 +36,8 @@ export interface Settings {
   effects?: boolean;
   /** Праздничная гирлянда 1 декабря – 14 января (по умолчанию включена) */
   festive?: boolean;
+  /** Меню в игре — только иконки (по умолчанию с подписями) */
+  menuIcons?: boolean;
 }
 
 /** Окно ответа на голосовой вопрос в игре: место (логические пиксели на мониторе игры), ширина, фон 0–100, шрифт */
@@ -343,6 +345,8 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
       if (params.has('dev') && mockState.settings.devMode === undefined) mockState.settings.devMode = true;
       // ?stats — статистика разрешена (проверка событий в браузере: они пишутся в консоль)
       if (params.has('stats')) mockState.settings.analytics = true;
+      // ?icons — меню в игре только иконками
+      if (params.has('icons')) mockState.settings.menuIcons = true;
       // ?ready без ?consent — статистику уже спрашивали (отказ), чтобы окно не мешало тестам
       if (params.has('ready') && !params.has('consent') && mockState.settings.analytics === undefined) mockState.settings.analytics = false;
       return { ...mockState.settings };

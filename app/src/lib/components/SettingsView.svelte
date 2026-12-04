@@ -125,6 +125,10 @@
       <input type="checkbox" checked={app.settings?.festive !== false} onchange={(e) => save({ festive: e.currentTarget.checked })} />
       <span><b>Праздничная гирлянда</b><span class="hint">Висит под строкой поиска с 1 декабря по 14 января. Огоньки мерцают, только когда включены премиум-эффекты.</span></span>
     </label>
+    <label class="toggle">
+      <input type="checkbox" checked={app.settings?.menuIcons === true} onchange={(e) => save({ menuIcons: e.currentTarget.checked })} />
+      <span><b>Меню в игре — только иконки</b><span class="hint">Меню становится короче и меньше закрывает игру. Название кнопки видно, если навести на неё мышь. Левое меню этого окна сворачивается стрелкой рядом с логотипом.</span></span>
+    </label>
   </section>
 
   <section>

@@ -152,6 +152,8 @@
   let hw = 640;
   const near = $derived(drag ? (drag.x < 150 ? 'left' : drag.x > gm.vw - 150 ? 'right' : '') : '');
   const vertical = $derived(drag ? !!near : gm.vertical);
+  // Настройки → «Меню в игре — только иконки» (04.12.2026)
+  const iconsOnly = $derived(app.settings?.menuIcons === true);
   const clamp = (v: number, a: number, b: number) => Math.round(Math.max(a, Math.min(b, v)));
   const vbar = $derived(18 + items.filter((x) => !('sep' in x)).length * 50 + items.filter((x) => 'sep' in x).length * 13 + 14 + (learn.staff ? 30 : 0));
   const vy = (y: number) => clamp(y + vbar / 2 - 15, vbar / 2 + 16, gm.vh - vbar / 2 - 16);
@@ -286,14 +288,14 @@
         {@const gBadge = it.kids.reduce((n, k) => n + (k.yellow ? (k.badge ?? 0) : 0), 0)}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="grp" onmouseenter={() => ddEnter(it.group)} onmouseleave={ddLeave}>
-          <button class="nb" class:icon={vertical || it.iconOnly} class:on={anyOpen || show} class:open={anyOpen} aria-label={it.label} aria-haspopup="menu" aria-expanded={show} onclick={() => ddClick(it.group)}>
+          <button class="nb" class:icon={vertical || iconsOnly || it.iconOnly} class:on={anyOpen || show} class:open={anyOpen} aria-label={it.label} aria-haspopup="menu" aria-expanded={show} onclick={() => ddClick(it.group)}>
             <Icon name={it.icon} size={18} />
-            {#if !vertical && !it.iconOnly}<span>{it.label}</span><span class="chev" class:up={!show === !barTop}><Icon name="chevron" size={13} /></span>{/if}
+            {#if !vertical && !iconsOnly && !it.iconOnly}<span>{it.label}</span><span class="chev" class:up={!show === !barTop}><Icon name="chevron" size={13} /></span>{/if}
             {#if gBadge}<span class="badge yellow">{gBadge}</span>{/if}
           </button>
           {#if show}
             <span class="bridge" aria-hidden="true"></span>
-            <div class="menu" class:edge={it.iconOnly && !vertical} role="menu" aria-label={it.label}>
+            <div class="menu" class:edge={(it.iconOnly || iconsOnly) && !vertical} role="menu" aria-label={it.label}>
               {#each it.kids as k (k.label)}
                 {@const on = !k.soon && isOpen(k.id)}
                 <button class="mi" class:on class:soon={k.soon} role="menuitemcheckbox" aria-checked={on} aria-disabled={k.soon} onclick={() => ddPick(k)}>
@@ -307,7 +309,7 @@
           {/if}
         </div>
       {:else}
-        {@const icon = vertical || it.iconOnly}
+        {@const icon = vertical || iconsOnly || it.iconOnly}
         <button class="nb" class:icon class:on={isOpen(it.id)} class:ai={it.id === 'ai'} aria-label={it.label} aria-pressed={isOpen(it.id)} onclick={() => gm.toggle(it.id)}>
           <Icon name={it.icon} size={18} />
           {#if !icon}<span>{it.label}</span>{/if}
