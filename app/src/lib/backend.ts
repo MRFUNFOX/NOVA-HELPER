@@ -87,14 +87,15 @@ async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T
 
 export const backend = {
   isTauri,
-  async loadDb(): Promise<Db> {
-    return JSON.parse(await invoke<string>('db_load')) as Db;
+  /** sub — база сервера ('mirage', 'new-era'); без него — основная (правила проекта + Horizon) */
+  async loadDb(sub?: string): Promise<Db> {
+    return JSON.parse(await invoke<string>('db_load', { sub })) as Db;
   },
   /** Только версия локальной базы — чтобы не перечитывать мегабайты правил зря */
-  dbVersion: () => invoke<string>('db_version'),
-  checkDb: () => invoke<CheckResult>('db_check'),
-  async updateDb(): Promise<Db> {
-    return JSON.parse(await invoke<string>('db_update')) as Db;
+  dbVersion: (sub?: string) => invoke<string>('db_version', { sub }),
+  checkDb: (sub?: string) => invoke<CheckResult>('db_check', { sub }),
+  async updateDb(sub?: string): Promise<Db> {
+    return JSON.parse(await invoke<string>('db_update', { sub })) as Db;
   },
   getSettings: () => invoke<Settings>('get_settings'),
   saveSettings: (s: Settings) => invoke<Settings>('save_settings', { new: s }),
@@ -276,6 +277,7 @@ const mockState = {
   settings: { hotkey: 'Alt+Q', hint: 'always', closeToTray: true, firstRunDone: false, window: null } as Settings,
   autostart: true,
   dbLoaded: false,
+  subLoaded: new Set<string>(),
   aiKey: '',
   aiGroq: '',
   aiZai: '',
@@ -308,8 +310,14 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
   await new Promise((r) => setTimeout(r, 120));
   switch (cmd) {
     case 'db_version':
+      if (args?.sub) return (mockState.subLoaded.has(String(args.sub)) || params.has('subready')) ? 'mock' : '';
       return mockState.dbLoaded || !params.has('empty') ? 'mock' : '';
     case 'db_load': {
+      // База сервера: ?nosub — её ещё нет (сборщик не публиковал); иначе — скачивается при первой проверке
+      if (args?.sub) {
+        if (!(mockState.subLoaded.has(String(args.sub)) || params.has('subready'))) return JSON.stringify({ manifest: null, docs: [], changelogs: [] });
+        return (await fetch(`/dev/mock-db-${args.sub}.json`)).text();
+      }
       // ?slow — медленный диск/первый запуск: посмотреть скелетную загрузку
       if (params.has('slow')) await new Promise((r) => setTimeout(r, Number(params.get('slow')) || 4000));
       if (params.has('empty') && !mockState.dbLoaded) return JSON.stringify({ manifest: null, docs: [], changelogs: [] });
@@ -318,6 +326,8 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
       return r.text();
     }
     case 'db_check':
+      if (args?.sub && params.has('nosub')) throw 'HTTP 404 Not Found';
+      if (args?.sub) return { status: (mockState.subLoaded.has(String(args.sub)) || params.has('subready')) ? 'upToDate' : 'firstInstall', localVersion: null, remoteVersion: 'mock', generatedAt: '2026-12-04T12:00:00Z', changedDocs: 0, addedDocs: 31, removedDocs: 0, summary: [] } satisfies CheckResult;
       if (params.has('offline')) throw 'Не удалось связаться с сервером базы правил (нет сети). Проверьте интернет.';
       return {
         status: params.has('empty') && !mockState.dbLoaded ? 'firstInstall' : params.has('update') ? 'available' : 'upToDate',
@@ -326,6 +336,10 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
       } satisfies CheckResult;
     case 'db_update': {
       await new Promise((r) => setTimeout(r, params.has('slowupdate') ? 6000 : 900));
+      if (args?.sub) {
+        mockState.subLoaded.add(String(args.sub));
+        return (await fetch(`/dev/mock-db-${args.sub}.json`)).text();
+      }
       mockState.dbLoaded = true;
       return (await fetch(params.has('servers') ? '/dev/mock-db-servers.json' : '/dev/mock-db.json')).text();
     }

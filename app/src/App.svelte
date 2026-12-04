@@ -228,9 +228,14 @@
                   <div class="empty">
                     <div class="card">
                       <span class="empty-ico"><Icon name="scale" size={22} /></span>
-                      <h1>Законы {app.serverName} скоро появятся</h1>
-                      <p>Законы этого сервера ещё не добавлены в программу. Они скачаются сами, как только появятся. Правила проекта уже работают.</p>
-                      <button class="btn" onclick={() => (app.pickServer = true)}>Сменить сервер</button>
+                      {#if app.serverLoading}
+                        <h1>Загружаем законы {app.serverName}…</h1>
+                        <p>Скачиваем законы этого сервера — несколько секунд. Правила проекта уже работают.</p>
+                      {:else}
+                        <h1>Законы {app.serverName} скоро появятся</h1>
+                        <p>Законы этого сервера ещё не добавлены в программу. Они скачаются сами, как только появятся. Правила проекта уже работают.</p>
+                        <button class="btn" onclick={() => (app.pickServer = true)}>Сменить сервер</button>
+                      {/if}
                     </div>
                   </div>
                 {:else if app.view.kind === 'category'}

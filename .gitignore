@@ -13,3 +13,5 @@ app/dist/
 app/public/__*
 prices-worker/dist/
 app/dev/mock-db-servers.json
+app/dev/mock-db-mirage.json
+app/dev/mock-db-new-era.json

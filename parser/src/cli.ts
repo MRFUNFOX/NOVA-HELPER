@@ -5,7 +5,7 @@ import { BrowserFetcher, ChainFetcher, FirecrawlFetcher, type Fetcher } from './
 import { CONFIG, discover, ROOT_CATEGORY } from './discover.js';
 import { pageUrl, parseThreadPage, type ThreadPage } from './forum.js';
 import { buildDocument, type DocMeta } from './document.js';
-import { publish, summarize } from './publish.js';
+import { publish, publishSplit, summarize } from './publish.js';
 import type { RuleDocument } from './types.js';
 
 const log = (s: string) => console.log(s);
@@ -78,13 +78,14 @@ async function scrapeWith(fetcher: Fetcher, outDir: string, now: Date, firecrawl
   });
 
   log('▶ Публикация');
-  const result = publish({
-    outDir, now, servers: plan.servers, docs, failedDocIds: failed,
-    discoveredCount: plan.docs.length, warnings,
+  const result = publishSplit({
+    outDir, now, servers: plan.servers, docs, failedDocIds: failed, discovered: plan.docs, warnings,
+    splitServers: CONFIG.splitServers,
     signingKeyPem: process.env.NOVA_SIGNING_KEY,
     acceptShrink: process.argv.includes('--accept-shrink'),
     lawsDisabled: !CONFIG.collectLaws,
     droppedCategories: CONFIG.rootThreads ? [] : [ROOT_CATEGORY],
+    log,
   });
   report(result, firecrawl?.credits);
   if (result.aborted) process.exitCode = 2;

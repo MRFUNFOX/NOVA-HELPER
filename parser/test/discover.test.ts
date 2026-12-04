@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { discover } from '../src/discover.js';
+import { CONFIG, discover } from '../src/discover.js';
 import { FixtureFetcher } from '../src/fetcher.js';
 
 const B = 'https://forum.nova-rp.com';
@@ -53,11 +53,12 @@ describe('автопоиск серверов и законов', () => {
     expect(d.docs.filter((x) => x.scope === 'project').map((x) => x.threadId)).toEqual([406242]);
   });
 
-  it('по умолчанию — правила проекта и законы только сервера Horizon', async () => {
+  it('по умолчанию — правила проекта и законы трёх серверов (Mirage и New Era — в отдельных базах)', async () => {
     const d = await discover(new FixtureFetcher(pages));
     expect(d.warnings).toEqual([]);
-    expect(d.servers.map((s) => s.id)).toEqual(['horizon']);
-    expect(d.docs.filter((x) => x.scope === 'server').map((x) => [x.serverId, x.threadId])).toEqual([['horizon', 411152]]);
+    expect(d.servers.map((s) => s.id)).toEqual(['mirage', 'horizon']);
+    expect(d.docs.filter((x) => x.serverId === 'horizon').map((x) => x.threadId)).toEqual([411152]);
+    expect(CONFIG.splitServers).toEqual(['mirage', 'new-era']);
     expect(d.docs.filter((x) => x.scope === 'project').map((x) => x.threadId)).toEqual([406242]);
   });
 

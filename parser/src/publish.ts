@@ -291,3 +291,47 @@ export function summarize(cl: Changelog): string {
   if (cl.servers.archived.length) parts.push(`закрыты серверы: ${cl.servers.archived.join(', ')}`);
   return parts.join('; ') || 'обновление базы';
 }
+
+/**
+ * Основная база + отдельные базы серверов (04.12.2026). Законы серверов из `splitServers`
+ * публикуются в servers/<id>/ — со своим манифестом, подписью, журналом и защитой от «похудения».
+ * Основная база (правила проекта и остальные серверы) — как раньше, в корне.
+ */
+export function publishSplit(input: Omit<PublishInput, 'discoveredCount'> & {
+  discovered: { serverId?: string }[];
+  splitServers: string[];
+  log?: (s: string) => void;
+}): PublishResult {
+  const { splitServers, discovered, log = () => {} } = input;
+  const of = (id: string) => (x: { id?: string; serverId?: string }) => x.serverId === id || (x.id ?? '').startsWith(`server/${id}/`);
+  const isSplit = (x: { id?: string; serverId?: string }) => splitServers.some((id) => of(id)(x));
+  const failedOf = (id: string) => input.failedDocIds.filter((f) => f.startsWith(`server/${id}/`));
+  const named = (w: string) => input.servers.find((s) => splitServers.includes(s.id) && w.includes(s.name));
+  const parts: PublishResult[] = [];
+  const splitWarnings: string[] = [];
+  for (const server of input.servers.filter((s) => splitServers.includes(s.id))) {
+    const part = publish({
+      outDir: join(input.outDir, 'servers', server.id),
+      now: input.now,
+      servers: [server],
+      docs: input.docs.filter(of(server.id)),
+      failedDocIds: failedOf(server.id),
+      discoveredCount: discovered.filter((m) => m.serverId === server.id).length,
+      warnings: input.warnings.filter((w) => named(w) === server),
+      signingKeyPem: input.signingKeyPem,
+      acceptShrink: input.acceptShrink,
+    });
+    log(`  ${server.name}: ${part.changed ? `новая версия базы ${part.manifest.dbVersion}` : `изменений нет, ${part.manifest.dbVersion}`}`);
+    splitWarnings.push(...part.warnings.map((w) => (w.includes(server.name) ? w : `${server.name}: ${w}`)));
+    parts.push(part);
+  }
+  const base = publish({
+    ...input,
+    servers: input.servers.filter((s) => !splitServers.includes(s.id)),
+    docs: input.docs.filter((d) => !isSplit(d)),
+    failedDocIds: input.failedDocIds.filter((f) => !splitServers.some((id) => f.startsWith(`server/${id}/`))),
+    discoveredCount: discovered.filter((m) => !splitServers.includes(m.serverId ?? '')).length,
+    warnings: [...input.warnings.filter((w) => !named(w)), ...splitWarnings],
+  });
+  return { ...base, changed: base.changed || parts.some((p) => p.changed), aborted: base.aborted ?? parts.find((p) => p.aborted)?.aborted };
+}

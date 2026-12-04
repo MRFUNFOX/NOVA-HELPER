@@ -26,6 +26,11 @@ export const SERVERS: Server[] = [
   { id: 'horizon', name: 'Horizon', tag: 'Открой для себя новые горизонты', color: '#20D587', logo: horizon },
 ];
 
+/** Серверы с отдельной базой законов (04.12.2026): программа скачивает её, только если выбран этот сервер.
+ *  Законы Horizon — в основной базе (её читают и старые версии программы). */
+export const SPLIT_SERVERS = ['mirage', 'new-era'];
+export const serverDb = (id: string) => (SPLIT_SERVERS.includes(id) ? id : undefined);
+
 export const serverById = (id: string | null | undefined) => SERVERS.find((s) => s.id === id);
 
 /** Ключ localStorage: выбор общий для всех окон программы (большое окно, меню в игре) */

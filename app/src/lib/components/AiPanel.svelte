@@ -100,7 +100,7 @@
   function send(text = input, sure = false, as?: Section) {
     if (!text.trim() || ai.busy) return;
     // По законам — только когда выбран сервер: сначала выбор (он виден в панели), вопрос остаётся в поле
-    if ((as ?? scope) === 'laws' && (app.needServer || app.noServerLaws)) { if (as) ai.setScope('laws'); return; }
+    if ((as ?? scope) === 'laws' && (app.needServer || app.noServerLaws || (app.serverLoading && !app.index.entries.some((e) => e.doc.scope === 'server')))) { if (as) ai.setScope('laws'); return; }
     if (ai.confirmSend && !sure && text === input) { confirming = true; return; }
     confirming = false;
     view = 'chat';
@@ -182,6 +182,8 @@
     <div class="body" bind:this={list}>
       {#if scope === 'laws' && (app.needServer || app.pickServer)}
         <ServerPick where="panel" />
+      {:else if scope === 'laws' && app.serverLoading && !app.index.entries.some((e) => e.doc.scope === 'server')}
+        <div class="nolaws"><span class="nl-ico"><Icon name="scale" size={20} /></span><b>Загружаем законы {app.serverName}…</b><p>Несколько секунд — и можно спрашивать.</p></div>
       {:else if scope === 'laws' && app.noServerLaws}
         <!-- Законов сервера ещё нет — помощник не делает вид, что искал (04.12.2026) -->
         <div class="nolaws">
