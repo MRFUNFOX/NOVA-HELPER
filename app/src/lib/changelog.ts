@@ -12,6 +12,11 @@ export interface AppRelease {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.13',
+    date: '2026-12-04',
+    items: ['Тестовая для команды: возврат к версии 0.9.10 — тестовые изменения 0.9.11 и 0.9.12 отменены.'],
+  },
+  {
     version: '0.9.10',
     date: '2026-12-02',
     items: [
