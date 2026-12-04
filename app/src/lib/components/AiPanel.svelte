@@ -100,7 +100,7 @@
   function send(text = input, sure = false, as?: Section) {
     if (!text.trim() || ai.busy) return;
     // По законам — только когда выбран сервер: сначала выбор (он виден в панели), вопрос остаётся в поле
-    if ((as ?? scope) === 'laws' && app.needServer) { if (as) ai.setScope('laws'); return; }
+    if ((as ?? scope) === 'laws' && (app.needServer || app.noServerLaws)) { if (as) ai.setScope('laws'); return; }
     if (ai.confirmSend && !sure && text === input) { confirming = true; return; }
     confirming = false;
     view = 'chat';
@@ -180,8 +180,19 @@
     </div>
   {:else}
     <div class="body" bind:this={list}>
-      {#if scope === 'laws' && app.needServer}
+      {#if scope === 'laws' && (app.needServer || app.pickServer)}
         <ServerPick where="panel" />
+      {:else if scope === 'laws' && app.noServerLaws}
+        <!-- Законов сервера ещё нет — помощник не делает вид, что искал (04.12.2026) -->
+        <div class="nolaws">
+          <span class="nl-ico"><Icon name="scale" size={20} /></span>
+          <b>Законы {app.serverName} скоро появятся</b>
+          <p>Отвечать по законам этого сервера помощник пока не может. Правила проекта уже работают.</p>
+          <div class="nl-btns">
+            <button class="btn sm" onclick={() => ai.setScope('project')}>Спросить по правилам</button>
+            <button class="btn sm ghost" onclick={() => (app.pickServer = true)}>Сменить сервер</button>
+          </div>
+        </div>
       {:else if !ai.turns.length}
         <p class="lead">{scope === 'laws' ? 'Спросите своими словами — помощник ответит по законам штата и покажет статьи, на которые опирается.' : 'Спросите своими словами — помощник ответит по правилам проекта и покажет пункты, на которые опирается.'}</p>
         <div class="examples">
@@ -566,4 +577,9 @@
   @media (max-width: 899px) {
     .ai { position: absolute; top: 0; right: 0; bottom: 0; z-index: 30; width: min(380px, 100%); box-shadow: -8px 0 24px rgba(0, 0, 0, 0.5); }
   }
+  .nolaws { display: grid; justify-items: center; gap: 8px; margin: 28px 8px; padding: 22px 18px; text-align: center; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+  .nl-ico { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: rgba(255, 195, 0, .12); border: 1px solid var(--accent-line); color: var(--accent); }
+  .nolaws b { font-size: 15.5px; }
+  .nolaws p { margin: 0; color: var(--text-dim); font-size: 13px; line-height: 1.5; }
+  .nl-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
 </style>

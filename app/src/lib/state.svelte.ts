@@ -155,6 +155,8 @@ class AppState {
   hasLaws = $state(false);
   /** Сервер ещё не выбран — раздел «Законы» и помощник по законам сначала просят выбрать */
   needServer = $derived(this.hasLaws && !serverById(this.server));
+  /** Сервер выбран, но его законов в базе пока нет (Mirage, New Era до отдельных баз) */
+  get noServerLaws() { return this.hasLaws && !this.needServer && !this.index.entries.some((e) => e.doc.scope === 'server'); }
   /** Название сервера для подписи раздела законов */
   serverName = $derived(serverById(this.server)?.name ?? 'сервера');
 
