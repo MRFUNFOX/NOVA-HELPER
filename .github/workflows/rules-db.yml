@@ -22,7 +22,7 @@ on:
         type: boolean
         default: false
       law_servers:
-        description: 'Законы каких серверов собрать, через запятую (пусто — как в настройках парсера). Только вместе с проверкой!'
+        description: 'Законы каких серверов собрать, через запятую (пусто — все). Horizon обязателен: без него основная база не опубликуется (защита)'
         type: string
         default: ''
 
@@ -77,7 +77,7 @@ jobs:
         env:
           FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
           NOVA_SIGNING_KEY: ${{ secrets.NOVA_SIGNING_KEY }}
-        run: npx tsx src/cli.ts scrape --out ../out --via ${{ inputs.via || 'auto' }} ${{ inputs.accept_shrink && '--accept-shrink' || '' }} ${{ inputs.dry_run && inputs.law_servers && format('--law-servers "{0}"', inputs.law_servers) || '' }}
+        run: npx tsx src/cli.ts scrape --out ../out --via ${{ inputs.via || 'auto' }} ${{ inputs.accept_shrink && '--accept-shrink' || '' }} ${{ inputs.law_servers && format('--law-servers "{0}"', inputs.law_servers) || '' }}
 
       - name: Результат проверки — в ветку data-preview (основная база не трогается)
         if: ${{ inputs.dry_run }}
