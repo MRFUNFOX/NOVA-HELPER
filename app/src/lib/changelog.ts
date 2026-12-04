@@ -12,6 +12,13 @@ export interface AppRelease {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.11',
+    date: '2026-12-04',
+    items: [
+      'Законы своего сервера: при первом входе в «Законы» выберите New Era, Mirage или Horizon — раздел, ИИ-помощник и меню в игре работают по нему. Сменить — в «Законах» или в Настройках.',
+    ],
+  },
+  {
     version: '0.9.10',
     date: '2026-12-02',
     items: [
