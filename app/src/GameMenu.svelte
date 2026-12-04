@@ -103,12 +103,12 @@
       kids.push({ id: 'calc', label: 'Калькулятор', sub: 'Доходы и расходы', icon: 'calc' });
       out.push({ sep: true }, { group: 'earn', label: 'Заработок', icon: 'coin', kids });
     } else if (app.buyersEnabled) out.push({ sep: true }, { id: 'buyers', label: 'Скупщики', icon: 'chartline' });
-    if (app.aiEnabled) out.push({ sep: true }, { id: 'ai', label: 'ИИ-помощник', icon: 'chat', iconOnly: true });
-    // «Инструменты»: заметки и напоминания — две отдельные функции под одной кнопкой (04.12.2026)
-    if (app.notesEnabled) out.push({ group: 'tools', label: 'Инструменты', icon: 'tools', kids: [
+    // «Инструменты»: заметки и напоминания — две отдельные функции под одной кнопкой (04.12.2026), справа от «Заработка»
+    if (app.notesEnabled) out.push(...(app.calcEnabled || app.buyersEnabled ? [] : [{ sep: true } as Item]), { group: 'tools', label: 'Инструменты', icon: 'tools', kids: [
       { id: 'notes', label: 'Заметки', sub: 'Записи, списки, закрепить в игре', icon: 'note' },
       { id: 'reminders', label: 'Напоминания', sub: notebook.reminders.some((r) => r.on && !r.fired) ? `Ждут: ${notebook.reminders.filter((r) => r.on && !r.fired).length}` : 'Напомнить о деле в игре', icon: 'bell' },
     ] });
+    if (app.aiEnabled) out.push({ sep: true }, { id: 'ai', label: 'ИИ-помощник', icon: 'chat', iconOnly: true });
     out.push({ sep: true });
     if (app.pinsEnabled) out.push({ id: 'pins', label: 'Мои окна поверх игры', icon: 'layers', badge: app.pins.length || undefined, iconOnly: true });
     if (learn.staff) out.push({ id: 'admin', label: learn.pending ? `Управление: ${learn.pending} на проверке` : 'Управление', icon: 'shield', badge: learn.pending || undefined, yellow: true, iconOnly: true });
