@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "dbVersion": "2026.12.01-0549",
- "generatedAt": "2026-12-01T05:49:07.810Z",
+ "dbVersion": "2026.12.08-2335",
+ "generatedAt": "2026-12-08T23:35:28.374Z",
  "minAppVersion": "0.1.0",
  "parserVersion": 1,
  "servers": [
@@ -634,22 +634,6 @@
    }
   },
   {
-   "id": "server/horizon/411143",
-   "title": "Закон \"О Департаменте Юстиции\"",
-   "scope": "server",
-   "serverId": "horizon",
-   "category": "Законодательная база",
-   "sourceUrl": "https://forum.nova-rp.com/threads/411143/",
-   "sha256": "e4da115a9138a849534d0a2272fb27b6e64da7b3d58adf71cc975974d16acd8b",
-   "size": 19978,
-   "path": "docs/server_horizon_411143.bc4f9a21a39b.json",
-   "stats": {
-    "nodes": 27,
-    "punishments": 0,
-    "images": 0
-   }
-  },
-  {
    "id": "server/horizon/411148",
    "title": "Закон \"О системе ордеров\"",
    "scope": "server",
@@ -720,9 +704,9 @@
    "serverId": "horizon",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/411147/",
-   "sha256": "43318376f7666671b9c87a155a903722cd54d9b667565d4438ed512a882b58b3",
-   "size": 61906,
-   "path": "docs/server_horizon_411147.3a26eb0406cf.json",
+   "sha256": "f877570591984dd4517733561260e6c3906dbd5ae3202ee376523eebb5b37f83",
+   "size": 61827,
+   "path": "docs/server_horizon_411147.5eb5163f886c.json",
    "stats": {
     "nodes": 85,
     "punishments": 0,
@@ -762,15 +746,63 @@
    }
   },
   {
+   "id": "server/horizon/413544",
+   "title": "Закон «О взаимодействии государственных структур штата Сан-Андреас»",
+   "scope": "server",
+   "serverId": "horizon",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/413544/",
+   "sha256": "b1f397d8816a8050e91309662f80f3732055a879150382ff4d0e179b65ae23cd",
+   "size": 21893,
+   "path": "docs/server_horizon_413544.a9a47aec454a.json",
+   "stats": {
+    "nodes": 21,
+    "punishments": 1,
+    "images": 1
+   }
+  },
+  {
+   "id": "server/horizon/411143",
+   "title": "Закон «О Департаменте Юстиции штата Сан-Андреас»",
+   "scope": "server",
+   "serverId": "horizon",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/411143/",
+   "sha256": "2aca12e7571ea487f1f758ba77826ffb6942c0f0baa1f8bf1b31c12e39088f73",
+   "size": 42919,
+   "path": "docs/server_horizon_411143.7063b94ff363.json",
+   "stats": {
+    "nodes": 60,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/horizon/411146",
+   "title": "Закон «О Конгрессе штата Сан-Андреас»",
+   "scope": "server",
+   "serverId": "horizon",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/411146/",
+   "sha256": "67a9929942b5f757126e03725b288f9e86cf01147efa8cc14f9edba5c6be3684",
+   "size": 65799,
+   "path": "docs/server_horizon_411146.2ff2b5cea594.json",
+   "stats": {
+    "nodes": 95,
+    "punishments": 1,
+    "images": 0
+   }
+  },
+  {
    "id": "server/horizon/411141",
    "title": "Закон «О правовом статусе государственных служащих»",
    "scope": "server",
    "serverId": "horizon",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/411141/",
-   "sha256": "3a6ec8c268c62ce4b753086911f4c604c2284f3d1d660d0a01ddf4aeb3dafea6",
-   "size": 32720,
-   "path": "docs/server_horizon_411141.6566f3395fc6.json",
+   "sha256": "94aca12569b185cb2ced52dffda05e0467ad824b8fb0d5e43a266273399de041",
+   "size": 32606,
+   "path": "docs/server_horizon_411141.633f688b058f.json",
    "stats": {
     "nodes": 44,
     "punishments": 0,
@@ -810,22 +842,6 @@
    }
   },
   {
-   "id": "server/horizon/413544",
-   "title": "Закон о взаимодействии силовых структур штата Сан-Андреас",
-   "scope": "server",
-   "serverId": "horizon",
-   "category": "Законодательная база",
-   "sourceUrl": "https://forum.nova-rp.com/threads/413544/",
-   "sha256": "ec9a75c69d72f88f97d65d32bb546cdfd70cad92f1806fe74c50bc6adc3a8b9b",
-   "size": 20022,
-   "path": "docs/server_horizon_413544.3c87bfaee496.json",
-   "stats": {
-    "nodes": 18,
-    "punishments": 1,
-    "images": 1
-   }
-  },
-  {
    "id": "server/horizon/411136",
    "title": "Закон о документообороте",
    "scope": "server",
@@ -848,9 +864,9 @@
    "serverId": "horizon",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/411137/",
-   "sha256": "7d485ecd4f8eb1b5896503b4294fd79b3811b14250b2efe69d319fcd9edec35d",
-   "size": 59049,
-   "path": "docs/server_horizon_411137.dbd1e1b41d12.json",
+   "sha256": "bb535158c9d670d1b64f543f0407326e13e8c7bc548f1fc26bcfadd386b684d9",
+   "size": 59073,
+   "path": "docs/server_horizon_411137.0527a932a16f.json",
    "stats": {
     "nodes": 113,
     "punishments": 0,
@@ -992,11 +1008,11 @@
    "serverId": "horizon",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/411159/",
-   "sha256": "15db4a4e8f49702331757225a517518075a490b36c24ada02b4d3155bed2d74b",
-   "size": 67976,
-   "path": "docs/server_horizon_411159.46862d3b5e92.json",
+   "sha256": "48789e59af73b78d06ea5ea8925b5028e6178cfdd39c8c375b204bbe2eac2629",
+   "size": 73597,
+   "path": "docs/server_horizon_411159.de4072eb4898.json",
    "stats": {
-    "nodes": 126,
+    "nodes": 137,
     "punishments": 0,
     "images": 0
    }
@@ -1019,16 +1035,16 @@
   },
   {
    "id": "server/horizon/413543",
-   "title": "Положение о прокурорских проверках государственных организаций",
+   "title": "Положение о прокурорских проверках государственных структур",
    "scope": "server",
    "serverId": "horizon",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/413543/",
-   "sha256": "7f359c1198556c15ace3996ea499a4d0bc99b0c0a8f1bb7210d11e398ba2ff48",
-   "size": 23381,
-   "path": "docs/server_horizon_413543.7bb8dbd8a8a4.json",
+   "sha256": "6dd57e1bdb79b6dc3634ca252cafeb8eeab7ddab7982e93779b604c3837f69f4",
+   "size": 28589,
+   "path": "docs/server_horizon_413543.effbfe760287.json",
    "stats": {
-    "nodes": 41,
+    "nodes": 51,
     "punishments": 0,
     "images": 0
    }
@@ -1040,9 +1056,9 @@
    "serverId": "horizon",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/411154/",
-   "sha256": "e1ce9caf38b5f8a37f1373ca61c519222bb01a66e46fced55b9d4b4ce31d186a",
-   "size": 97739,
-   "path": "docs/server_horizon_411154.4fa2694eca7e.json",
+   "sha256": "b1bcbfdd8046b09ba6f6dabee363fd414e1ff92e8ec8fb47683129bda4f28e16",
+   "size": 97902,
+   "path": "docs/server_horizon_411154.c0d7a30637d2.json",
    "stats": {
     "nodes": 128,
     "punishments": 0,
@@ -1056,11 +1072,11 @@
    "serverId": "horizon",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/411155/",
-   "sha256": "2dec019879d889764f5735d78f3320e8c6426043f3a44d87f12deb088740eb36",
-   "size": 306119,
-   "path": "docs/server_horizon_411155.50585f7df06b.json",
+   "sha256": "f17bc5c0474bcb25953aeaa0d39064be9a7acfbe50f47ec15920e0601fa8788e",
+   "size": 303735,
+   "path": "docs/server_horizon_411155.b8824172c19a.json",
    "stats": {
-    "nodes": 373,
+    "nodes": 372,
     "punishments": 0,
     "images": 0
    }
@@ -1114,5 +1130,5 @@
    }
   }
  ],
- "changelog": "changelog/2026.12.01-0549.json"
+ "changelog": "changelog/2026.12.08-2335.json"
 }
