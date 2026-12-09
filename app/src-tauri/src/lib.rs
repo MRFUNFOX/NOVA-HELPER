@@ -32,6 +32,16 @@ fn register_hotkey(app: &AppHandle, hotkey: &str) -> Result<(), String> {
     .map_err(|_| format!("Сочетание «{hotkey}» не подходит или уже занято другой программой. Выберите другое."))
 }
 
+/// Отчёт экзамена помощника — файлом на рабочий стол (или в «Документы»), чтобы разработчик прислал его Claude
+#[tauri::command]
+fn save_exam_report(app: AppHandle, name: String, text: String) -> Result<String, String> {
+    let dir = app.path().desktop_dir().or_else(|_| app.path().document_dir()).map_err(|e| e.to_string())?;
+    let safe: String = name.chars().filter(|c| c.is_alphanumeric() || "-_. ".contains(*c)).collect();
+    let path = dir.join(if safe.trim().is_empty() { "nova-exam.json".to_string() } else { safe });
+    std::fs::write(&path, text).map_err(|e| e.to_string())?;
+    Ok(path.display().to_string())
+}
+
 #[tauri::command]
 fn get_settings(app: AppHandle) -> Settings {
     settings::load(&app)
@@ -211,6 +221,7 @@ pub fn run() {
             pins::pins_editor,
             pins::pins_sync,
             game::game_state,
+            save_exam_report,
             gamemenu::game_menu_layout,
             gamemenu::game_menu_save,
             gamemenu::game_menu_hide,

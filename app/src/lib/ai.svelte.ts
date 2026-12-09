@@ -11,7 +11,7 @@ import { aboutGov, slang } from './slang';
 import { errorKind, track } from './stats';
 import { learn, type Note } from './learn.svelte';
 import { WORLD, WORLD_SHORT } from './world';
-import { EXAM, JUDGE, citesRef, staleRules, type ExamItem, type ExamResult, type Match } from './exam';
+import { EXAM, JUDGE, citesRef, examScore, staleRules, type ExamItem, type ExamResult, type Match } from './exam';
 import { HISTORY_KEY, nickFormat, nickIn, people, pushHistory, sanitizeHistory, type HistItem, type NickCheck, type Rating } from './aiExtras';
 
 export interface Source { n: number; entry: Entry }
@@ -488,7 +488,7 @@ class Assistant {
   /** Вопрос игрока по выбранному в помощнике разделу. other — тот же вопрос по другому разделу («Ответить по законам») */
   ask(question: string, as?: Section): Promise<Turn | undefined> {
     const q = question.trim();
-    if (!q || this.busy || this.exam.running) return Promise.resolve(undefined);
+    if (!q || this.busy) return Promise.resolve(undefined);
     if (as && as !== this.scope) this.setScope(as);
     const nick = nickIn(q);
     const scope: Section = nick ? 'project' : app.hasLaws ? this.scope : 'project';
@@ -501,7 +501,7 @@ class Assistant {
 
   /** «Подробнее»: объяснить прошлый ответ по тем же пунктам — когда ситуация уже прошла */
   more(prev: Turn) {
-    if (this.busy || this.exam.running || prev !== this.turns.at(-1)) return;
+    if (this.busy || prev !== this.turns.at(-1)) return;
     this.turns.push({ id: `${Date.now()}`, q: 'Подробнее', a: '', sources: [], pending: true, scope: prev.scope, at: Date.now(), detail: true });
     const t = this.turns[this.turns.length - 1]!;
     void this.answer(t);
@@ -682,33 +682,83 @@ class Assistant {
   }
 
   // ── Экзамен (только Dev): вопросы с известным правильным ответом ──
+  // «Ночной» режим (10.12.2026): идёт днями, пока программа открыта — ждёт сброса лимита ключа,
+  // ждёт, пока закрыта игра, продолжает после перезапуска. Свои вопросы задавать можно и во время экзамена.
   exam = $state<ExamState>(readExam());
+  examOpts = $state(readExamOpts());
   private examStop = false;
 
   stopExam() { this.examStop = true; }
+  setExamOpt(k: keyof ExamOpts, v: boolean) { this.examOpts[k] = v; try { localStorage.setItem(EXAM_OPTS_KEY, JSON.stringify(this.examOpts)); } catch { /* без памяти */ } }
 
-  async runExam(items: ExamItem[] = EXAM) {
-    if (this.busy || this.exam.running) return;
+  /** fresh — начать заново; иначе продолжить с места остановки (вопросы с ошибкой задаются снова) */
+  async runExam(fresh = false) {
+    if (this.exam.running) return;
     this.examStop = false;
-    this.exam = { running: true, done: 0, total: items.length, at: Date.now(), results: [], provider: this.status?.provider ?? '' };
-    for (const item of items) {
+    const ids = new Set(EXAM.map((e) => e.id));
+    const keep = fresh ? [] : this.exam.results.filter((r) => r.match !== 'error' && ids.has(r.id));
+    const left = EXAM.filter((e) => !keep.some((r) => r.id === e.id));
+    this.exam = { running: true, done: keep.length, total: EXAM.length, at: keep.length ? this.exam.at : Date.now(), results: keep, provider: this.status?.provider ?? '', unfinished: true };
+    saveExam(this.exam);
+    for (const item of left) {
       if (this.examStop) break;
       this.exam.current = item.id;
-      let r = await this.examOne(item);
-      // Бесплатный лимит на минуту кончился — ждём и пробуем ещё раз
-      if (r.match === 'error' && /лимит|подождите/i.test(r.why) && !this.examStop) {
-        await sleep(60_000, () => this.examStop);
-        if (!this.examStop) r = await this.examOne(item);
+      let r: ExamResult | undefined;
+      for (let tries = 1; !this.examStop; tries++) {
+        await this.examIdle();
+        if (this.examStop) break;
+        r = await this.examOne(item);
+        if (r.match !== 'error') break;
+        const limit = /лимит|подождите|429/i.test(r.why);
+        if (!limit && tries >= 3) break; // сеть или сбой три раза подряд — записываем ошибку и идём дальше
+        // Лимит: 1, 2, 4 … 60 минут — дневной лимит Groq сбрасывается не сразу, а дёргать его каждую минуту незачем
+        const wait = limit ? Math.min(60, 2 ** Math.min(tries - 1, 6)) * 60_000 : 60_000;
+        this.exam.wait = { until: Date.now() + wait, why: limit ? 'limit' : 'error' };
+        await sleep(wait, () => this.examStop);
+        this.exam.wait = undefined;
       }
+      if (this.examStop || !r) break; // недоспрошенный вопрос не записываем — спросим при продолжении
       this.exam.results.push(r);
       this.exam.done++;
       saveExam(this.exam);
       // Пауза, чтобы не упереться в лимит токенов в минуту
-      if (this.exam.done < items.length && !this.examStop) await sleep(this.provider === 'groq' ? 12_000 : 3_000, () => this.examStop);
+      if (this.exam.done < this.exam.total && !this.examStop) await sleep(this.provider === 'groq' ? 12_000 : 3_000, () => this.examStop);
     }
     this.exam.running = false;
     this.exam.current = undefined;
+    this.exam.wait = undefined;
+    this.exam.unfinished = this.exam.results.length < this.exam.total;
     saveExam(this.exam);
+  }
+
+  /** Ждём, пока игрок сам спрашивает помощника и (если включено) пока открыта игра */
+  private async examIdle() {
+    for (;;) {
+      if (this.examStop) return;
+      if (this.busy) { await sleep(2_000, () => this.examStop); continue; }
+      if (this.examOpts.gamePause) {
+        const inGame = await backend.gameState().then((g) => g.inGame).catch(() => false);
+        if (inGame) {
+          this.exam.wait = { until: 0, why: 'game' };
+          await sleep(30_000, () => this.examStop);
+          continue;
+        }
+      }
+      this.exam.wait = undefined;
+      return;
+    }
+  }
+
+  /** Отчёт для Claude: вопросы, эталоны, ответы и оценки — файлом на рабочий стол */
+  async saveExamReport() {
+    const x = $state.snapshot(this.exam);
+    const report = {
+      app: app.version, provider: x.provider, started: new Date(x.at).toISOString(), saved: new Date().toISOString(),
+      done: x.results.length, total: x.total, score: examScore(x.results),
+      results: x.results.map((r) => { const it = EXAM.find((e) => e.id === r.id); return { ...r, q: it?.q, verdict: it?.verdict, refs: it?.refs }; }),
+    };
+    const day = new Date().toISOString().slice(0, 10);
+    return backend.saveExamReport(`NOVA-экзамен-${day}.json`, JSON.stringify(report, null, 1));
   }
 
   private async examOne(item: ExamItem): Promise<ExamResult> {
@@ -898,16 +948,25 @@ export interface ExamState {
   /** Какая нейросеть сдавала */
   provider: string;
   current?: string;
+  /** Не все вопросы заданы — продолжить можно и после перезапуска */
+  unfinished?: boolean;
+  /** Чего ждём: сброса лимита (until — когда следующая попытка), сбоя сети или пока закроют игру */
+  wait?: { until: number; why: 'limit' | 'error' | 'game' };
+}
+export interface ExamOpts { resume: boolean; gamePause: boolean }
+const EXAM_OPTS_KEY = 'nova.examOpts';
+function readExamOpts(): ExamOpts {
+  try { return { resume: true, gamePause: true, ...(JSON.parse(localStorage.getItem(EXAM_OPTS_KEY) ?? '{}') as Partial<ExamOpts>) }; } catch { return { resume: true, gamePause: true }; }
 }
 const EXAM_KEY = 'nova.examLast';
 function readExam(): ExamState {
   try {
     const j = JSON.parse(localStorage.getItem(EXAM_KEY) ?? 'null') as ExamState | null;
-    if (j && Array.isArray(j.results)) return { ...j, running: false, current: undefined };
+    if (j && Array.isArray(j.results)) return { ...j, running: false, current: undefined, wait: undefined };
   } catch { /* нет прошлого экзамена */ }
   return { running: false, done: 0, total: 0, at: 0, results: [], provider: '' };
 }
-function saveExam(x: ExamState) { try { localStorage.setItem(EXAM_KEY, JSON.stringify({ ...$state.snapshot(x), running: false })); } catch { /* без памяти */ } }
+function saveExam(x: ExamState) { try { localStorage.setItem(EXAM_KEY, JSON.stringify({ ...$state.snapshot(x), running: false, wait: undefined })); } catch { /* без памяти */ } }
 /** Пауза, которую можно прервать кнопкой «Остановить» */
 async function sleep(ms: number, stop: () => boolean) {
   const end = Date.now() + ms;

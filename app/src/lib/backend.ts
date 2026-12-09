@@ -114,6 +114,8 @@ export const backend = {
   hintMove: (pos: HintSpot | null) => invoke<void>('hint_move', { pos }),
   /** В игре ли игрок и не в полноэкранном ли режиме игра */
   gameState: () => invoke<{ inGame: boolean; fullscreen: boolean }>('game_state'),
+  /** Отчёт экзамена помощника — файлом на рабочий стол; возвращает путь */
+  saveExamReport: (name: string, text: string) => invoke<string>('save_exam_report', { name, text }),
   /** Меню поверх игры: раскладка (меню, окна, прозрачность) и «спрятать» */
   gameMenuLayout: () => invoke<unknown>('game_menu_layout'),
   gameMenuSave: (layout: unknown) => invoke<void>('game_menu_save', { layout }),

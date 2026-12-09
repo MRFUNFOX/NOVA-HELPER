@@ -15,28 +15,58 @@
   const item = (id: string) => EXAM.find((e) => e.id === id);
   const LABEL = { yes: 'Верно', partly: 'Частично', no: 'Неверно', error: 'Ошибка', stale: 'Эталон устарел' } as const;
   const when = (t: number) => new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-  const minutes = Math.ceil(EXAM.length * 35 / 60);
+  const time = (t: number) => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  // «Ждёт» — лимит, сеть или игра; иначе идёт / на паузе / сдан
+  const st = $derived.by(() => {
+    if (x.running && x.wait?.why === 'limit') return { tone: 'wait', title: `Ждёт сброса лимита ${x.provider || 'ключа'}`, sub: `Следующая попытка примерно в ${time(x.wait.until)}. Компьютер можно не трогать.` };
+    if (x.running && x.wait?.why === 'error') return { tone: 'wait', title: 'Нет связи с нейросетью', sub: `Попробует снова в ${time(x.wait.until)}.` };
+    if (x.running && x.wait?.why === 'game') return { tone: 'wait', title: 'Пауза: открыта игра', sub: 'Продолжит, когда вы закроете GTA, — чтобы не мешать игре.' };
+    if (x.running) return { tone: 'run', title: 'Идёт экзамен', sub: 'Можно свернуть программу и заниматься своими делами. Свои вопросы помощнику задавать можно.' };
+    if (x.unfinished) return { tone: 'pause', title: 'Экзамен на паузе', sub: `Пройдено ${x.results.length} из ${x.total}. Нажмите «Продолжить» — начнёт с того же места.` };
+    if (x.results.length) return { tone: 'done', title: 'Экзамен сдан', sub: `${x.results.length} вопросов · ${when(x.at)}` };
+    return null;
+  });
+  let saved = $state('');
+  let saveErr = $state('');
+  async function save() {
+    saved = ''; saveErr = '';
+    try { saved = await ai.saveExamReport(); } catch (e) { saveErr = String(e); }
+  }
 </script>
 
 <section class="exam">
   <div class="intro">
-    <p><b>Экзамен помощника.</b> {EXAM.length} вопросов, на которые мы заранее знаем правильный ответ по нашим правилам. Помощник отвечает на каждый так же, как игроку, а вторая нейросеть сравнивает его ответ с эталоном.</p>
-    <p class="small">Запускайте после изменений в помощнике или в правилах. Займёт около {minutes} минут и заметную часть дневного лимита вашего ключа {ai.status?.provider ?? 'Groq'}. Ваши вопросы в истории и статистике не появятся.</p>
+    <p><b>Ночной экзамен.</b> Хелпер сам задаёт помощнику {EXAM.length} вопросов языком игроков, на которые мы заранее знаем правильный ответ, а вторая нейросеть сравнивает ответ с эталоном.</p>
+    <p class="small">Экзамен идёт сам, пока программа открыта (даже свёрнутая в трей): кончился лимит ключа {ai.status?.provider ?? 'Groq'} — ждёт и продолжает. На бесплатном ключе Groq это примерно 20 вопросов в сутки, весь экзамен — около недели. Лимит общий с вашими вопросами. В истории и статистике экзамен не появится.</p>
     <div class="btns">
       {#if x.running}
-        <button class="btn" onclick={() => ai.stopExam()}><Icon name="close" size={14} />Остановить</button>
+        <button class="btn primary" onclick={() => ai.stopExam()}><Icon name="close" size={14} />Пауза</button>
       {:else}
-        <button class="btn primary" disabled={!ai.ready || ai.busy} onclick={() => ai.runExam()}><Icon name="spark" size={14} />{x.results.length ? 'Сдать заново' : 'Начать экзамен'}</button>
+        {#if x.unfinished}
+          <button class="btn primary" disabled={!ai.ready} onclick={() => ai.runExam()}><Icon name="spark" size={14} />Продолжить</button>
+          <button class="btn" disabled={!ai.ready} onclick={() => ai.runExam(true)}>Начать заново</button>
+        {:else}
+          <button class="btn primary" disabled={!ai.ready} onclick={() => ai.runExam(true)}><Icon name="spark" size={14} />{x.results.length ? 'Сдать заново' : 'Начать экзамен'}</button>
+        {/if}
         {#if !ai.ready}<span class="small">Сначала подключите нейросеть в панели помощника.</span>{/if}
       {/if}
+      {#if x.results.length}<button class="btn" onclick={save}>Сохранить отчёт для Claude</button>{/if}
     </div>
+    {#if saved}<p class="small ok">Отчёт сохранён: <span class="selectable">{saved}</span> — пришлите этот файл Claude.</p>{/if}
+    {#if saveErr}<p class="small err">Не получилось сохранить отчёт: {saveErr}</p>{/if}
+    <label class="opt"><input type="checkbox" checked={ai.examOpts.resume} onchange={(e) => ai.setExamOpt('resume', e.currentTarget.checked)} />Продолжать сам после перезапуска программы или компьютера</label>
+    <label class="opt"><input type="checkbox" checked={ai.examOpts.gamePause} onchange={(e) => ai.setExamOpt('gamePause', e.currentTarget.checked)} />Не мешать игре — пауза, пока открыта GTA</label>
   </div>
+
+  {#if st}
+    <div class="state {st.tone}" role="status"><i></i><div><b>{st.title}</b><span>{st.sub}</span></div></div>
+  {/if}
 
   {#if x.running || x.results.length}
     <div class="summary">
       <div class="score" class:good={score >= 80} class:bad={score < 60}>
         <b>{score}%</b>
-        <span>{x.running ? `Вопрос ${Math.min(x.done + 1, x.total)} из ${x.total}` : `${x.results.length} из ${x.total} · ${when(x.at)}`}{x.provider ? ` · ${x.provider}` : ''}</span>
+        <span>Пройдено {x.results.length} из {x.total}{x.provider ? ` · ${x.provider}` : ''}</span>
       </div>
       <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax={x.total} aria-valuenow={x.done}>
         {#each x.results as r (r.id)}<i class={r.match}></i>{/each}
@@ -46,7 +76,11 @@
     </div>
 
     <ol class="list">
-      {#each x.results as r (r.id)}
+      {#if x.running && !x.wait}
+        {@const it = item(x.current ?? '')}
+        <li class="pending"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="q">{it?.q ?? 'Готовлю вопрос…'}</span></li>
+      {/if}
+      {#each [...x.results].reverse() as r (r.id)}
         {@const it = item(r.id)}
         <li>
           <details>
@@ -65,15 +99,21 @@
           </details>
         </li>
       {/each}
-      {#if x.running}
-        {@const it = item(x.current ?? '')}
-        <li class="pending"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="q">{it?.q ?? 'Готовлю вопрос…'}</span></li>
-      {/if}
     </ol>
   {/if}
 </section>
 
 <style>
+  .opt { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--text-dim); cursor: pointer; }
+  .ok { color: var(--success); margin-top: 8px; }
+  .err { color: var(--danger); margin-top: 8px; }
+  .state { display: flex; gap: 12px; align-items: center; margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
+  .state i { flex-shrink: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--text-muted); }
+  .state.run i { background: var(--success); }
+  .state.wait i { background: var(--orange); }
+  .state.done i { background: var(--accent-line); }
+  .state b { display: block; font-size: 14px; color: var(--text); }
+  .state span { font-size: 12.5px; color: var(--text-muted); line-height: 1.45; }
   .intro { padding: 14px 16px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
   .intro p { margin: 0 0 6px; font-size: 13px; line-height: 1.5; color: var(--text-dim); }
   .intro b { color: var(--text); }
