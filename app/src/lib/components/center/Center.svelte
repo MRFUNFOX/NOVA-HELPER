@@ -1,0 +1,165 @@
+<script lang="ts">
+  // Центр (основное окно с 0.9.14, дизайн утверждён 10.12.2026): шапка со звездой из знака и волнами,
+  // текстовые вкладки Главная / Обновления / Плагины, справа «Меню игры», «Управление», «Настройки».
+  // Правил, законов и поиска здесь нет — они в меню в игре (Alt+Q).
+  import Logo from '../Logo.svelte';
+  import Icon from '../Icon.svelte';
+  import Home from './Home.svelte';
+  import Updates from './Updates.svelte';
+  import Plugins from './Plugins.svelte';
+  import CenterSettings from './CenterSettings.svelte';
+  import CenterAdmin from './CenterAdmin.svelte';
+  import star from '../../../assets/center-star.svg';
+  import waves from '../../../assets/center-waves.svg';
+  import { app } from '../../state.svelte';
+  import { learn } from '../../learn.svelte';
+  import { backend } from '../../backend';
+  import { keys } from '../../hotkey';
+
+  type Tab = 'home' | 'changes' | 'plugins' | 'settings' | 'admin';
+  const tab = $derived<Tab>(
+    app.view.kind === 'changes' || app.view.kind === 'plugins' || app.view.kind === 'settings' ? app.view.kind
+      : app.view.kind === 'admin' && learn.staff ? 'admin' : 'home',
+  );
+  const go = (kind: Tab) => { app.view = { kind } as typeof app.view; };
+  const tall = $derived(tab === 'home');
+
+  let maximized = $state(false);
+  async function toggleMax() { await backend.toggleMaximize(); maximized = !maximized; }
+
+  // Крестик — в трей; первый раз подсказываем, где программа (решение владельца 10.12.2026)
+  const TRAY_SEEN = 'nova.trayNotice';
+  async function close() {
+    let seen = false;
+    try { seen = localStorage.getItem(TRAY_SEEN) === '1'; localStorage.setItem(TRAY_SEEN, '1'); } catch { /* покажем ещё раз — не страшно */ }
+    if (!seen) void backend.notice('NOVA HELPER работает в фоне — открыть: значок у часов', { icon: 'tray', secs: 7 }).catch(() => {});
+    await backend.hide();
+  }
+
+  // Прокрутили — у верхней панели появляется фон, чтобы она не сливалась с текстом
+  let scrolled = $state(false);
+  let page: HTMLElement | undefined = $state();
+  $effect(() => { void tab; if (page) page.scrollTop = 0; scrolled = false; });
+</script>
+
+<div class="ctr" class:tall>
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <header class="bar" class:scrolled data-tauri-drag-region ondblclick={(e) => { if (e.target === e.currentTarget) toggleMax(); }}>
+    <button class="brand" onclick={() => go('home')} aria-label="Главная"><Logo size={28} /><span class="wordmark">NOVA <span class="tag">HELPER</span></span></button>
+    <nav class="tabs" aria-label="Разделы">
+      <button class:on={tab === 'home'} aria-current={tab === 'home' ? 'page' : undefined} onclick={() => go('home')}>Главная</button>
+      <button class:on={tab === 'changes'} aria-current={tab === 'changes' ? 'page' : undefined} onclick={() => go('changes')}>Обновления{#if app.recentChanges}<em>{app.recentChanges > 99 ? '99+' : app.recentChanges}</em>{/if}</button>
+      <button class:on={tab === 'plugins'} aria-current={tab === 'plugins' ? 'page' : undefined} onclick={() => go('plugins')}>Плагины</button>
+    </nav>
+    <div class="tools" data-tauri-drag-region>
+      <button class="ib tip" aria-label="Меню игры" onclick={() => backend.gameMenuOpen().catch(() => {})}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2" /><path d="M14 4v14" /><path d="M8 21h8" /></svg>
+        <span class="tt" role="tooltip">Меню игры <small>{keys(app.settings?.hotkey ?? 'Alt+Q').join('+')}</small></span>
+      </button>
+      <span class="sep"></span>
+      {#if learn.staff}
+        <button class="ib" class:on={tab === 'admin'} aria-label="Управление" title="Управление" onclick={() => go('admin')}><Icon name="shield" size={18} />{#if learn.pending}<i class="dot"></i>{/if}</button>
+      {/if}
+      <button class="ib" class:on={tab === 'settings'} aria-label="Настройки" title="Настройки" onclick={() => go('settings')}><Icon name="settings" size={18} /></button>
+      <span class="sep"></span>
+      <button class="wc" aria-label="Свернуть" onclick={() => backend.minimize()}><Icon name="minus" size={14} /></button>
+      <button class="wc" aria-label={maximized ? 'Вернуть размер' : 'Развернуть'} onclick={toggleMax}><Icon name={maximized ? 'squares' : 'square'} size={13} /></button>
+      <button class="wc x" aria-label="Закрыть (программа останется в трее)" onclick={close}><Icon name="close" size={15} /></button>
+    </div>
+  </header>
+
+  <div class="page" bind:this={page} onscroll={(e) => (scrolled = e.currentTarget.scrollTop > 8)}>
+    <div class="hero" aria-hidden="true">
+      <div class="glow"></div>
+      <img class="pat" src={waves} alt="" />
+      <img class="star" src={star} alt="" />
+      <div class="fade"></div>
+    </div>
+    <div class="content">
+      {#if tab === 'home'}<Home />
+      {:else if tab === 'changes'}<Updates />
+      {:else if tab === 'plugins'}<Plugins />
+      {:else if tab === 'settings'}<CenterSettings />
+      {:else}<CenterAdmin />{/if}
+    </div>
+  </div>
+</div>
+
+<style>
+  /* Заголовки Центра — Montserrat Black Italic: латиница в app.css, кириллица — здесь */
+  @font-face {
+    font-family: 'NovaWord';
+    src: url('../../../assets/fonts/montserrat-cyrillic-900-italic.woff2') format('woff2');
+    font-weight: 900; font-style: italic; font-display: block; unicode-range: U+0400-04FF;
+  }
+  .ctr {
+    --c-bg: #0a0a0c; --c-card: #161618; --c-card2: #1c1c1f; --c-line: rgba(255, 255, 255, 0.05);
+    --c-dim: #a4a3a8; --c-mute: #75747b; --c-ok: #3ccf7a; --c-warn: #ff9a3c;
+    position: relative; height: 100%; background: var(--c-bg); color: #f2f1ee; overflow: hidden;
+  }
+  .bar { position: absolute; inset: 0 0 auto; z-index: 20; height: 60px; display: flex; align-items: center; padding-left: 24px; transition: background 0.2s var(--ease); }
+  .bar.scrolled { background: rgba(10, 10, 12, 0.88); backdrop-filter: blur(12px); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05); }
+  .brand { display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+  .brand .wordmark { font-size: 14.5px; }
+  .tabs { display: flex; gap: 4px; margin-left: 40px; }
+  .tabs button { position: relative; height: 60px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border: 0; background: none; font: inherit; font-weight: 700; font-size: 13px; color: rgba(255, 255, 255, 0.6); cursor: pointer; transition: color 0.15s; }
+  .tabs button:hover, .tabs button.on { color: #fff; }
+  .tabs button.on::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 14px; height: 2px; border-radius: 1px; background: var(--accent); box-shadow: 0 0 12px rgba(255, 195, 0, 0.6); }
+  .tabs em { font-style: normal; font-size: 11px; font-weight: 800; color: #111; background: var(--accent); border-radius: 9px; padding: 1px 7px; }
+  .tools { margin-left: auto; display: flex; align-items: center; gap: 2px; height: 100%; }
+  .ib { position: relative; width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: rgba(255, 255, 255, 0.75); cursor: pointer; }
+  .ib:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+  .ib.on { color: var(--accent); background: rgba(255, 195, 0, 0.12); }
+  .ib .dot { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .tt { display: none; position: absolute; top: 46px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 7px 11px; border-radius: 9px; background: #1f1f22; border: 1px solid rgba(255, 255, 255, 0.08); font-size: 12.5px; font-weight: 700; color: #fff; z-index: 30; }
+  .tt small { color: rgba(255, 255, 255, 0.45); font-weight: 600; margin-left: 6px; font-size: inherit; }
+  .tip:hover .tt, .tip:focus-visible .tt { display: block; }
+  .sep { width: 1px; height: 18px; background: rgba(255, 255, 255, 0.15); margin: 0 8px; }
+  .wc { width: 46px; height: 60px; display: grid; place-items: center; border: 0; background: none; color: rgba(255, 255, 255, 0.7); cursor: pointer; }
+  .wc:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+  .wc.x:hover { background: #e81123; color: #fff; }
+
+  .page { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; }
+  .hero { position: absolute; inset: 0 0 auto; height: 190px; overflow: hidden; pointer-events: none; }
+  .tall .hero { height: 500px; }
+  .glow { position: absolute; inset: 0; background: radial-gradient(ellipse 1000px 700px at 60px 300px, rgba(255, 190, 0, 0.22) 0%, rgba(255, 150, 0, 0.08) 35%, rgba(10, 10, 12, 0) 70%); }
+  .pat { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; opacity: 0.15;
+    -webkit-mask-image: radial-gradient(ellipse 820px 620px at 100px 300px, transparent 52%, rgba(0, 0, 0, 0.3) 70%, rgba(0, 0, 0, 0.75) 88%, #000 100%);
+    mask-image: radial-gradient(ellipse 820px 620px at 100px 300px, transparent 52%, rgba(0, 0, 0, 0.3) 70%, rgba(0, 0, 0, 0.75) 88%, #000 100%); }
+  .star { position: absolute; left: -250px; top: -210px; width: 620px; height: 620px; transform: rotate(-8deg); opacity: 0.42;
+    -webkit-mask-image: radial-gradient(circle at 30% 50%, #000 0%, #000 22%, rgba(0, 0, 0, 0.35) 48%, transparent 70%);
+    mask-image: radial-gradient(circle at 30% 50%, #000 0%, #000 22%, rgba(0, 0, 0, 0.35) 48%, transparent 70%); }
+  .tall .star { left: -380px; top: -180px; width: 960px; height: 960px; }
+  .fade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 10, 12, 0) 70%, var(--c-bg) 100%); }
+  .content { position: relative; min-height: 100%; padding-top: 60px; display: flex; flex-direction: column; }
+
+  /* Общие детали экранов Центра */
+  .ctr :global(.c-h1) { font-family: 'NovaWord', var(--font); font-style: italic; font-weight: 900; letter-spacing: -0.01em; margin: 0; text-shadow: 0 6px 30px rgba(0, 0, 0, 0.45); }
+  .ctr :global(.c-head) { position: relative; height: 130px; padding: 26px 56px 0; flex-shrink: 0; }
+  .ctr :global(.c-head .c-h1) { font-size: 46px; line-height: 1; }
+  .ctr :global(.c-head p) { margin: 10px 0 0; color: rgba(255, 255, 255, 0.7); font-size: 14px; }
+  .ctr :global(.c-card) { background: var(--c-card); border: 1px solid var(--c-line); border-radius: 16px; }
+  .ctr :global(.c-tile) { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: rgba(255, 195, 0, 0.12); color: var(--accent); flex: none; }
+  .ctr :global(.c-cap) { font-family: 'NovaWord', var(--font); font-style: italic; font-weight: 900; font-size: 12.5px; letter-spacing: 0.04em; text-transform: uppercase; margin: 0; }
+  .ctr :global(.c-btn) { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--accent); color: #141414; font: inherit; font-weight: 800; font-size: 13px; cursor: pointer; }
+  .ctr :global(.c-btn:hover) { background: var(--accent-soft); }
+  .ctr :global(.c-btn:disabled) { opacity: 0.6; cursor: default; }
+  .ctr :global(.c-ghost) { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 18px; border-radius: 999px; background: var(--c-card2); border: 1px solid rgba(255, 255, 255, 0.06); color: #e6e5e9; font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; }
+  .ctr :global(.c-ghost:hover) { background: #26262a; color: #fff; }
+  .ctr :global(.c-seg) { position: absolute; right: 56px; top: 52px; z-index: 2; display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(22, 22, 24, 0.8); border: 1px solid rgba(255, 255, 255, 0.06); }
+  .ctr :global(.c-seg button) { height: 34px; padding: 0 14px; border: 0; border-radius: 9px; display: flex; align-items: center; gap: 8px; background: none; font: inherit; font-weight: 700; font-size: 13px; color: rgba(255, 255, 255, 0.65); cursor: pointer; }
+  .ctr :global(.c-seg button.on) { background: var(--accent); color: #141414; }
+  .ctr :global(.c-seg em) { font-style: normal; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: rgba(0, 0, 0, 0.18); }
+  .ctr :global(.c-seg button:not(.on) em) { background: rgba(255, 195, 0, 0.15); color: var(--accent); }
+  .ctr :global(.c-wrap) { flex: 1; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; padding: 0 56px 28px; }
+  .ctr :global(.c-side) { align-self: start; position: sticky; top: 72px; padding: 10px; display: flex; flex-direction: column; gap: 2px; }
+  .ctr :global(.c-side h4) { margin: 6px 10px 8px; font-family: 'NovaWord', var(--font); font-style: italic; font-weight: 900; font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--c-mute); }
+  .ctr :global(.c-side button) { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 12px; border: 0; border-radius: 10px; background: none; font: inherit; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.72); text-align: left; cursor: pointer; }
+  .ctr :global(.c-side button:hover) { background: rgba(255, 255, 255, 0.04); color: #fff; }
+  .ctr :global(.c-side button.on) { background: rgba(255, 195, 0, 0.12); color: var(--accent); }
+  .ctr :global(.c-side button > span) { margin-left: auto; font-size: 12px; color: var(--c-mute); }
+  .ctr :global(.c-side button.on > span) { color: var(--accent); }
+  .ctr :global(.c-side hr) { width: calc(100% - 20px); border: 0; border-top: 1px solid rgba(255, 255, 255, 0.06); margin: 8px 10px; }
+  .ctr :global(button:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .bar { transition: none; } }
+</style>

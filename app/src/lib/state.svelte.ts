@@ -17,6 +17,8 @@ export type View =
   | { kind: 'buyers' }
   | { kind: 'calc' }
   | { kind: 'settings' }
+  /** Центр (основное окно с 0.9.14): вкладка «Плагины» */
+  | { kind: 'plugins' }
   /** «Управление»: доводы игроков, разъяснения, команда — только после скрытого входа */
   | { kind: 'admin' };
 
@@ -118,6 +120,10 @@ class AppState {
   /** Обновление самой программы */
   appUpdate = $state.raw<AppUpdate | null>(null);
   appUpdateDialog = $state(false);
+  /** Основное окно — Центр (с 0.9.14): правил и поиска в нём нет, новая версия — карточкой на главной, а не окном */
+  center = false;
+  /** Центр: какой раздел открыть внутри вкладки (настройки — «keys», обновления — «app»), задаёт кнопка на главной */
+  centerPart = $state('');
   appUpdateProgress = $state<number | null>(null);
 
   toast = $state<{ text: string; tone: 'ok' | 'error' } | null>(null);
@@ -320,7 +326,7 @@ class AppState {
     this.settings = settings;
     this.version = version;
     this.setDb(db);
-    if (this.ready && this.view.kind === 'home') this.open(this.mainDocId());
+    if (this.ready && this.view.kind === 'home' && !this.center) this.open(this.mainDocId());
     backend.on('overlay-shown', () => focusSearch());
     if (!quiet) backend.on('check-updates', () => this.analyze(true));
     backend.on('settings-changed', (s) => { this.settings = s as Settings; if (this.settings?.editorHotkey) this.editorKey = this.settings.editorHotkey; });
@@ -426,7 +432,7 @@ class AppState {
       this.updateDialog = false;
       this.check = { ...this.check, status: 'upToDate' };
       this.lastChecked = new Date();
-      if (this.view.kind === 'home' || (this.view.kind === 'doc' && !this.doc(this.view.docId))) {
+      if (!this.center && (this.view.kind === 'home' || (this.view.kind === 'doc' && !this.doc(this.view.docId)))) {
         this.open(this.mainDocId(this.section));
       }
       this.notify(what ? `Правила обновлены с форума (${what}). Подробно — в «Что изменилось»` : 'Правила обновлены с форума', 'ok', 7000);
@@ -454,7 +460,8 @@ class AppState {
     }
     if (periodic && this.appUpdate?.version === u.version) return;
     this.appUpdate = u;
-    this.appUpdateDialog = true;
+    // В Центре новая версия — жёлтая карточка на главной (решение владельца 10.12.2026), без всплывающего окна
+    if (!this.center) this.appUpdateDialog = true;
   }
 
   async installAppUpdate() {

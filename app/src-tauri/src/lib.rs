@@ -9,6 +9,7 @@ mod settings;
 mod sync;
 mod update;
 mod names;
+mod notice;
 mod voice;
 
 use overlay::OverlayState;
@@ -21,15 +22,35 @@ use tauri::{
 };
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
+/// Клавиша вызова меню сейчас работает (зарегистрирована). Нет — её заняла другая программа:
+/// Центр показывает это на главной, а не молчит (проверка 10.12.2026).
+static HOTKEY_OK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
 /// Зарегистрировать горячую клавишу. Если сочетание занято другой программой — ошибка с понятным текстом.
 fn register_hotkey(app: &AppHandle, hotkey: &str) -> Result<(), String> {
     let gs = app.global_shortcut();
-    gs.on_shortcut(hotkey, |app, _shortcut, event| {
-        if event.state == ShortcutState::Pressed {
-            overlay::toggle(app);
-        }
-    })
-    .map_err(|_| format!("Сочетание «{hotkey}» не подходит или уже занято другой программой. Выберите другое."))
+    let r = gs
+        .on_shortcut(hotkey, |app, _shortcut, event| {
+            if event.state == ShortcutState::Pressed {
+                overlay::toggle(app);
+            }
+        })
+        .map_err(|_| format!("Сочетание «{hotkey}» не подходит или уже занято другой программой. Выберите другое."));
+    HOTKEY_OK.store(r.is_ok(), std::sync::atomic::Ordering::Relaxed);
+    let _ = app.emit("hotkey-status", r.is_ok());
+    r
+}
+
+/// Работает ли клавиша вызова меню
+#[tauri::command]
+fn hotkey_status() -> bool {
+    HOTKEY_OK.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Кнопка «Меню игры» в Центре: открыть то же меню, что по клавише в игре, поверх экрана
+#[tauri::command]
+fn game_menu_open(app: AppHandle) {
+    gamemenu::show(&app);
 }
 
 #[tauri::command]
@@ -82,14 +103,10 @@ fn suspend_hotkey(app: AppHandle, suspended: bool) -> Result<(), String> {
     }
 }
 
+/// Крестик Центра: всегда в трей (решение владельца 10.12.2026, «как у NVIDIA»). Выход — из меню значка.
 #[tauri::command]
 fn hide_main(app: AppHandle) {
-    let s = settings::load(&app);
-    if s.close_to_tray {
-        overlay::hide_main(&app);
-    } else {
-        app.exit(0);
-    }
+    overlay::hide_main(&app);
 }
 
 #[tauri::command]
@@ -127,10 +144,11 @@ fn app_version() -> &'static str {
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Открыть NOVA HELPER", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", "Открыть Центр", true, None::<&str>)?;
+    let game = MenuItem::with_id(app, "game", "Меню игры", true, None::<&str>)?;
     let check = MenuItem::with_id(app, "check", "Проверить обновление правил", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Выход", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &check, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &game, &check, &quit])?;
     TrayIconBuilder::with_id("main")
         .tooltip("NOVA HELPER")
         .icon(app.default_window_icon().cloned().expect("иконка программы"))
@@ -138,6 +156,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, e| match e.id.as_ref() {
             "open" => overlay::show_main(app),
+            "game" => gamemenu::show(app),
             "check" => {
                 overlay::show_main(app);
                 let _ = app.emit("check-updates", ());
@@ -146,8 +165,9 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             _ => {}
         })
         .on_tray_icon_event(|tray, e| {
+            // Значок у часов всегда открывает Центр (решение владельца 10.12.2026)
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
-                overlay::toggle(tray.app_handle());
+                overlay::show_main(tray.app_handle());
             }
         })
         .build(app)?;
@@ -158,11 +178,10 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
 pub fn run() {
     tauri::Builder::default()
         // Второй запуск программы просто открывает уже работающую
+        // Второй запуск (ярлык, «Пуск») всегда открывает Центр. Раньше при открытой игре окно не появлялось
+        // вовсе — игроки думали, что программа не запустилась (проверка 10.12.2026).
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            // Программу запустили ещё раз, а игра открыта — тоже без большого окна, сразу в игру
-            if !(settings::load(app).first_run_done && overlay::start_in_game(app)) {
-                overlay::show_main(app);
-            }
+            overlay::show_main(app);
         }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -189,6 +208,10 @@ pub fn run() {
             finish_first_run,
             quit_app,
             app_version,
+            hotkey_status,
+            game_menu_open,
+            notice::notice_show,
+            notice::notice_ready,
             update::update_check,
             update::update_install,
             names::name_count,
@@ -249,14 +272,12 @@ pub fn run() {
             }
             if let Some(win) = app.get_webview_window("main") {
                 overlay::restore_geometry(&handle, &win);
-                // Крестик системы (Alt+F4) тоже прячет в трей, если так настроено
+                // Крестик системы (Alt+F4) тоже прячет в трей
                 let h = handle.clone();
                 win.on_window_event(move |e| {
                     if let WindowEvent::CloseRequested { api, .. } = e {
-                        if settings::load(&h).close_to_tray {
-                            api.prevent_close();
-                            overlay::hide_main(&h);
-                        }
+                        api.prevent_close();
+                        overlay::hide_main(&h);
                     }
                 });
             }
@@ -265,11 +286,10 @@ pub fn run() {
             // Следим, в игре ли игрок (тоже пока только в режиме разработчика)
             game::watch(handle.clone());
             // Меню поверх игры создаётся, когда игрок заходит в GTA (game::watch → gamemenu::game_changed)
+            // Автозапуск с Windows — тихо в трей (ждём игру); любой другой запуск — Центр
             let minimized = std::env::args().any(|a| a == "--minimized");
             if minimized && s.first_run_done {
                 overlay::show_hint(&handle);
-            } else if s.first_run_done && overlay::start_in_game(&handle) {
-                // Игра уже открыта — большое окно не открываем, клавиша сразу откроет меню в игре
             } else {
                 overlay::show_main(&handle);
             }

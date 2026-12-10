@@ -160,9 +160,19 @@ async fn fetch_manifest(prefer: usize) -> Result<(Vec<u8>, String, usize), Strin
     Ok((bytes, sig, mirror))
 }
 
+/// Локальный манифест — только если его подпись сходится. Испорченная база (антивирус, сбой диска)
+/// считается отсутствующей: проверка скажет «firstInstall», и база скачается заново. Раньше проверка
+/// отвечала «актуально», а показать испорченную базу программа не могла — правил не было совсем (10.12.2026).
 fn read_local_manifest(dir: &Path) -> Option<Manifest> {
     let bytes = fs::read(dir.join("current/manifest.json")).ok()?;
+    let sig = fs::read_to_string(dir.join("current/manifest.sig")).ok()?;
+    verify_manifest(&bytes, &sig).ok()?;
     serde_json::from_slice(&bytes).ok()
+}
+
+/// Windows не дал заменить папку базы — обычно файл держит антивирус или проводник
+fn busy(e: std::io::Error) -> String {
+    format!("Файлы правил заняты другой программой (часто антивирус). Попробуйте ещё раз через минуту. ({e})")
 }
 
 /// «0.1.10» → [0,1,10] для сравнения версий программы
@@ -279,11 +289,11 @@ pub async fn db_update(app: AppHandle, state: State<'_, SyncState>) -> Result<St
     let old = dir.join("old");
     let _ = fs::remove_dir_all(&old);
     if current.exists() {
-        fs::rename(&current, &old).map_err(|e| e.to_string())?;
+        fs::rename(&current, &old).map_err(busy)?;
     }
     if let Err(e) = fs::rename(&staging, &current) {
         let _ = fs::rename(&old, &current); // откат: старая база остаётся рабочей
-        return Err(e.to_string());
+        return Err(busy(e));
     }
     let _ = fs::remove_dir_all(&old);
     db_load(app).await

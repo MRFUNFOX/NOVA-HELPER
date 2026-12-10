@@ -122,7 +122,7 @@ fn status_of(s: &Stored) -> AiStatus {
     let p = Provider::of(&s.key);
     AiStatus {
         has_key,
-        key_hint: if has_key { format!("…{}", &s.key[s.key.len().saturating_sub(4)..]) } else { String::new() },
+        key_hint: if has_key { format!("…{}", s.key.chars().rev().take(4).collect::<Vec<_>>().into_iter().rev().collect::<String>()) } else { String::new() },
         model: has_key.then(|| pick(p.answer_models(), &s.models)[0].to_string()),
         provider: has_key.then(|| p.name().to_string()),
         has_groq: !s.groq.is_empty(),

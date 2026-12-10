@@ -7,6 +7,10 @@
   import { PUBLIC, checkDevCode } from '../features';
   import { learn, LearnError } from '../learn.svelte';
 
+  /** Центр показывает настройки по разделам (меню слева): только один раздел. Без него — все сразу (меню в игре) */
+  let { only }: { only?: 'main' | 'keys' | 'ai' | 'rules' | 'windows' | 'look' | 'about' | 'contact' } = $props();
+  const show = (k: NonNullable<typeof only>) => !only || only === k;
+
   let autostart = $state<boolean | null>(null);
   let appCheck = $state<'idle' | 'checking' | 'latest' | 'error'>('idle');
   $effect(() => { backend.autostart().then((v) => (autostart = v)).catch(() => (autostart = null)); });
@@ -69,7 +73,7 @@
       const me = await learn.login(devCode);
       if (me.role === 'dev') await app.setDevMode(true);
       devAsk = false; devCode = ''; taps = 0;
-      app.notify(me.role === 'dev' ? 'Вход выполнен: Dev. Раздел «Управление» — в меню слева' : `Вход выполнен: ${me.name}. Раздел «Управление» — в меню слева`, 'ok');
+      app.notify(me.role === 'dev' ? 'Вход выполнен: Dev. «Управление» — щит вверху окна' : `Вход выполнен: ${me.name}. «Управление» — щит вверху окна`, 'ok');
     } catch (e) {
       if (e instanceof LearnError && e.code === 'network' && (await checkDevCode(devCode))) {
         // Нет связи с сервером: режим разработчика всё равно включаем, «Управление» — когда появится связь
@@ -107,9 +111,10 @@
   }
 </script>
 
-<div class="settings">
-  <h1>Настройки</h1>
+<div class="settings" class:part={!!only}>
+  {#if !only}<h1>Настройки</h1>{/if}
 
+  {#if show('look')}
   <section class="toggles">
     <h2>Оформление</h2>
     <label class="toggle">
@@ -118,17 +123,20 @@
     </label>
     <label class="toggle">
       <input type="checkbox" checked={app.settings?.festive !== false} onchange={(e) => save({ festive: e.currentTarget.checked })} />
-      <span><b>Праздничная гирлянда</b><span class="hint">Висит под строкой поиска с 1 декабря по 14 января. Огоньки мерцают, только когда включены премиум-эффекты.</span></span>
+      <span><b>Праздничная гирлянда</b><span class="hint">Висит с 1 декабря по 14 января. Огоньки мерцают, только когда включены премиум-эффекты.</span></span>
     </label>
   </section>
+  {/if}
 
+  {#if show('keys')}
   <section>
     <h2>Клавиша вызова</h2>
-    <p class="hint">Открывает и прячет окно прямо в игре. Если сочетание нужно в игре — назначьте другое.</p>
+    <p class="hint">Открывает и прячет меню прямо в игре. Если сочетание нужно в игре — назначьте другое.</p>
     <HotkeyField />
   </section>
+  {/if}
 
-  {#if app.pinsEnabled}
+  {#if app.pinsEnabled && show('windows')}
     <section>
       <h2>Окна поверх игры</h2>
       <p class="hint">Закрепляйте пункты булавкой — они появятся поверх игры. Эта клавиша открывает редактор: двигать окна, менять ширину, фон и шрифт.</p>
@@ -143,6 +151,7 @@
     </section>
   {/if}
 
+  {#if show('main')}
   <section>
     <h2>Подсказка в углу экрана</h2>
     <p class="hint">Маленькая надпись с клавишами, пока вы в игре (по умолчанию — справа внизу; переставить можно в редакторе окон). Окно программы открывается поверх неё, клики сквозь неё проходят в игру.</p>
@@ -153,15 +162,12 @@
     </div>
   </section>
 
+  <!-- «Крестик прячет окно» убран в 0.9.14: крестик всегда прячет в трей, выход — из меню значка у часов -->
   <section class="toggles">
-    <label class="toggle">
-      <input type="checkbox" checked={app.settings?.closeToTray} onchange={(e) => save({ closeToTray: e.currentTarget.checked })} />
-      <span><b>Крестик прячет окно</b><span class="hint">Программа остаётся в трее и открывается по клавише. Выйти — через значок в трее.</span></span>
-    </label>
     {#if autostart !== null}
       <label class="toggle">
         <input type="checkbox" checked={autostart} onchange={toggleAutostart} />
-        <span><b>Запускать вместе с Windows</b><span class="hint">Окно не откроется само — только подсказка с клавишей.</span></span>
+        <span><b>Запускать вместе с Windows</b><span class="hint">При включении компьютера окно не откроется — хелпер тихо ждёт игру в трее, у часов.</span></span>
       </label>
     {/if}
     <label class="toggle">
@@ -169,8 +175,9 @@
       <span><b>Анонимная статистика</b><span class="hint">Какими разделами пользуются, скорость ответов помощника, сбои и ошибки, поиски без результата — чтобы улучшать программу. Ники, ключи, IP и тексты вопросов не отправляются.</span></span>
     </label>
   </section>
+  {/if}
 
-  {#if app.aiEnabled}
+  {#if app.aiEnabled && show('ai')}
   <section>
     <h2>ИИ-помощник</h2>
     <div class="row">
@@ -201,7 +208,7 @@
   </section>
   {/if}
 
-  {#if app.aiEnabled}
+  {#if app.aiEnabled && show('ai')}
   <section>
     <label class="toggle">
       <input type="checkbox" checked={!!app.settings?.askOn} onchange={(e) => setAskOn(e.currentTarget.checked)} />
@@ -242,6 +249,7 @@
   </section>
   {/if}
 
+  {#if show('rules')}
   <section>
     <h2>Правила</h2>
     <div class="row">
@@ -252,7 +260,9 @@
       <button class="btn" onclick={() => app.analyze(true)} disabled={app.checking}><Icon name="refresh" size={16} />Анализ правил</button>
     </div>
   </section>
+  {/if}
 
+  {#if show('about')}
   <section>
     <h2>Программа</h2>
     <div class="row">
@@ -293,7 +303,9 @@
       {#if devError}<p class="hint bad">{devError}</p>{/if}
     </section>
   {/if}
+  {/if}
 
+  {#if show('contact')}
   <section class="ds">
     <img class="ds-ico" src={dsIcon} alt="Discord" width="42" height="42" />
     <div class="grow">
@@ -302,13 +314,16 @@
     </div>
     <button class="ds-btn" onclick={copyDiscord} title="Скопировать ник"><Icon name={discordCopied ? 'check' : 'copy'} size={16} />{discordCopied ? 'Ник скопирован' : DISCORD}</button>
   </section>
+  {/if}
 
+  {#if show('main')}
   <section class="game">
     <Icon name="window" size={18} />
     <p>Окно видно поверх игры, только если в настройках GTA 5 выбран режим экрана <b>«Оконный»</b> или <b>«Без рамки»</b>. В полноэкранном режиме Windows не может показать другое окно поверх игры.</p>
   </section>
+  {/if}
 
-  <button class="btn ghost quit" onclick={() => backend.quit()}>Выйти из программы</button>
+  {#if show('about')}<button class="btn ghost quit" onclick={() => backend.quit()}>Выйти из программы</button>{/if}
 </div>
 
 <style>
@@ -316,6 +331,7 @@
   .pins-row .hint { margin: 0; }
   .pins-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
   .settings { max-width: 680px; padding: 22px 24px 64px; display: flex; flex-direction: column; gap: 12px; }
+  .settings.part { max-width: none; padding: 0; }
   h1 { margin: 0 0 8px; font-size: var(--fs-2xl); font-weight: 800; letter-spacing: -0.01em; }
   section { padding: 18px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
   h2 { margin: 0 0 2px; font-size: var(--fs-md); font-weight: 800; }

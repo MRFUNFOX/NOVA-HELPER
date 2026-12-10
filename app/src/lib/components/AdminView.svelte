@@ -6,7 +6,8 @@
   import { learn, LearnError, type FullNote, type LogEntry, type Member, type QueueItem } from '../learn.svelte';
 
   type Tab = 'queue' | 'notes' | 'team' | 'log' | 'exam';
-  let tab = $state<Tab>('queue');
+  /** Центр: вкладки и шапка — в его меню слева и в шапке окна; здесь только содержимое вкладки */
+  let { tab = $bindable<Tab>('queue'), center = false }: { tab?: Tab; center?: boolean } = $props();
   const tabs = $derived<[Tab, string][]>(learn.isDev
     ? [['queue', 'Проверка'], ['notes', 'Принятые'], ['team', 'Команда'], ['log', 'Журнал'], ['exam', 'Экзамен']]
     : [['queue', 'Проверка'], ['notes', 'Принятые']]);
@@ -126,7 +127,8 @@
   const STATS_URL = 'https://eu.aptabase.com/';
 </script>
 
-<div class="admin">
+<div class="admin" class:center>
+  {#if !center}
   <header class="ph">
     <h1>Управление</h1>
     <span class="role" class:dev={learn.isDev}>{learn.isDev ? 'Dev' : 'Admin'}</span>
@@ -138,8 +140,9 @@
       <button class="btn sm" onclick={async () => { await learn.logout(); app.view = { kind: 'settings' }; app.notify('Вы вышли из «Управления»', 'ok'); }}>Выйти</button>
     </span>
   </header>
+  {/if}
 
-  {#if learn.isDev}
+  {#if learn.isDev && (!center || tab === 'queue')}
     <label class="toggle">
       <input type="checkbox" checked={learn.learning} disabled={busy} onchange={(e) => act(() => learn.toggle(e.currentTarget.checked), [])} />
       <span><b>Принимать доводы игроков</b><small>Действует сразу для всех. Выключено — игроки ничего не отправляют, принятые разъяснения продолжают работать.</small></span>
@@ -148,6 +151,7 @@
     <p class="info">Приём доводов сейчас выключен разработчиком. Новых доводов не будет, пока его не включат.</p>
   {/if}
 
+  {#if !center}
   <div class="tabs" role="tablist">
     {#each tabs as [id, label] (id)}
       <button role="tab" class="tab" class:on={tab === id} aria-selected={tab === id} onclick={() => { tab = id; editing = null; confirming = null; }}>
@@ -156,6 +160,7 @@
     {/each}
     {#if tab !== 'exam'}<button class="tab refresh" title="Обновить" aria-label="Обновить" onclick={() => load()}><Icon name="refresh" size={15} /></button>{/if}
   </div>
+  {/if}
 
   {#if error}<p class="err"><Icon name="alert" size={15} />{error}</p>{/if}
 
@@ -330,6 +335,7 @@
 
 <style>
   .admin { max-width: 760px; padding: 22px 24px 64px; }
+  .admin.center { max-width: none; padding: 0; }
   .ph { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
   h1 { margin: 0; font-size: var(--fs-2xl); font-weight: 800; letter-spacing: -0.01em; }
   h2 { margin: 0 0 10px; font-size: var(--fs-md); font-weight: 800; }

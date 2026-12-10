@@ -54,14 +54,14 @@ fn hint_window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window("hint")
 }
 
-/// По умолчанию — узкая колонка у правого края экрана, чтобы игра оставалась видна
+/// По умолчанию Центр — 1120×720 по центру экрана (на маленьком экране — сколько влезет)
 pub fn place_default(win: &WebviewWindow) {
     let Ok(Some(mon)) = win.primary_monitor() else { return };
     let scale = mon.scale_factor();
     let area = mon.work_area();
-    let width = (560.0 * scale) as u32;
-    let height = ((area.size.height as f64) * 0.82).min(900.0 * scale) as u32;
-    let x = area.position.x + area.size.width as i32 - width as i32 - (24.0 * scale) as i32;
+    let width = ((1120.0 * scale) as u32).min(area.size.width.saturating_sub((32.0 * scale) as u32));
+    let height = ((720.0 * scale) as u32).min(area.size.height.saturating_sub((32.0 * scale) as u32));
+    let x = area.position.x + ((area.size.width - width) / 2) as i32;
     let y = area.position.y + ((area.size.height - height) / 2) as i32;
     let _ = win.set_size(Size::Physical(PhysicalSize::new(width, height)));
     let _ = win.set_position(Position::Physical(PhysicalPosition::new(x, y)));
@@ -70,7 +70,8 @@ pub fn place_default(win: &WebviewWindow) {
 /// Восстановить размер и место окна, если они сохранены и окно помещается на каком-то мониторе
 pub fn restore_geometry(app: &AppHandle, win: &WebviewWindow) {
     let s = settings::load(app);
-    let Some(g) = s.window.filter(|g| g.width >= 300 && g.height >= 300) else {
+    // Старое место (узкая колонка 560 px до Центра) не подходит — ставим по центру
+    let Some(g) = s.window.filter(|g| g.width >= 860 && g.height >= 560) else {
         place_default(win);
         return;
     };
@@ -121,19 +122,6 @@ pub fn show_main(app: &AppHandle) {
     }
 }
 
-/// Запуск программы, когда игра уже открыта: большое окно не показываем — возвращаем игрока в игру,
-/// в углу появляется подсказка с клавишей. Так и после обновления (программа перезапускается сама).
-pub fn start_in_game(app: &AppHandle) -> bool {
-    if !crate::gamemenu::enabled(app) || !crate::game::aware(app) {
-        return false;
-    }
-    let Some(game) = crate::game::running_window() else { return false };
-    win::activate(game);
-    crate::game::enter(app, game);
-    show_hint(app);
-    true
-}
-
 pub fn hide_main(app: &AppHandle) {
     let Some(win) = main_window(app) else { return };
     save_geometry(app, &win);
@@ -145,6 +133,12 @@ pub fn hide_main(app: &AppHandle) {
 }
 
 pub fn toggle(app: &AppHandle) {
+    // Игра на полный экран: поверх неё меню не видно, а захват фокуса сворачивает игру. Вместо невидимого
+    // меню открываем Центр — на главной он объясняет, что переключить (проверка 10.12.2026).
+    if crate::game::in_game() && crate::game::fullscreen() && !crate::gamemenu::visible(app) {
+        show_main(app);
+        return;
+    }
     // В игре — меню поверх игры; вне игры — обычное окно программы
     if crate::gamemenu::enabled(app) && (crate::game::in_game() || crate::gamemenu::visible(app)) {
         crate::gamemenu::toggle(app);

@@ -96,16 +96,18 @@ mod win {
 
     /// Окно запущенной игры (видимое и не свёрнутое), если есть. Перебираем окна верхнего уровня —
     /// это один вопрос к Windows, делаем его только при запуске программы и по клавише.
-    pub fn find_game(is_game: fn(&str) -> bool) -> Option<isize> {
-        struct Ctx { is_game: fn(&str) -> bool, found: isize, seen: Vec<(u32, bool)> }
+    pub fn find_game(is_game: fn(&str) -> bool, minimized: bool) -> Option<isize> {
+        struct Ctx { is_game: fn(&str) -> bool, minimized: bool, found: isize, seen: Vec<(u32, bool)> }
         unsafe extern "system" fn each(h: HWND, lp: LPARAM) -> BOOL {
             let ctx = unsafe { &mut *(lp.0 as *mut Ctx) };
             unsafe {
-                if !IsWindowVisible(h).as_bool() || IsIconic(h).as_bool() {
+                let iconic = IsIconic(h).as_bool();
+                if !IsWindowVisible(h).as_bool() || (iconic && !ctx.minimized) {
                     return BOOL(1);
                 }
                 let mut r = RECT::default();
-                if GetWindowRect(h, &mut r).is_err() || r.right - r.left < 320 || r.bottom - r.top < 240 {
+                // У свёрнутого окна размер условный — его не проверяем
+                if !iconic && (GetWindowRect(h, &mut r).is_err() || r.right - r.left < 320 || r.bottom - r.top < 240) {
                     return BOOL(1);
                 }
                 let mut pid = 0u32;
@@ -125,7 +127,7 @@ mod win {
             }
             BOOL(1)
         }
-        let mut ctx = Ctx { is_game, found: 0, seen: Vec::new() };
+        let mut ctx = Ctx { is_game, minimized, found: 0, seen: Vec::new() };
         unsafe {
             let _ = EnumWindows(Some(each), LPARAM(&mut ctx as *mut Ctx as isize));
         }
@@ -148,13 +150,23 @@ mod win {
     pub fn exe(_pid: u32) -> Option<String> { None }
     pub fn rect(_hwnd: isize) -> Option<(i32, i32, i32, i32)> { None }
     pub fn exclusive_fullscreen() -> bool { false }
-    pub fn find_game(_is_game: fn(&str) -> bool) -> Option<isize> { None }
+    pub fn find_game(_is_game: fn(&str) -> bool, _minimized: bool) -> Option<isize> { None }
 }
 
 /// Запущена ли игра в окне (не свёрнута) — тогда при запуске программы не открываем большое окно,
 /// а клавиша сразу ведёт в меню поверх игры. Возвращает окно игры.
 pub fn running_window() -> Option<isize> {
-    win::find_game(is_game_exe)
+    win::find_game(is_game_exe, false)
+}
+
+/// Игра запущена (и свёрнутая тоже) — для главной Центра: «Игра найдена» или «Ждём игру».
+/// Игры нет — забываем и про полный экран, иначе Центр помнил бы его до следующего запуска игры.
+pub fn running() -> bool {
+    let on = win::find_game(is_game_exe, true).is_some();
+    if !on {
+        FULLSCREEN.store(false, Ordering::Relaxed);
+    }
+    on
 }
 
 /// Перейти в игру: сразу считаем, что игрок в игре (не ждать 0,4 с наблюдателя), и готовим окна поверх игры.
@@ -224,9 +236,11 @@ fn json_state() -> serde_json::Value {
     serde_json::json!({ "inGame": in_game(), "fullscreen": fullscreen() })
 }
 
+/// Для окон программы. `running` — запущена ли игра вообще (перебор окон — только по запросу Центра)
 #[tauri::command]
 pub fn game_state() -> serde_json::Value {
-    json_state()
+    let running = running();
+    serde_json::json!({ "inGame": in_game(), "fullscreen": fullscreen(), "running": running })
 }
 
 #[cfg(test)]

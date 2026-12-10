@@ -113,7 +113,14 @@ export const backend = {
   /** Редактор окон: подсказку в углу перетащили (null — вернуть на место) */
   hintMove: (pos: HintSpot | null) => invoke<void>('hint_move', { pos }),
   /** В игре ли игрок и не в полноэкранном ли режиме игра */
-  gameState: () => invoke<{ inGame: boolean; fullscreen: boolean }>('game_state'),
+  gameState: () => invoke<{ inGame: boolean; fullscreen: boolean; running?: boolean }>('game_state'),
+  /** Работает ли клавиша вызова меню (false — её заняла другая программа) */
+  hotkeyStatus: () => invoke<boolean>('hotkey_status'),
+  /** Кнопка «Меню игры» в Центре: открыть меню поверх экрана */
+  gameMenuOpen: () => invoke<void>('game_menu_open'),
+  /** Уведомление одной строкой сверху по центру экрана (не берёт фокус, само исчезает) */
+  notice: (text: string, opts: { badge?: string; icon?: string; secs?: number } = {}) =>
+    invoke<void>('notice_show', { text, badge: opts.badge ?? null, icon: opts.icon ?? null, secs: opts.secs ?? null }),
   /** Меню поверх игры: раскладка (меню, окна, прозрачность) и «спрятать» */
   gameMenuLayout: () => invoke<unknown>('game_menu_layout'),
   gameMenuSave: (layout: unknown) => invoke<void>('game_menu_save', { layout }),
@@ -574,7 +581,13 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
     case 'game_menu_save': { try { localStorage.setItem('mock.gamemenu', JSON.stringify(args?.layout)); } catch { /* браузер без хранилища */ } return; }
     case 'game_menu_hide': return;
     case 'game_state':
-      return { inGame: params.has('ingame'), fullscreen: params.has('fullscreen') };
+      return { inGame: params.has('ingame'), fullscreen: params.has('fullscreen'), running: params.has('ingame') || params.has('running') || params.has('fullscreen') };
+    case 'hotkey_status':
+      return !params.has('keybusy');
+    case 'game_menu_open':
+    case 'notice_show':
+      console.debug('[макет]', cmd, args ?? '');
+      return;
     case 'window_glass':
       return !!mockState.settings.devMode;
     case 'stat':

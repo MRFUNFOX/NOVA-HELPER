@@ -122,10 +122,31 @@ fn path(app: &AppHandle) -> Option<PathBuf> {
 }
 
 pub fn load(app: &AppHandle) -> Settings {
-    path(app)
-        .and_then(|p| fs::read_to_string(p).ok())
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
+    let Some(p) = path(app) else { return Settings::default() };
+    let Ok(text) = fs::read_to_string(&p) else { return Settings::default() };
+    if let Ok(s) = serde_json::from_str(&text) {
+        return s;
+    }
+    // Файл испорчен (сбой диска, ручная правка, неизвестное значение): не сбрасываем всё —
+    // берём каждое поле, которое читается, остальное — по умолчанию. Копию плохого файла сохраняем.
+    let _ = fs::copy(&p, p.with_extension("bad.json"));
+    salvage(&text)
+}
+
+/// Собрать настройки из повреждённого файла: поле за полем, пропуская нечитаемые
+pub fn salvage(text: &str) -> Settings {
+    let Ok(serde_json::Value::Object(user)) = serde_json::from_str::<serde_json::Value>(text) else {
+        return Settings::default();
+    };
+    let mut cur = serde_json::to_value(Settings::default()).unwrap_or_default();
+    for (k, v) in user {
+        let mut next = cur.clone();
+        next[&k] = v;
+        if serde_json::from_value::<Settings>(next.clone()).is_ok() {
+            cur = next;
+        }
+    }
+    serde_json::from_value(cur).unwrap_or_default()
 }
 
 /// Голосовой помощник убрали (24.11.2026): у тех, у кого тестовые сборки 0.7.18–0.7.19 перенесли окно на Alt+X,
@@ -144,6 +165,18 @@ pub fn restore_keys(s: &mut Settings) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn salvage_keeps_good_fields() {
+        // Неизвестное значение подсказки ломало весь файл — теперь теряется только оно
+        let s = salvage(r#"{"hotkey":"F8","firstRunDone":true,"hint":"sometimes","askHotkey":"Alt+R"}"#);
+        assert_eq!(s.hotkey, "F8");
+        assert!(s.first_run_done);
+        assert_eq!(s.ask_hotkey, "Alt+R");
+        assert_eq!(s.hint, HintMode::Always);
+        // Совсем не JSON — настройки по умолчанию
+        assert_eq!(salvage("{не json").hotkey, "Alt+Q");
+    }
+
     #[test]
     fn window_key_back_to_alt_q() {
         // Тестовая сборка с голосом: окно на Alt+X
