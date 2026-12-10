@@ -96,6 +96,9 @@ export const backend = {
   async updateDb(): Promise<Db> {
     return JSON.parse(await invoke<string>('db_update')) as Db;
   },
+  /** Вики NOVA: статьи с диска (JSON) или null, если ещё не скачаны */
+  wikiLoad: () => invoke<string | null>('wiki_load'),
+  wikiSync: () => invoke<{ status: 'upToDate' | 'updated'; version: string; count: number }>('wiki_sync'),
   getSettings: () => invoke<Settings>('get_settings'),
   saveSettings: (s: Settings) => invoke<Settings>('save_settings', { new: s }),
   setHotkey: (hotkey: string) => invoke<Settings>('set_hotkey', { hotkey }),
@@ -285,6 +288,7 @@ const mockState = {
   settings: { hotkey: 'Alt+Q', hint: 'always', closeToTray: true, firstRunDone: false, window: null } as Settings,
   autostart: true,
   dbLoaded: false,
+  wikiLoaded: false,
   aiKey: '',
   aiGroq: '',
   aiZai: '',
@@ -316,6 +320,15 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
   const params = new URLSearchParams(location.search);
   await new Promise((r) => setTimeout(r, 120));
   switch (cmd) {
+    case 'wiki_load':
+      // Для разработки: образцы статей из app/public/wiki-mock.json (файл не попадает в репозиторий)
+      if (params.has('nowiki') && !mockState.wikiLoaded) return null;
+      return fetch('/wiki-mock.json').then((r) => (r.ok ? r.text() : null)).catch(() => null);
+    case 'wiki_sync':
+      if (params.has('wikierr')) throw new Error('Не удалось связаться с сервером базы правил (HTTP 503). Проверьте интернет.');
+      mockState.wikiLoaded = true;
+      await new Promise((r) => setTimeout(r, params.has('wikislow') ? 20000 : 900));
+      return { status: 'updated', version: '20261210-2000', count: 6 };
     case 'db_version':
       return mockState.dbLoaded || !params.has('empty') ? 'mock' : '';
     case 'db_load': {

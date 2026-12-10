@@ -1,0 +1,76 @@
+name: Вики NOVA
+
+# Раз в сутки забирает статьи wiki.nova-rp.com (разрешение проекта есть) и публикует их
+# в папку wiki/ ветки `data`. Программа NOVA HELPER скачивает их оттуда.
+on:
+  schedule:
+    - cron: '41 3 * * *'
+  # Первый сбор и проверка при изменении сборщика (ветка разработки)
+  push:
+    branches: [center]
+    paths: ['parser/src/wiki*.ts', '.github/workflows/wiki-db.yml']
+  workflow_dispatch:
+    inputs:
+      accept_shrink:
+        description: 'Принять сильное уменьшение числа статей (если их убрали на сайте)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: wiki-db
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Подключить ветку data
+        run: |
+          git config user.name "nova-helper-bot"
+          git config user.email "nova-helper-bot@users.noreply.github.com"
+          git fetch --depth=1 origin data
+          git worktree add out FETCH_HEAD
+          git -C out checkout -B data
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: parser/package-lock.json
+
+      - name: Установка
+        working-directory: parser
+        run: npm ci
+
+      - name: Тесты
+        working-directory: parser
+        run: npx vitest run test/wiki.test.ts
+
+      - name: Сбор статей
+        id: wiki
+        working-directory: parser
+        env:
+          NOVA_SIGNING_KEY: ${{ secrets.NOVA_SIGNING_KEY }}
+        run: npx tsx src/wiki-cli.ts --out ../out ${{ inputs.accept_shrink == true && '--accept-shrink' || '' }}
+
+      - name: Публикация в ветку data
+        if: steps.wiki.outputs.changed == 'true'
+        working-directory: out
+        run: |
+          git add -A wiki
+          git commit -q -m "Вики $(jq -r .version wiki/manifest.json)"
+          for i in 1 2 3; do
+            git pull -q --rebase origin data && git push -q origin data && exit 0
+            sleep 10
+          done
+          exit 1
+
+      - name: Сброс кэша CDN
+        if: steps.wiki.outputs.changed == 'true'
+        run: curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@data/wiki/manifest.signed.json" >/dev/null || true

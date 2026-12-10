@@ -97,7 +97,7 @@ fn client() -> reqwest::Client {
 }
 
 /// Скачать файл базы, перебирая зеркала. Возвращает байты и номер сработавшего зеркала.
-async fn fetch(path: &str, prefer: usize) -> Result<(Vec<u8>, usize), String> {
+pub(crate) async fn fetch(path: &str, prefer: usize) -> Result<(Vec<u8>, usize), String> {
     let http = client();
     let mut last = String::new();
     for k in 0..MIRRORS.len() {

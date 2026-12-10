@@ -1,0 +1,136 @@
+// Вики NOVA в программе (решение владельца 10.12.2026: «брать всё, даже картинки, сверять раз в сутки»).
+// Статьи собирает GitHub раз в сутки, программа скачивает их (подпись + SHA-256) и сверяет раз в сутки.
+import { backend } from './backend';
+
+export interface Run { t: string; b?: 1; i?: 1; href?: string }
+export type Block =
+  | { k: 'h2' | 'h3'; text: string }
+  | { k: 'p'; runs: Run[] }
+  | { k: 'list'; ordered?: 1; items: Run[][] }
+  | { k: 'step'; n: string; title: string; runs: Run[] }
+  | { k: 'img'; src: string; alt: string; caption?: string }
+  | { k: 'table'; head: string[]; rows: string[][] }
+  | { k: 'faq'; items: { q: string; a: Run[] }[] }
+  | { k: 'facts'; items: { k: string; v: string }[] }
+  | { k: 'note'; tone: string; runs: Run[] }
+  | { k: 'route'; items: string[] };
+
+export interface Article {
+  id: string; title: string; url: string; section: string; sectionName: string;
+  lead: string; excerpt: string; cover?: string; updated: string;
+  labels: string[]; facts: { k: string; v: string }[]; chips: string[]; blocks: Block[];
+}
+export interface WikiDb { version: string; generatedAt: string; articles: Article[] }
+export interface Section { id: string; name: string; articles: Article[] }
+
+const CHECKED = 'nova.wikiChecked';
+const DAY = 24 * 3600e3;
+
+const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е');
+const runsText = (r: Run[]) => r.map((x) => x.t).join('');
+
+/** Текст статьи для поиска */
+export function plain(a: Article): string {
+  const out = [a.title, a.lead, a.excerpt, ...a.chips, ...a.facts.map((f) => `${f.k} ${f.v}`)];
+  for (const b of a.blocks) {
+    if (b.k === 'h2' || b.k === 'h3') out.push(b.text);
+    else if (b.k === 'p' || b.k === 'note') out.push(runsText(b.runs));
+    else if (b.k === 'list') out.push(...b.items.map(runsText));
+    else if (b.k === 'step') out.push(b.title, runsText(b.runs));
+    else if (b.k === 'table') out.push(...b.head, ...b.rows.flat());
+    else if (b.k === 'faq') out.push(...b.items.map((x) => `${x.q} ${runsText(x.a)}`));
+    else if (b.k === 'facts') out.push(...b.items.map((x) => `${x.k} ${x.v}`));
+    else if (b.k === 'route') out.push(...b.items);
+    else if (b.k === 'img' && b.caption) out.push(b.caption);
+  }
+  return out.join('\n');
+}
+
+export interface Hit { a: Article; snippet: string }
+
+/** Поиск: все слова запроса должны найтись; выше — совпадения в названии */
+export function searchWiki(articles: Article[], query: string, texts: Map<string, string>): Hit[] {
+  const words = norm(query).split(/\s+/).filter((w) => w.length > 1);
+  if (!words.length) return [];
+  const scored: { a: Article; score: number; snippet: string }[] = [];
+  for (const a of articles) {
+    const title = norm(a.title);
+    const raw = texts.get(a.id) ?? '';
+    const body = norm(raw);
+    if (!words.every((w) => title.includes(w) || body.includes(w))) continue;
+    const score = words.reduce((s, w) => s + (title.includes(w) ? 10 : 0) + (title.startsWith(w) ? 5 : 0), 0);
+    const at = body.indexOf(words[0]!);
+    let from = Math.max(0, at - 40);
+    if (from) { const sp = raw.indexOf(' ', from); if (sp > 0 && sp < at) from = sp + 1; }
+    const snippet = at < 0 ? a.excerpt || a.lead : (from ? '…' : '') + raw.slice(from, from + 140).replace(/\s+/g, ' ').trim() + '…';
+    scored.push({ a, score, snippet });
+  }
+  return scored.sort((x, y) => y.score - x.score).slice(0, 40).map(({ a, snippet }) => ({ a, snippet }));
+}
+
+class Wiki {
+  db = $state<WikiDb | null>(null);
+  /** idle | loading | error */
+  status = $state<'idle' | 'loading' | 'error'>('idle');
+  error = $state('');
+  #texts = new Map<string, string>();
+  #started = false;
+
+  sections = $derived.by<Section[]>(() => {
+    const m = new Map<string, Section>();
+    for (const a of this.db?.articles ?? []) {
+      const s = m.get(a.section) ?? { id: a.section, name: a.sectionName || a.section, articles: [] };
+      s.articles.push(a);
+      m.set(a.section, s);
+    }
+    return [...m.values()];
+  });
+
+  article(id: string | undefined) {
+    return id ? this.db?.articles.find((a) => a.id === id) : undefined;
+  }
+
+  search(q: string) {
+    return searchWiki(this.db?.articles ?? [], q, this.#texts);
+  }
+
+  #set(json: string | null) {
+    if (!json) return;
+    const db = JSON.parse(json) as WikiDb;
+    this.#texts = new Map(db.articles.map((a) => [a.id, plain(a)]));
+    this.db = db;
+  }
+
+  /** Первый показ раздела: статьи с диска, затем сверка (не чаще раза в сутки или если статей нет) */
+  async start(force = false) {
+    if (this.#started && !force) return;
+    this.#started = true;
+    try { if (!this.db) this.#set(await backend.wikiLoad()); } catch { /* испорченный файл — скачаем заново */ }
+    let last = 0;
+    try { last = Number(localStorage.getItem(CHECKED)) || 0; } catch { /* нет хранилища */ }
+    if (!force && this.db && Date.now() - last < DAY) return;
+    this.status = 'loading';
+    this.error = '';
+    try {
+      const r = await backend.wikiSync();
+      if (r.status === 'updated' || !this.db) this.#set(await backend.wikiLoad());
+      try { localStorage.setItem(CHECKED, String(Date.now())); } catch { /* нет хранилища */ }
+      this.status = 'idle';
+    } catch (e) {
+      this.error = String(e);
+      this.status = 'error';
+    }
+  }
+}
+
+export const wiki = new Wiki();
+
+/** Ссылка внутри статьи на другую статью вики → её id («jobs/lesorub»), иначе undefined */
+export function wikiId(href: string): string | undefined {
+  try {
+    const u = new URL(href);
+    if (u.hostname !== 'wiki.nova-rp.com') return undefined;
+    const p = u.pathname.split('/').filter(Boolean);
+    return p.length === 2 ? p.join('/') : undefined;
+  } catch { return undefined; }
+}

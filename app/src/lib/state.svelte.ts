@@ -21,6 +21,8 @@ export type View =
   | { kind: 'plugins' }
   /** Центр: вкладка «ИИ» — чат помощника на весь экран */
   | { kind: 'ai' }
+  /** Вики NOVA (статьи wiki.nova-rp.com); без article — обзор разделов */
+  | { kind: 'wiki'; article?: string }
   /** «Управление»: доводы игроков, разъяснения, команда — только после скрытого входа */
   | { kind: 'admin' };
 
@@ -353,8 +355,9 @@ class AppState {
     if (import.meta.env.DEV) {
       const p = new URLSearchParams(location.search);
       if (p.get('q')) this.query = p.get('q')!;
-      if (p.get('view') === 'changes' || p.get('view') === 'settings' || p.get('view') === 'buyers' || p.get('view') === 'admin' || p.get('view') === 'calc') this.view = { kind: p.get('view') as 'changes' };
+      if (p.get('view') === 'changes' || p.get('view') === 'settings' || p.get('view') === 'buyers' || p.get('view') === 'admin' || p.get('view') === 'calc' || p.get('view') === 'wiki') this.view = { kind: p.get('view') as 'changes' };
       if (p.get('doc')) { const d = this.db.docs.find((x) => x.title.includes(p.get('doc')!)); if (d) this.open(d.id, this.index.entries.find((e) => e.doc.id === d.id && e.node.number === p.get('focus'))?.node.id); }
+      if (p.get('wiki')) this.view = { kind: 'wiki', article: p.get('wiki')! };
       if (p.has('laws')) this.setSection('laws');
       if (p.has('ai')) this.aiOpen = true;
       if (p.has('menu')) this.sidebarOpen = true;

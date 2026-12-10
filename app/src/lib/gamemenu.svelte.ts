@@ -3,7 +3,7 @@
 import { backend } from './backend';
 import { used, type Feature } from './stats';
 
-export type WinId = 'rules' | 'laws' | 'buyers' | 'calc' | 'ai' | 'pins' | 'settings' | 'admin';
+export type WinId = 'rules' | 'laws' | 'wiki' | 'buyers' | 'calc' | 'ai' | 'pins' | 'settings' | 'admin';
 
 /** Какой раздел статистики открывает окно меню в игре (для учёта, чем пользуются) */
 const FEATURE: Partial<Record<WinId, Feature>> = {
@@ -15,6 +15,7 @@ export type Dock = 'bottom' | 'free' | 'left' | 'right';
 export const WIN: Record<WinId, { w: number; h: number; minW: number; minH: number }> = {
   rules: { w: 820, h: 680, minW: 640, minH: 420 },
   laws: { w: 820, h: 680, minW: 660, minH: 420 },
+  wiki: { w: 880, h: 700, minW: 700, minH: 420 },
   buyers: { w: 840, h: 680, minW: 800, minH: 440 },
   calc: { w: 580, h: 760, minW: 480, minH: 520 },
   ai: { w: 440, h: 640, minW: 400, minH: 420 },

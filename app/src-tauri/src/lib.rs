@@ -11,6 +11,7 @@ mod update;
 mod names;
 mod notice;
 mod voice;
+mod wiki;
 
 use overlay::OverlayState;
 use settings::Settings;
@@ -223,6 +224,8 @@ pub fn run() {
             sync::db_version,
             sync::db_check,
             sync::db_update,
+            wiki::wiki_load,
+            wiki::wiki_sync,
             get_settings,
             save_settings,
             set_hotkey,

@@ -1,0 +1,107 @@
+/*
+ * Сбор вики NOVA для NOVA HELPER: `tsx src/wiki-cli.ts --out ../out [--accept-shrink]`.
+ * Раз в сутки (workflow wiki-db.yml). Скачивает заново только статьи, у которых на сайте
+ * поменялась дата (lastmod в карте сайта); остальные берёт из прошлой базы.
+ * Пишет в <out>/wiki/: wiki.<hash>.json (все статьи одним файлом) и manifest.signed.json (подпись).
+ */
+import { createHash, createPrivateKey, sign } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { appendFileSync } from 'node:fs';
+import { articleText, articleUrls, parseArticle, WIKI, type WikiArticle } from './wiki.js';
+
+interface Stored extends WikiArticle { lastmod: string }
+export interface WikiDb { schema: 1; version: string; generatedAt: string; articles: Stored[] }
+export interface WikiManifest { schema: 1; version: string; generatedAt: string; path: string; sha256: string; size: number; count: number }
+
+const UA = 'NovaHelperWiki/1.0 (+https://github.com/MRFUNFOX/NOVA-HELPER)';
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function get(url: string): Promise<string> {
+  for (let attempt = 0; ; attempt++) {
+    const r = await fetch(url, { headers: { 'user-agent': UA, accept: 'text/html,application/xml' } }).catch((e: Error) => e);
+    if (!(r instanceof Error) && r.ok) return r.text();
+    if (attempt >= 2) throw new Error(`${url}: ${r instanceof Error ? r.message : `HTTP ${r.status}`}`);
+    await sleep(3000 * (attempt + 1));
+  }
+}
+
+/** Порядок статей: как разделы и статьи идут в карте сайта, для стабильного файла */
+export function assemble(prev: Stored[], fresh: Map<string, Stored>, order: string[]): Stored[] {
+  const byId = new Map(prev.map((a) => [a.id, a]));
+  return order.map((id) => fresh.get(id) ?? byId.get(id)).filter((a): a is Stored => !!a);
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const out = args[args.indexOf('--out') + 1] ?? 'out';
+  const acceptShrink = args.includes('--accept-shrink');
+  const dir = join(out, 'wiki');
+  mkdirSync(dir, { recursive: true });
+
+  const prevManifest = existsSync(join(dir, 'manifest.json')) ? JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as WikiManifest : undefined;
+  const prevDb: WikiDb | undefined = prevManifest && existsSync(join(out, prevManifest.path)) ? JSON.parse(readFileSync(join(out, prevManifest.path), 'utf8')) : undefined;
+  const prev = new Map((prevDb?.articles ?? []).map((a) => [a.url, a]));
+
+  const urls = articleUrls(await get(`${WIKI}/sitemap.xml`));
+  if (!urls.length) throw new Error('В карте сайта нет статей — сайт изменился или недоступен');
+
+  const fresh = new Map<string, Stored>();
+  const order: string[] = [];
+  const problems: string[] = [];
+  let fetched = 0;
+  for (const { url, lastmod } of urls) {
+    const old = prev.get(url);
+    if (old && old.lastmod === lastmod && lastmod) { order.push(old.id); continue; }
+    try {
+      await sleep(1000); // вежливо: не чаще раза в секунду
+      const a = parseArticle(await get(url), url);
+      fetched++;
+      if (!a || articleText(a).length < 40) { problems.push(`${url}: статья не разобралась`); if (old) order.push(old.id); continue; }
+      fresh.set(a.id, { ...a, lastmod });
+      order.push(a.id);
+    } catch (e) {
+      problems.push(String((e as Error).message));
+      if (old) order.push(old.id);
+    }
+  }
+  const articles = assemble([...prev.values()], fresh, [...new Set(order)]);
+  console.log(`Статей: ${articles.length} (скачано заново ${fetched}, ошибок ${problems.length})`);
+  problems.forEach((p) => console.warn('  ' + p));
+
+  const prevCount = prevDb?.articles.length ?? 0;
+  if (!acceptShrink && prevCount && articles.length < prevCount * 0.8) {
+    throw new Error(`Статей стало сильно меньше (${prevCount} → ${articles.length}). Не публикую. Если так и надо — запустите с accept_shrink.`);
+  }
+
+  const changed = !prevDb || fresh.size > 0 || articles.length !== prevCount;
+  if (!changed) { console.log('Изменений нет'); output('changed', 'false'); return; }
+
+  const now = new Date();
+  const version = now.toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
+  const db: WikiDb = { schema: 1, version, generatedAt: now.toISOString(), articles };
+  const body = JSON.stringify(db);
+  const sha256 = createHash('sha256').update(body).digest('hex');
+  const path = `wiki/wiki.${sha256.slice(0, 12)}.json`;
+  writeFileSync(join(out, path), body);
+  const manifest: WikiManifest = { schema: 1, version, generatedAt: db.generatedAt, path, sha256, size: Buffer.byteLength(body), count: articles.length };
+  const manifestJson = JSON.stringify(manifest, null, 1);
+  writeFileSync(join(dir, 'manifest.json'), manifestJson);
+  const key = process.env.NOVA_SIGNING_KEY;
+  if (!key) throw new Error('Ключ подписи не задан (NOVA_SIGNING_KEY)');
+  const signature = sign(null, Buffer.from(manifestJson), createPrivateKey(key)).toString('base64');
+  writeFileSync(join(dir, 'manifest.signed.json'), JSON.stringify({ manifest: manifestJson, signature }));
+  // Старые файлы: держим текущий и прошлый (клиент мог начать скачивание минуту назад)
+  const keep = new Set([path, prevManifest?.path].filter(Boolean).map((p) => p!.split('/').pop()));
+  for (const f of readdirSync(dir)) if (f.startsWith('wiki.') && !keep.has(f)) rmSync(join(dir, f));
+  console.log(`Опубликовано: ${path}, ${(manifest.size / 1024).toFixed(0)} КБ`);
+  output('changed', 'true');
+}
+
+function output(k: string, v: string) {
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${k}=${v}\n`);
+}
+
+if (process.argv[1]?.endsWith('wiki-cli.ts')) {
+  main().catch((e) => { console.error(String(e?.message ?? e)); process.exit(1); });
+}

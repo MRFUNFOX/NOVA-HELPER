@@ -11,6 +11,7 @@
   import CalcQuick from './lib/components/game/CalcQuick.svelte';
   import { CALC_W, PIN_W } from './lib/pins';
   import AiPanel from './lib/components/AiPanel.svelte';
+  import WikiView from './lib/components/WikiView.svelte';
   import SettingsView from './lib/components/SettingsView.svelte';
   import AdminView from './lib/components/AdminView.svelte';
   import AiSetup from './lib/components/AiSetup.svelte';
@@ -52,6 +53,9 @@
     if (e.target === e.currentTarget) hide();
   }
 
+  /** Открытая статья в окне «Вики» */
+  let wikiArticle = $state('');
+
   // ── Кнопки меню ──
   /** Пункт выпадающего списка. soon — показан для примера, ещё не сделан */
   type Kid = { id: WinId; label: string; sub: string; icon: IconName; badge?: number; yellow?: boolean; soon?: boolean };
@@ -87,6 +91,7 @@
   function items1(): Item[] {
     const out: Item[] = [{ id: 'rules', label: 'Правила', icon: 'scroll' }];
     if (app.hasLaws) out.push({ id: 'laws', label: 'Законы', icon: 'scale' });
+    out.push({ id: 'wiki', label: 'Вики', icon: 'book' });
     // «Заработок»: скупщики и калькулятор под одной кнопкой (пока калькулятор — только в режиме разработчика)
     if (app.calcEnabled) {
       const kids: Kid[] = [];
@@ -201,6 +206,9 @@
     {/if}
     {#if isOpen('laws')}
       <GameWindow id="laws" title={`Законы ${app.serverName}`} icon="scale"><GameDocs section="laws" /></GameWindow>
+    {/if}
+    {#if isOpen('wiki')}
+      <GameWindow id="wiki" title="Вики NOVA" icon="book"><WikiView bind:id={wikiArticle} /></GameWindow>
     {/if}
     {#if isOpen('buyers')}
       <GameWindow id="buyers" title="Скупщики" icon="chartline"><div class="pad"><BuyersView /></div></GameWindow>

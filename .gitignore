@@ -12,3 +12,4 @@ app/dist/
 # Тестовые картинки для скриншотов — никогда не в репозиторий
 app/public/__*
 prices-worker/dist/
+app/public/wiki-mock.json

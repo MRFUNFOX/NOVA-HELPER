@@ -17,14 +17,15 @@
   import { backend } from '../../backend';
   import { keys } from '../../hotkey';
 
-  type Tab = 'home' | 'rules' | 'laws' | 'earn' | 'ai' | 'changes' | 'plugins' | 'settings' | 'admin';
+  type Tab = 'home' | 'rules' | 'laws' | 'earn' | 'ai' | 'wiki' | 'changes' | 'plugins' | 'settings' | 'admin';
   const v = $derived(app.view);
   const tab = $derived<Tab>(
     v.kind === 'changes' || v.kind === 'plugins' || v.kind === 'settings' ? v.kind
       : v.kind === 'admin' && learn.staff ? 'admin'
       : v.kind === 'doc' || v.kind === 'category' ? (app.section === 'laws' ? 'laws' : 'rules')
       : (v.kind === 'buyers' && app.buyersEnabled) || (v.kind === 'calc' && app.calcEnabled) ? 'earn'
-      : v.kind === 'ai' && app.aiEnabled ? 'ai' : 'home',
+      : v.kind === 'ai' && app.aiEnabled ? 'ai'
+      : v.kind === 'wiki' ? 'wiki' : 'home',
   );
   /** Последний открытый раздел «Заработка» — туда и возвращаемся */
   let lastEarn: 'buyers' | 'calc' = 'buyers';
@@ -34,15 +35,16 @@
     if (kind === 'earn') { app.view = { kind: app.buyersEnabled && (lastEarn === 'buyers' || !app.calcEnabled) ? 'buyers' : 'calc' }; return; }
     app.view = { kind } as typeof app.view;
   }
-  const tool = $derived(tab === 'rules' || tab === 'laws' || tab === 'earn' || tab === 'ai');
+  const tool = $derived(tab === 'rules' || tab === 'laws' || tab === 'earn' || tab === 'ai' || tab === 'wiki');
 
   // ── Выпадающее меню «Инструменты» ──
-  type ToolId = 'rules' | 'laws' | 'buyers' | 'calc' | 'ai';
-  const TOOL_NAME: Record<ToolId, string> = { rules: 'Правила', laws: 'Законы', buyers: 'Скупщики', calc: 'Калькулятор', ai: 'ИИ-помощник' };
-  const curTool = $derived<ToolId>(tab === 'earn' ? (v.kind === 'calc' ? 'calc' : 'buyers') : tab === 'laws' ? 'laws' : tab === 'ai' ? 'ai' : 'rules');
+  type ToolId = 'rules' | 'laws' | 'wiki' | 'buyers' | 'calc' | 'ai';
+  const TOOL_NAME: Record<ToolId, string> = { rules: 'Правила', laws: 'Законы', wiki: 'Вики', buyers: 'Скупщики', calc: 'Калькулятор', ai: 'ИИ-помощник' };
+  const curTool = $derived<ToolId>(tab === 'earn' ? (v.kind === 'calc' ? 'calc' : 'buyers') : tab === 'laws' ? 'laws' : tab === 'ai' ? 'ai' : tab === 'wiki' ? 'wiki' : 'rules');
   const tools = $derived([
     ...(app.ready ? [{ id: 'rules' as ToolId, name: 'Правила', text: 'Правила проекта с поиском', icon: 'scroll' as const }] : []),
     ...(app.ready && app.hasLaws ? [{ id: 'laws' as ToolId, name: 'Законы', text: 'Кодексы и законы сервера', icon: 'scale' as const }] : []),
+    { id: 'wiki' as ToolId, name: 'Вики', text: 'Гайды: работы, бизнес, транспорт', icon: 'book' as const },
     ...(app.buyersEnabled ? [{ id: 'buyers' as ToolId, name: 'Скупщики', text: 'Цены, цели и сигнал', icon: 'chartline' as const }] : []),
     ...(app.calcEnabled ? [{ id: 'calc' as ToolId, name: 'Калькулятор', text: 'Доходы и расходы', icon: 'calc' as const }] : []),
     ...(app.aiEnabled ? [{ id: 'ai' as ToolId, name: 'ИИ-помощник', text: 'Вопрос своими словами', icon: 'spark' as const }] : []),
@@ -52,6 +54,7 @@
   function pick(id: ToolId) {
     ddOpen = false;
     if (id === 'rules' || id === 'laws' || id === 'ai') go(id);
+    else if (id === 'wiki') app.view = { kind: 'wiki' };
     else app.view = { kind: id };
   }
   $effect(() => {
@@ -133,7 +136,7 @@
     </div>
     <div class="content" class:fill={tool}>
       {#if tab === 'home'}<Home />
-      {:else if tab === 'rules' || tab === 'laws' || tab === 'earn' || tab === 'ai'}<Tools kind={tab} />
+      {:else if tab === 'rules' || tab === 'laws' || tab === 'earn' || tab === 'ai' || tab === 'wiki'}<Tools kind={tab} />
       {:else if tab === 'changes'}<Updates />
       {:else if tab === 'plugins'}<Plugins />
       {:else if tab === 'settings'}<CenterSettings />

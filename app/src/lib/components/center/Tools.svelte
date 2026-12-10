@@ -5,19 +5,24 @@
   import BuyersView from '../BuyersView.svelte';
   import CalcView from '../CalcView.svelte';
   import AiPanel from '../AiPanel.svelte';
+  import WikiView from '../WikiView.svelte';
   import Icon from '../Icon.svelte';
   import { app } from '../../state.svelte';
   import { ai } from '../../ai.svelte';
 
-  let { kind }: { kind: 'rules' | 'laws' | 'earn' | 'ai' } = $props();
+  let { kind }: { kind: 'rules' | 'laws' | 'earn' | 'ai' | 'wiki' } = $props();
   let aiView = $state<'chat' | 'history'>('chat');
+  // Открытая статья вики живёт в app.view — кнопка «назад» и переходы между вкладками её не теряют
+  let wikiId = $state(app.view.kind === 'wiki' ? (app.view.article ?? '') : '');
+  $effect(() => { if (kind === 'wiki' && app.view.kind === 'wiki' && (app.view.article ?? '') !== wikiId) app.view = { kind: 'wiki', article: wikiId || undefined }; });
   const earn = $derived(app.view.kind === 'calc' && app.calcEnabled ? 'calc' : 'buyers');
 
-  const TITLE = { rules: 'Правила', laws: 'Законы', earn: 'Заработок', ai: 'ИИ-помощник' } as const;
+  const TITLE = { rules: 'Правила', laws: 'Законы', earn: 'Заработок', ai: 'ИИ-помощник', wiki: 'Вики NOVA' } as const;
   const LEAD = {
     rules: 'Правила проекта NOVA с форума — поиск понимает сленг: «дм», «пг», номер пункта.',
     laws: 'Законы штата: «ук 12.1», «арест», «штраф за маску».',
     earn: 'Цены скупщиков с целями и учёт дохода и расходов.',
+    wiki: 'Гайды с wiki.nova-rp.com: работы, бизнес, транспорт, фракции. Поиск по всем статьям.',
     ai: 'Спросите своими словами — помощник ответит по правилам и законам с номерами пунктов.',
   } as const;
 </script>
@@ -38,9 +43,10 @@
   {/if}
 </header>
 
-<div class="c-card panel" class:wide={kind === 'rules' || kind === 'laws'}>
+<div class="c-card panel" class:wide={kind === 'rules' || kind === 'laws' || kind === 'wiki'}>
   {#if kind === 'rules'}<GameDocs section="project" />
   {:else if kind === 'laws'}<GameDocs section="laws" />
+  {:else if kind === 'wiki'}<WikiView bind:id={wikiId} />
   {:else if kind === 'earn'}
     {#if earn === 'calc'}<CalcView />{:else}<div class="pad"><BuyersView /></div>{/if}
   {:else}
