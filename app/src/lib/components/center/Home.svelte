@@ -62,7 +62,10 @@
   // ── Версия программы ──
   const rel = APP_CHANGELOG[0];
   const relTitle = $derived(rel?.items[0]?.split(/[:.—]/)[0]?.trim() ?? '');
-  const relText = $derived(rel?.items[0]?.slice(relTitle.length).replace(/^[\s:.—]+/, '') ?? '');
+  const relText = $derived.by(() => {
+    const t = rel?.items[0]?.slice(relTitle.length).replace(/^[\s:.—]+/, '') ?? '';
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  });
   const relDate = $derived.by(() => {
     if (!rel) return '';
     const d = new Date(`${rel.date}T12:00:00`);
