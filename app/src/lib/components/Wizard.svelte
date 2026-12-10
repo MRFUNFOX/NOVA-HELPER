@@ -35,7 +35,7 @@
     await backend.finishFirstRun();
     if (app.settings) app.settings = { ...app.settings, firstRunDone: true };
     await app.markAiSetupDone();
-    app.view = { kind: 'doc', docId: app.mainDocId() };
+    app.view = app.center ? { kind: 'home' } : { kind: 'doc', docId: app.mainDocId() };
   }
 </script>
 

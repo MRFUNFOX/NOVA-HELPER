@@ -9,6 +9,7 @@
   import Plugins from './Plugins.svelte';
   import CenterSettings from './CenterSettings.svelte';
   import CenterAdmin from './CenterAdmin.svelte';
+  import Tools from './Tools.svelte';
   import star from '../../../assets/center-star.svg';
   import waves from '../../../assets/center-waves.svg';
   import { app } from '../../state.svelte';
@@ -16,12 +17,24 @@
   import { backend } from '../../backend';
   import { keys } from '../../hotkey';
 
-  type Tab = 'home' | 'changes' | 'plugins' | 'settings' | 'admin';
+  type Tab = 'home' | 'rules' | 'laws' | 'earn' | 'ai' | 'changes' | 'plugins' | 'settings' | 'admin';
+  const v = $derived(app.view);
   const tab = $derived<Tab>(
-    app.view.kind === 'changes' || app.view.kind === 'plugins' || app.view.kind === 'settings' ? app.view.kind
-      : app.view.kind === 'admin' && learn.staff ? 'admin' : 'home',
+    v.kind === 'changes' || v.kind === 'plugins' || v.kind === 'settings' ? v.kind
+      : v.kind === 'admin' && learn.staff ? 'admin'
+      : v.kind === 'doc' || v.kind === 'category' ? (app.section === 'laws' ? 'laws' : 'rules')
+      : (v.kind === 'buyers' && app.buyersEnabled) || (v.kind === 'calc' && app.calcEnabled) ? 'earn'
+      : v.kind === 'ai' && app.aiEnabled ? 'ai' : 'home',
   );
-  const go = (kind: Tab) => { app.view = { kind } as typeof app.view; };
+  /** Последний открытый раздел «Заработка» — туда и возвращаемся */
+  let lastEarn: 'buyers' | 'calc' = 'buyers';
+  $effect(() => { if (v.kind === 'buyers' || v.kind === 'calc') lastEarn = v.kind; });
+  function go(kind: Tab) {
+    if (kind === 'rules' || kind === 'laws') { const s = kind === 'laws' ? 'laws' : 'project'; app.section = s; app.open(app.mainDocId(s)); return; }
+    if (kind === 'earn') { app.view = { kind: app.buyersEnabled && (lastEarn === 'buyers' || !app.calcEnabled) ? 'buyers' : 'calc' }; return; }
+    app.view = { kind } as typeof app.view;
+  }
+  const tool = $derived(tab === 'rules' || tab === 'laws' || tab === 'earn' || tab === 'ai');
   const tall = $derived(tab === 'home');
 
   let maximized = $state(false);
@@ -48,6 +61,12 @@
     <button class="brand" onclick={() => go('home')} aria-label="Главная"><Logo size={28} /><span class="wordmark">NOVA <span class="tag">HELPER</span></span></button>
     <nav class="tabs" aria-label="Разделы">
       <button class:on={tab === 'home'} aria-current={tab === 'home' ? 'page' : undefined} onclick={() => go('home')}>Главная</button>
+      {#if app.ready}
+        <button class:on={tab === 'rules'} aria-current={tab === 'rules' ? 'page' : undefined} onclick={() => go('rules')}>Правила</button>
+        {#if app.hasLaws}<button class:on={tab === 'laws'} aria-current={tab === 'laws' ? 'page' : undefined} onclick={() => go('laws')}>Законы</button>{/if}
+      {/if}
+      {#if app.buyersEnabled || app.calcEnabled}<button class:on={tab === 'earn'} aria-current={tab === 'earn' ? 'page' : undefined} onclick={() => go('earn')}>Заработок</button>{/if}
+      {#if app.aiEnabled}<button class:on={tab === 'ai'} aria-current={tab === 'ai' ? 'page' : undefined} onclick={() => go('ai')}>ИИ</button>{/if}
       <button class:on={tab === 'changes'} aria-current={tab === 'changes' ? 'page' : undefined} onclick={() => go('changes')}>Обновления{#if app.recentChanges}<em>{app.recentChanges > 99 ? '99+' : app.recentChanges}</em>{/if}</button>
       <button class:on={tab === 'plugins'} aria-current={tab === 'plugins' ? 'page' : undefined} onclick={() => go('plugins')}>Плагины</button>
     </nav>
@@ -75,8 +94,9 @@
       <img class="star" src={star} alt="" />
       <div class="fade"></div>
     </div>
-    <div class="content">
+    <div class="content" class:fill={tool}>
       {#if tab === 'home'}<Home />
+      {:else if tab === 'rules' || tab === 'laws' || tab === 'earn' || tab === 'ai'}<Tools kind={tab} />
       {:else if tab === 'changes'}<Updates />
       {:else if tab === 'plugins'}<Plugins />
       {:else if tab === 'settings'}<CenterSettings />
@@ -102,11 +122,11 @@
   .brand { display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
   .brand .wordmark { font-size: 14.5px; }
   .brand:focus-visible { outline: none; background: rgba(255, 255, 255, 0.06); border-radius: 8px; }
-  .tabs { display: flex; gap: 4px; margin-left: 40px; }
-  .tabs button { position: relative; height: 60px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border: 0; background: none; font: inherit; font-weight: 700; font-size: 13px; color: rgba(255, 255, 255, 0.6); cursor: pointer; transition: color 0.15s; }
+  .tabs { display: flex; gap: 2px; margin-left: 32px; }
+  .tabs button { position: relative; height: 60px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 0; background: none; font: inherit; font-weight: 700; font-size: 13px; color: rgba(255, 255, 255, 0.6); cursor: pointer; transition: color 0.15s; }
   .tabs button:hover, .tabs button.on { color: #fff; }
   .tabs button:focus-visible { outline: none; color: #fff; background: rgba(255, 255, 255, 0.06); border-radius: 8px; }
-  .tabs button.on::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 14px; height: 2px; border-radius: 1px; background: var(--accent); box-shadow: 0 0 12px rgba(255, 195, 0, 0.6); }
+  .tabs button.on::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 14px; height: 2px; border-radius: 1px; background: var(--accent); box-shadow: 0 0 12px rgba(255, 195, 0, 0.6); }
   .tabs em { font-style: normal; font-size: 11px; font-weight: 800; color: #111; background: var(--accent); border-radius: 9px; padding: 1px 7px; }
   .tools { margin-left: auto; display: flex; align-items: center; gap: 2px; height: 100%; }
   .ib { position: relative; width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: rgba(255, 255, 255, 0.75); cursor: pointer; }
@@ -134,6 +154,8 @@
   .tall .star { left: -380px; top: -180px; width: 960px; height: 960px; }
   .fade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 10, 12, 0) 70%, var(--c-bg) 100%); }
   .content { position: relative; min-height: 100%; padding-top: 60px; display: flex; flex-direction: column; }
+  /* Правила, законы, заработок, ИИ — окно на всю высоту, прокрутка внутри (как в меню в игре) */
+  .content.fill { height: 100%; min-height: 0; }
 
   /* Общие детали экранов Центра */
   .ctr :global(.c-h1) { font-family: 'NovaWord', var(--font); font-style: italic; font-weight: 900; letter-spacing: -0.01em; margin: 0; text-shadow: 0 6px 30px rgba(0, 0, 0, 0.45); }

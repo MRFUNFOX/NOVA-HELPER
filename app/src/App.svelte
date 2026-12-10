@@ -70,6 +70,10 @@
     if (!started || app.settings?.analytics !== true) return;
     const v = app.view.kind;
     if (v === 'changes') used('Обновления');
+    else if (v === 'doc' || v === 'category') used(app.section === 'laws' ? 'Законы' : 'Правила');
+    else if (v === 'buyers') used('Скупщики');
+    else if (v === 'calc') used('Калькулятор');
+    else if (v === 'ai') used('ИИ-помощник');
     else if (v === 'plugins') used('Плагины');
     else if (v === 'settings') used('Настройки');
     else if (v === 'admin') used('Управление');

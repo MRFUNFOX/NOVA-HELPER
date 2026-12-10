@@ -1,0 +1,61 @@
+<script lang="ts">
+  // Разделы меню в игре — в Центре (решение владельца 10.12.2026: «вернём функционал из игры в центр»):
+  // Правила, Законы, Заработок (скупщики и калькулятор), ИИ-помощник. Те же компоненты, что в меню в игре.
+  import GameDocs from '../game/GameDocs.svelte';
+  import BuyersView from '../BuyersView.svelte';
+  import CalcView from '../CalcView.svelte';
+  import AiPanel from '../AiPanel.svelte';
+  import Icon from '../Icon.svelte';
+  import { app } from '../../state.svelte';
+  import { ai } from '../../ai.svelte';
+
+  let { kind }: { kind: 'rules' | 'laws' | 'earn' | 'ai' } = $props();
+  let aiView = $state<'chat' | 'history'>('chat');
+  const earn = $derived(app.view.kind === 'calc' && app.calcEnabled ? 'calc' : 'buyers');
+
+  const TITLE = { rules: 'Правила', laws: 'Законы', earn: 'Заработок', ai: 'ИИ-помощник' } as const;
+  const LEAD = {
+    rules: 'Правила проекта NOVA с форума — поиск понимает сленг: «дм», «пг», номер пункта.',
+    laws: 'Законы штата: «ук 12.1», «арест», «штраф за маску».',
+    earn: 'Цены скупщиков с целями и учёт дохода и расходов.',
+    ai: 'Спросите своими словами — помощник ответит по правилам и законам с номерами пунктов.',
+  } as const;
+</script>
+
+<header class="c-head">
+  <h1 class="c-h1">{kind === 'laws' && app.serverName ? `Законы ${app.serverName}` : TITLE[kind]}</h1>
+  <p>{LEAD[kind]}</p>
+  {#if kind === 'earn' && app.buyersEnabled && app.calcEnabled}
+    <div class="c-seg" role="tablist" aria-label="Что показывать">
+      <button role="tab" aria-selected={earn === 'buyers'} class:on={earn === 'buyers'} onclick={() => (app.view = { kind: 'buyers' })}>Скупщики</button>
+      <button role="tab" aria-selected={earn === 'calc'} class:on={earn === 'calc'} onclick={() => (app.view = { kind: 'calc' })}>Калькулятор</button>
+    </div>
+  {:else if kind === 'ai' && ai.ready}
+    <div class="c-seg">
+      <button class:on={aiView === 'chat'} onclick={() => (aiView = 'chat')}>Чат</button>
+      <button class:on={aiView === 'history'} onclick={() => (aiView = 'history')}><Icon name="history" size={14} />История</button>
+    </div>
+  {/if}
+</header>
+
+<div class="c-card panel" class:wide={kind === 'rules' || kind === 'laws'}>
+  {#if kind === 'rules'}<GameDocs section="project" />
+  {:else if kind === 'laws'}<GameDocs section="laws" />
+  {:else if kind === 'earn'}
+    {#if earn === 'calc'}<CalcView />{:else}<div class="pad"><BuyersView /></div>{/if}
+  {:else}
+    <div class="ai"><AiPanel bind:view={aiView} /></div>
+  {/if}
+</div>
+
+<style>
+  .panel { flex: 1; min-height: 0; margin: 0 56px 24px; display: flex; flex-direction: column; overflow: hidden; background: var(--c-card); }
+  .pad { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 18px 18px; }
+  .pad :global(.crumbs), .pad :global(h1) { display: none; }
+  .pad :global(.buyers) { max-width: none; padding: 0; }
+  .ai { flex: 1; min-height: 0; display: flex; justify-content: center; }
+  .ai :global(aside.ai) { width: 100%; max-width: 900px; border: 0; background: transparent; }
+  .ai :global(aside.ai > header) { display: none; }
+  .panel :global(.tree) { border-right-color: rgba(255, 255, 255, 0.06); }
+  .panel :global(.doc) { max-width: 900px; }
+</style>
