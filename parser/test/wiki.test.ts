@@ -67,3 +67,21 @@ describe('вики: главная', () => {
     expect(h.catalogs.length).toBe(8);
   });
 });
+
+describe('вики: полный слепок', () => {
+  it('группы страниц и данные страницы', async () => {
+    const { groupOf, pageOf, shardOf } = await import('../src/wiki-raw.js');
+    expect(groupOf('https://wiki.nova-rp.com/')).toBe('home');
+    expect(groupOf('https://wiki.nova-rp.com/items')).toBe('top');
+    expect(groupOf('https://wiki.nova-rp.com/items/ak-47')).toBe('item');
+    expect(groupOf('https://wiki.nova-rp.com/vehicles/t20')).toBe('vehicle');
+    expect(groupOf('https://wiki.nova-rp.com/catalog/armor')).toBe('catalogIndex');
+    expect(groupOf('https://wiki.nova-rp.com/catalog/armor/x')).toBe('catalog');
+    expect(groupOf('https://wiki.nova-rp.com/jobs/lesorub')).toBe('article');
+    expect(groupOf('https://wiki.nova-rp.com/api/x')).toBeUndefined();
+    expect(shardOf('https://wiki.nova-rp.com/items/ak-47', 'item')).toMatch(/^item\/\d\d\.json$/);
+    const p = pageOf(page('jobs_lesorub'), 'https://wiki.nova-rp.com/jobs/lesorub', '2026-12-08', 'article')!;
+    expect(p.title).toBe('Лесоруб');
+    expect(Object.keys(p.data).some((k) => k.startsWith('wiki-article-page'))).toBe(true);
+  });
+});

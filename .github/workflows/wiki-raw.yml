@@ -1,0 +1,62 @@
+name: Вики NOVA — полный слепок
+
+# Все страницы wiki.nova-rp.com (статьи, предметы, транспорт, каталоги, карта, сервера, изменения)
+# в папку wiki-raw/ ветки `data`. Это база, по которой делаем раздел «Вики» в программе.
+# Первый сбор идёт несколько запусков (лимит времени), дальше — только изменившиеся страницы.
+on:
+  schedule:
+    - cron: '17 1 * * *'
+  push:
+    branches: [center]
+    paths: ['parser/src/wiki-raw.ts', '.github/workflows/wiki-raw.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: wiki-raw
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Подключить ветку data
+        run: |
+          git config user.name "nova-helper-bot"
+          git config user.email "nova-helper-bot@users.noreply.github.com"
+          git fetch --depth=1 origin data
+          git worktree add out FETCH_HEAD
+          git -C out checkout -B data
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: parser/package-lock.json
+
+      - name: Установка
+        working-directory: parser
+        run: npm ci
+
+      - name: Сбор страниц
+        id: raw
+        working-directory: parser
+        run: npx tsx src/wiki-raw.ts --out ../out --budget-min 320
+
+      - name: Публикация в ветку data
+        if: steps.raw.outputs.changed == 'true'
+        working-directory: out
+        run: |
+          git add -A wiki-raw
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Слепок вики: $(jq -r '"\(.collected) из \(.inSitemap)"' wiki-raw/summary.json)"
+          for i in 1 2 3; do
+            git pull -q --rebase origin data && git push -q origin data && exit 0
+            sleep 10
+          done
+          exit 1
