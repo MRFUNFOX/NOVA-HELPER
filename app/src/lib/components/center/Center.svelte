@@ -35,6 +35,33 @@
     app.view = { kind } as typeof app.view;
   }
   const tool = $derived(tab === 'rules' || tab === 'laws' || tab === 'earn' || tab === 'ai');
+
+  // ── Выпадающее меню «Инструменты» ──
+  type ToolId = 'rules' | 'laws' | 'buyers' | 'calc' | 'ai';
+  const TOOL_NAME: Record<ToolId, string> = { rules: 'Правила', laws: 'Законы', buyers: 'Скупщики', calc: 'Калькулятор', ai: 'ИИ-помощник' };
+  const curTool = $derived<ToolId>(tab === 'earn' ? (v.kind === 'calc' ? 'calc' : 'buyers') : tab === 'laws' ? 'laws' : tab === 'ai' ? 'ai' : 'rules');
+  const tools = $derived([
+    ...(app.ready ? [{ id: 'rules' as ToolId, name: 'Правила', text: 'Правила проекта с поиском', icon: 'scroll' as const }] : []),
+    ...(app.ready && app.hasLaws ? [{ id: 'laws' as ToolId, name: 'Законы', text: 'Кодексы и законы сервера', icon: 'scale' as const }] : []),
+    ...(app.buyersEnabled ? [{ id: 'buyers' as ToolId, name: 'Скупщики', text: 'Цены, цели и сигнал', icon: 'chartline' as const }] : []),
+    ...(app.calcEnabled ? [{ id: 'calc' as ToolId, name: 'Калькулятор', text: 'Доходы и расходы', icon: 'calc' as const }] : []),
+    ...(app.aiEnabled ? [{ id: 'ai' as ToolId, name: 'ИИ-помощник', text: 'Вопрос своими словами', icon: 'spark' as const }] : []),
+  ]);
+  let ddOpen = $state(false);
+  let ddBox: HTMLElement | undefined = $state();
+  function pick(id: ToolId) {
+    ddOpen = false;
+    if (id === 'rules' || id === 'laws' || id === 'ai') go(id);
+    else app.view = { kind: id };
+  }
+  $effect(() => {
+    if (!ddOpen) return;
+    const off = (e: PointerEvent) => { if (ddBox && !ddBox.contains(e.target as Node)) ddOpen = false; };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') ddOpen = false; };
+    document.addEventListener('pointerdown', off, true);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', off, true); document.removeEventListener('keydown', esc); };
+  });
   const tall = $derived(tab === 'home');
 
   let maximized = $state(false);
@@ -61,12 +88,22 @@
     <button class="brand" onclick={() => go('home')} aria-label="Главная"><Logo size={28} /><span class="wordmark">NOVA <span class="tag">HELPER</span></span></button>
     <nav class="tabs" aria-label="Разделы">
       <button class:on={tab === 'home'} aria-current={tab === 'home' ? 'page' : undefined} onclick={() => go('home')}>Главная</button>
-      {#if app.ready}
-        <button class:on={tab === 'rules'} aria-current={tab === 'rules' ? 'page' : undefined} onclick={() => go('rules')}>Правила</button>
-        {#if app.hasLaws}<button class:on={tab === 'laws'} aria-current={tab === 'laws' ? 'page' : undefined} onclick={() => go('laws')}>Законы</button>{/if}
-      {/if}
-      {#if app.buyersEnabled || app.calcEnabled}<button class:on={tab === 'earn'} aria-current={tab === 'earn' ? 'page' : undefined} onclick={() => go('earn')}>Заработок</button>{/if}
-      {#if app.aiEnabled}<button class:on={tab === 'ai'} aria-current={tab === 'ai' ? 'page' : undefined} onclick={() => go('ai')}>ИИ</button>{/if}
+      <!-- Всё из меню в игре — одним выпадающим списком (предложение владельца 10.12.2026) -->
+      <div class="dd" bind:this={ddBox}>
+        <button class="ddb" class:on={tool} aria-haspopup="menu" aria-expanded={ddOpen} onclick={() => (ddOpen = !ddOpen)}>
+          {tool ? TOOL_NAME[curTool] : 'Инструменты'}<svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class:up={ddOpen}><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
+        </button>
+        {#if ddOpen}
+          <div class="ddm" role="menu">
+            {#each tools as t (t.id)}
+              <button role="menuitem" class:on={curTool === t.id && tool} onclick={() => pick(t.id)}>
+                <span class="c-tile sm"><Icon name={t.icon} size={16} /></span>
+                <span><b>{t.name}</b><small>{t.text}</small></span>
+              </button>
+            {/each}
+          </div>
+        {/if}
+      </div>
       <button class:on={tab === 'changes'} aria-current={tab === 'changes' ? 'page' : undefined} onclick={() => go('changes')}>Обновления{#if app.recentChanges}<em>{app.recentChanges > 99 ? '99+' : app.recentChanges}</em>{/if}</button>
       <button class:on={tab === 'plugins'} aria-current={tab === 'plugins' ? 'page' : undefined} onclick={() => go('plugins')}>Плагины</button>
     </nav>
@@ -136,6 +173,17 @@
   .tabs button:focus-visible { outline: none; color: #fff; background: rgba(255, 255, 255, 0.06); border-radius: 8px; }
   .tabs button.on::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 14px; height: 2px; border-radius: 1px; background: var(--accent); box-shadow: 0 0 12px rgba(255, 195, 0, 0.6); }
   .tabs em { font-style: normal; font-size: 11px; font-weight: 800; color: #111; background: var(--accent); border-radius: 9px; padding: 1px 7px; }
+  .dd { position: relative; display: flex; }
+  .ddb svg { transition: transform 0.15s var(--ease); opacity: 0.7; }
+  .ddb svg.up { transform: rotate(180deg); }
+  .ddm { position: absolute; top: 52px; left: 0; z-index: 40; width: 270px; padding: 6px; border-radius: 14px; background: #161618; border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6); display: flex; flex-direction: column; gap: 2px; }
+  .ddm button { display: flex; align-items: center; gap: 12px; height: auto; padding: 8px 10px; border: 0; border-radius: 10px; background: none; color: #f2f1ee; text-align: left; font: inherit; cursor: pointer; }
+  .ddm button::after, .ddm button.on::after { display: none; }
+  .ddm button:hover { background: rgba(255, 255, 255, 0.05); }
+  .ddm button.on { background: rgba(255, 195, 0, 0.1); }
+  .ddm b { display: block; font-size: 13px; font-weight: 700; }
+  .ddm small { display: block; font-size: 11.5px; color: var(--c-mute); margin-top: 1px; }
+  .ddm .c-tile.sm { width: 32px; height: 32px; border-radius: 9px; }
   .tools { margin-left: auto; display: flex; align-items: center; gap: 2px; height: 100%; }
   .ib { position: relative; width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: rgba(255, 255, 255, 0.75); cursor: pointer; }
   .ib:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
