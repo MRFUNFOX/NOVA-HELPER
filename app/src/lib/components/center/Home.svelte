@@ -177,7 +177,7 @@
 </div>
 
 <style>
-  .copy { position: relative; z-index: 2; min-height: 396px; padding: 0 56px 28px; display: flex; flex-direction: column; justify-content: flex-end; max-width: 640px; box-sizing: content-box; }
+  .copy { position: relative; z-index: 2; flex: 1 0 auto; min-height: 396px; padding: 0 56px 28px; display: flex; flex-direction: column; justify-content: flex-end; max-width: 640px; box-sizing: content-box; }
   .badge { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; border-radius: 999px; background: rgba(10, 10, 12, 0.55); border: 1px solid rgba(60, 207, 122, 0.35); backdrop-filter: blur(8px); color: #86e3ad; font-weight: 700; font-size: 12px; }
   .badge i { width: 7px; height: 7px; border-radius: 50%; background: var(--c-ok); box-shadow: 0 0 0 3px rgba(60, 207, 122, 0.18), 0 0 10px var(--c-ok); }
   .badge.warn { border-color: rgba(255, 154, 60, 0.5); color: #ffb877; }
@@ -199,7 +199,7 @@
   .path i { font-style: normal; color: rgba(255, 255, 255, 0.4); }
   .acts { display: flex; gap: 10px; margin-top: 22px; }
 
-  .row { position: relative; z-index: 2; flex: 1; min-height: 210px; display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 16px; padding: 0 56px 24px; }
+  .row { position: relative; z-index: 2; flex: none; min-height: 212px; display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 16px; padding: 0 56px 24px; }
   .card { position: relative; padding: 18px 20px; display: flex; flex-direction: column; overflow: hidden; }
   .hd { display: flex; align-items: center; gap: 12px; }
   .hd small { display: block; color: var(--c-mute); font-size: 12px; margin-top: 3px; }

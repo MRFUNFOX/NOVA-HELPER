@@ -101,9 +101,11 @@
   .bar.scrolled { background: rgba(10, 10, 12, 0.88); backdrop-filter: blur(12px); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05); }
   .brand { display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
   .brand .wordmark { font-size: 14.5px; }
+  .brand:focus-visible { outline: none; background: rgba(255, 255, 255, 0.06); border-radius: 8px; }
   .tabs { display: flex; gap: 4px; margin-left: 40px; }
   .tabs button { position: relative; height: 60px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border: 0; background: none; font: inherit; font-weight: 700; font-size: 13px; color: rgba(255, 255, 255, 0.6); cursor: pointer; transition: color 0.15s; }
   .tabs button:hover, .tabs button.on { color: #fff; }
+  .tabs button:focus-visible { outline: none; color: #fff; background: rgba(255, 255, 255, 0.06); border-radius: 8px; }
   .tabs button.on::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 14px; height: 2px; border-radius: 1px; background: var(--accent); box-shadow: 0 0 12px rgba(255, 195, 0, 0.6); }
   .tabs em { font-style: normal; font-size: 11px; font-weight: 800; color: #111; background: var(--accent); border-radius: 9px; padding: 1px 7px; }
   .tools { margin-left: auto; display: flex; align-items: center; gap: 2px; height: 100%; }
@@ -121,7 +123,7 @@
 
   .page { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; }
   .hero { position: absolute; inset: 0 0 auto; height: 190px; overflow: hidden; pointer-events: none; }
-  .tall .hero { height: 500px; }
+  .tall .hero { height: max(500px, calc(100% - 236px)); }
   .glow { position: absolute; inset: 0; background: radial-gradient(ellipse 1000px 700px at 60px 300px, rgba(255, 190, 0, 0.22) 0%, rgba(255, 150, 0, 0.08) 35%, rgba(10, 10, 12, 0) 70%); }
   .pat { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; opacity: 0.15;
     -webkit-mask-image: radial-gradient(ellipse 820px 620px at 100px 300px, transparent 52%, rgba(0, 0, 0, 0.3) 70%, rgba(0, 0, 0, 0.75) 88%, #000 100%);
