@@ -1,0 +1,26 @@
+name: Проба вики (временно)
+on:
+  push:
+    branches: [wiki-probe]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Скачать образцы
+        run: |
+          mkdir -p probe
+          UA="NovaHelperWiki/1.0 (+https://github.com/MRFUNFOX/NOVA-HELPER)"
+          curl -fsSL -A "$UA" https://wiki.nova-rp.com/sitemap.xml -o probe/sitemap.xml
+          for p in "" jobs/lesorub bystryi-start/put-novicka ekonomika/payday kazino/ruletka frakcii/spisok-frakcii donat/promokody; do
+            n=$(echo "${p:-index}" | tr '/' '_')
+            curl -fsSL -A "$UA" "https://wiki.nova-rp.com/$p" -o "probe/$n.html" || echo "fail $p"
+            sleep 2
+          done
+          ls -la probe
+      - name: Сохранить
+        run: |
+          git config user.name "nova-helper-bot"; git config user.email "nova-helper-bot@users.noreply.github.com"
+          git add probe && git commit -qm "probe" && git push -q origin HEAD:wiki-probe
