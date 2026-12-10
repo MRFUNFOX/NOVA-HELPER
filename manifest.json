@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "dbVersion": "2026.12.08-2335",
- "generatedAt": "2026-12-08T23:35:28.374Z",
+ "dbVersion": "2026.12.10-0304",
+ "generatedAt": "2026-12-10T03:04:59.565Z",
  "minAppVersion": "0.1.0",
  "parserVersion": 1,
  "servers": [
@@ -81,9 +81,9 @@
    "scope": "project",
    "category": "Общие правила мероприятий",
    "sourceUrl": "https://forum.nova-rp.com/threads/406086/",
-   "sha256": "2e292b0f671799260346023f8825d916461454261fd2de95c091ef2e804d3f96",
-   "size": 26547,
-   "path": "docs/project_406086.e51dd953a2d1.json",
+   "sha256": "c29636e836fd6f22294114a0aa22ef0041d8cf51dabe4ef51ab377d0631f4814",
+   "size": 26230,
+   "path": "docs/project_406086.273bc28043f5.json",
    "stats": {
     "nodes": 43,
     "punishments": 31,
@@ -1130,5 +1130,5 @@
    }
   }
  ],
- "changelog": "changelog/2026.12.08-2335.json"
+ "changelog": "changelog/2026.12.10-0304.json"
 }
