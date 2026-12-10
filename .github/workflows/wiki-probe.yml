@@ -1,26 +1,15 @@
-name: Проба вики (временно)
-on:
-  push:
-    branches: [wiki-probe]
-permissions:
-  contents: write
+name: wiki-probe
+on: push
+permissions: { contents: write }
 jobs:
-  probe:
+  p:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Скачать образцы
-        run: |
-          mkdir -p probe
-          UA="NovaHelperWiki/1.0 (+https://github.com/MRFUNFOX/NOVA-HELPER)"
-          curl -fsSL -A "$UA" https://wiki.nova-rp.com/sitemap.xml -o probe/sitemap.xml
-          for p in "" jobs/lesorub bystryi-start/put-novicka ekonomika/payday kazino/ruletka frakcii/spisok-frakcii donat/promokody; do
-            n=$(echo "${p:-index}" | tr '/' '_')
-            curl -fsSL -A "$UA" "https://wiki.nova-rp.com/$p" -o "probe/$n.html" || echo "fail $p"
-            sleep 2
-          done
-          ls -la probe
-      - name: Сохранить
-        run: |
-          git config user.name "nova-helper-bot"; git config user.email "nova-helper-bot@users.noreply.github.com"
-          git add probe && git commit -qm "probe" && git push -q origin HEAD:wiki-probe
+      - run: |
+          mkdir -p probe/css
+          for f in entry.RJ58UXGl.css default.LR0IzRSh.css WikiCrumbs.Scy563iK.css WikiLiveSearch.D0aFxw-U.css; do curl -fsSL -A "NovaHelperWiki/1.0" "https://wiki.nova-rp.com/_nuxt/$f" -o probe/css/$f || true; done
+          curl -fsSL -A "NovaHelperWiki/1.0" https://wiki.nova-rp.com/ -o probe/home.html || true
+          curl -fsSL -A "NovaHelperWiki/1.0" https://wiki.nova-rp.com/jobs -o probe/jobs.html || true
+          git config user.name bot; git config user.email bot@x
+          git add probe; git commit -qm css; git push -q
