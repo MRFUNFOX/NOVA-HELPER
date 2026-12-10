@@ -12,13 +12,21 @@
   let docFilter = $state<string>('');
   let past = $state(false);
 
-  type Item =
-    | { key: string; doc: string; docId: string; kind: 'modified' | 'added' | 'removed'; num?: string; before: string; after: string; from?: string }
-    | { key: string; doc: string; docId: string; kind: 'newdoc' | 'gonedoc' };
+  type Item = { key: string; doc: string; docId: string; kind: 'modified' | 'added' | 'removed' | 'newdoc' | 'gonedoc'; num?: string; before?: string; after?: string; from?: string };
   type Day = { id: string; date: string; items: Item[] };
 
-  // Все правки по дням: каждый пункт — своя карточка
-  const days = $derived.by<Day[]>(() => app.db.changelogs.map((c) => {
+  // Новые правки — обновления базы после последнего просмотра (как счётчик на вкладке); «прошлые» — все
+  const freshIds = $derived.by(() => {
+    const ids = new Set<string>();
+    for (const c of app.db.changelogs) {
+      if (c.dbVersion === app.seenChanges) break;
+      ids.add(c.dbVersion);
+      if (!app.seenChanges) break;
+    }
+    return ids;
+  });
+  // Правки по дням: каждый пункт — своя карточка
+  const days = $derived.by<Day[]>(() => app.db.changelogs.filter((c) => past || freshIds.has(c.dbVersion)).map((c) => {
     const items: Item[] = [];
     for (const d of c.documents) {
       const doc = shortTitle(d.title);
@@ -41,9 +49,24 @@
     return [...m.entries()].map(([id, x]) => ({ id, ...x }));
   });
   const total = $derived(docs.reduce((a, d) => a + d.n, 0));
-  const shown = $derived(days.map((d) => ({ ...d, items: d.items.filter((it) => !docFilter || it.docId === docFilter) })).filter((d) => d.items.length));
+  // Карточек может быть больше тысячи (первое появление законов) — показываем частями
+  let limit = $state(60);
+  $effect(() => { void docFilter; void past; limit = 60; });
+  const shownAll = $derived(days.map((d) => ({ ...d, items: d.items.filter((it) => !docFilter || it.docId === docFilter) })).filter((d) => d.items.length));
+  const shownCount = $derived(shownAll.reduce((a, d) => a + d.items.length, 0));
+  const shown = $derived.by(() => {
+    let left = limit;
+    const out: Day[] = [];
+    for (const d of shownAll) {
+      if (left <= 0) break;
+      out.push({ ...d, items: d.items.slice(0, left) });
+      left -= d.items.length;
+    }
+    return out;
+  });
   const fresh = $derived(app.recentChanges);
   const empty = $derived(!fresh && !past);
+  const anyChanges = $derived(app.db.changelogs.some((c) => c.documents.length));
 
   function markRead() { app.markChangesSeen(); past = false; }
   const LABEL = { modified: 'Изменён текст', added: 'Новый пункт', removed: 'Пункт удалён', newdoc: 'Новый документ', gonedoc: 'Документ удалён' } as const;
@@ -81,7 +104,7 @@
       {/if}
     </nav>
     <div class="list">
-      {#if !days.length}
+      {#if !anyChanges}
         <div class="c-card empty">
           <span class="okb"><Icon name="check" size={26} /></span>
           <b>Изменений пока не было</b>
@@ -105,11 +128,11 @@
             <article class="c-card ch">
               <div class="chh">
                 <span class="c-tile sm"><Icon name={it.kind === 'newdoc' || it.kind === 'gonedoc' ? 'book' : 'list'} size={16} /></span>
-                <div><small>{it.doc}</small><b>{it.kind === 'newdoc' || it.kind === 'gonedoc' ? it.doc : it.num ? `п. ${it.num}` : 'Пункт'}{#if 'from' in it && it.from} <em>· раньше был {it.from}</em>{/if}</b></div>
+                <div><small>{it.doc}</small><b>{#if it.kind === 'newdoc' || it.kind === 'gonedoc'}{it.doc}{:else}{it.num ? `п. ${it.num}` : 'Пункт'}{#if it.from} <em>· раньше был {it.from}</em>{/if}{/if}</b></div>
                 <span class="chip {TONE[it.kind]}">{LABEL[it.kind]}</span>
               </div>
               {#if it.kind === 'modified'}
-                {@const parts = wordDiff(it.before, it.after)}
+                {@const parts = wordDiff(it.before ?? '', it.after ?? '')}
                 <div class="diff selectable">
                   {#if isRewrite(parts)}
                     <div class="was"><i>Было</i><s>{it.before}</s></div>
@@ -127,6 +150,7 @@
             </article>
           {/each}
         {/each}
+        {#if shownCount > limit}<button class="c-ghost more" onclick={() => (limit += 60)}>Показать ещё ({shownCount - limit})</button>{/if}
       {/if}
     </div>
   </div>
@@ -139,6 +163,8 @@
   .rh b { font-size: 15px; }
   .rh small { color: var(--c-mute); font-size: 12px; }
   .rel ul { margin: 10px 0 0; padding-left: 18px; color: #d9d8dc; font-size: 13.5px; line-height: 1.55; display: grid; gap: 4px; }
+  .more { align-self: center; }
+  .c-side button { line-height: 1.3; }
   .list { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .lh { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12.5px; color: var(--c-mute); }
   .mk { height: 32px; padding: 0 14px; font-size: 12.5px; }

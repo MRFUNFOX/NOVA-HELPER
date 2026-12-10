@@ -174,7 +174,7 @@
 </div>
 
 <style>
-  .copy { position: relative; z-index: 2; min-height: 424px; padding: 0 56px 28px; display: flex; flex-direction: column; justify-content: flex-end; max-width: 640px; box-sizing: content-box; }
+  .copy { position: relative; z-index: 2; min-height: 396px; padding: 0 56px 28px; display: flex; flex-direction: column; justify-content: flex-end; max-width: 640px; box-sizing: content-box; }
   .badge { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; border-radius: 999px; background: rgba(10, 10, 12, 0.55); border: 1px solid rgba(60, 207, 122, 0.35); backdrop-filter: blur(8px); color: #86e3ad; font-weight: 700; font-size: 12px; }
   .badge i { width: 7px; height: 7px; border-radius: 50%; background: var(--c-ok); box-shadow: 0 0 0 3px rgba(60, 207, 122, 0.18), 0 0 10px var(--c-ok); }
   .badge.warn { border-color: rgba(255, 154, 60, 0.5); color: #ffb877; }

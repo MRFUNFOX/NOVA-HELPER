@@ -60,7 +60,7 @@
       {#if learn.staff}
         <button class="ib" class:on={tab === 'admin'} aria-label="Управление" title="Управление" onclick={() => go('admin')}><Icon name="shield" size={18} />{#if learn.pending}<i class="dot"></i>{/if}</button>
       {/if}
-      <button class="ib" class:on={tab === 'settings'} aria-label="Настройки" title="Настройки" onclick={() => go('settings')}><Icon name="settings" size={18} /></button>
+      <button class="ib" class:on={tab === 'settings'} aria-label="Настройки" title="Настройки" onclick={() => go('settings')}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg></button>
       <span class="sep"></span>
       <button class="wc" aria-label="Свернуть" onclick={() => backend.minimize()}><Icon name="minus" size={14} /></button>
       <button class="wc" aria-label={maximized ? 'Вернуть размер' : 'Развернуть'} onclick={toggleMax}><Icon name={maximized ? 'squares' : 'square'} size={13} /></button>

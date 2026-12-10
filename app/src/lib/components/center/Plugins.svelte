@@ -27,13 +27,13 @@
   {#each PLUGINS as p (p.id)}
     <article class="c-card pc soon" aria-label="{p.name}: скоро">
       <span class="st"><i></i>Скоро</span>
-      <div class="cv" style="background-image: url({p.cover})"></div>
+      <div class="cv" style="background-image: url(&quot;{p.cover}&quot;)"></div>
       <div class="pi"><b>{p.name}</b><small>{p.text}</small><div class="meta"><span>{p.tag}</span></div></div>
     </article>
   {/each}
   <button class="c-card pc add" onclick={suggest}>
     <span class="st"><i></i>Идея</span>
-    <div class="cv" style="background-image: url({add})"></div>
+    <div class="cv" style="background-image: url(&quot;{add}&quot;)"></div>
     <div class="pi"><b>Предложить плагин</b><small>Есть идея? Напишите автору</small></div>
   </button>
 </div>

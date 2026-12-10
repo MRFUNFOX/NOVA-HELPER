@@ -1,6 +1,6 @@
 [package]
 name = "nova-helper"
-version = "0.9.13"
+version = "0.9.14"
 description = "NOVA HELPER — правила NOVA RP поверх игры"
 edition = "2021"
 

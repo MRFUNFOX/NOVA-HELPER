@@ -29,7 +29,8 @@ export function track(name: string, props?: Record<string, string | number>) {
  */
 export type Feature =
   | 'Правила' | 'Законы' | 'Поиск' | 'Что изменилось' | 'Скупщики' | 'Калькулятор' | 'ИИ-помощник'
-  | 'Вопрос голосом в игре' | 'Меню в игре' | 'Окна поверх игры' | 'Настройки';
+  | 'Вопрос голосом в игре' | 'Меню в игре' | 'Окна поверх игры' | 'Настройки'
+  | 'Обновления' | 'Плагины' | 'Управление';
 const USED = 'nova.usedToday';
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 export function used(name: Feature) {

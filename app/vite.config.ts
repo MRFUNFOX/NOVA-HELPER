@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 // Окна: основное (index.html), подсказка о клавише в углу экрана (hint.html),
 // слой закреплённых пунктов поверх игры (pins.html), меню поверх игры (game.html)
-// и ответ на вопрос голосом в игре (ask.html)
+// ответ на вопрос голосом в игре (ask.html) и уведомление сверху по центру (notice.html)
 export default defineConfig({
   plugins: [svelte()],
   clearScreen: false,
@@ -25,6 +25,7 @@ export default defineConfig({
         pins: fileURLToPath(new URL('./pins.html', import.meta.url)),
         game: fileURLToPath(new URL('./game.html', import.meta.url)),
         ask: fileURLToPath(new URL('./ask.html', import.meta.url)),
+        notice: fileURLToPath(new URL('./notice.html', import.meta.url)),
       },
     },
   },
