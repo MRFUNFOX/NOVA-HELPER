@@ -115,6 +115,29 @@ pub fn raise_window(w: &WebviewWindow) {
     win::raise(hwnd_of(w));
 }
 
+/// Поднять наши окна поверх игры (закреплённые окна и подсказку в углу), не забирая фокус.
+/// Игра при возврате фокуса может встать выше них (особенно если её окно само «поверх всех») —
+/// так закреплённые окна пропадали после закрытия меню и были видны только в редакторе (10.12.2026).
+pub fn raise_overlays(app: &AppHandle) {
+    for label in [LABEL, "hint"] {
+        if let Some(w) = app.get_webview_window(label).filter(|w| w.is_visible().unwrap_or(false)) {
+            win::raise(hwnd_of(&w));
+        }
+    }
+}
+
+/// То же чуть позже: Windows отдаёт фокус игре не сразу, и она успевает встать сверху
+pub fn raise_overlays_soon(app: &AppHandle) {
+    raise_overlays(app);
+    let app = app.clone();
+    std::thread::spawn(move || {
+        for ms in [150, 500] {
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+            raise_overlays(&app);
+        }
+    });
+}
+
 pub fn hwnd_of(w: &WebviewWindow) -> isize {
     #[cfg(windows)]
     {
@@ -233,8 +256,9 @@ pub fn sync(app: &AppHandle) {
         let _ = w.emit("pins-changed", &pins);
         if !w.is_visible().unwrap_or(false) {
             let _ = w.show();
-            win::raise(hwnd_of(&w));
         }
+        // Поднимаем всегда, а не только при первом показе: игра могла встать выше
+        win::raise(hwnd_of(&w));
     }
     let _ = app.emit("pins-changed", &pins);
     // В подсказке в углу появляется (или пропадает) строка про редактор

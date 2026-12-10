@@ -167,6 +167,17 @@ fn release(app: &AppHandle, w: &WebviewWindow) {
     set_passive(app, w, true);
     crate::ask::menu(app, false);
     win::activate(PREVIOUS.load(Ordering::Relaxed));
+    crate::pins::raise_overlays_soon(app);
+    // Закреплённое меню тоже должно остаться выше игры
+    let (app2, h) = (app.clone(), crate::pins::hwnd_of(w));
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        if let Some(w) = app2.get_webview_window(LABEL).filter(|w| w.is_visible().unwrap_or(false)) {
+            if crate::pins::hwnd_of(&w) == h {
+                crate::pins::raise_window(&w);
+            }
+        }
+    });
 }
 
 /// Спрятать совсем (и закреплённое — тоже)
@@ -183,6 +194,8 @@ pub fn hide(app: &AppHandle) {
         win::activate(PREVIOUS.swap(0, Ordering::Relaxed));
     }
     crate::overlay::show_hint_if_hidden(app);
+    // Вернули фокус игре — закреплённые окна снова поверх неё
+    crate::pins::raise_overlays_soon(app);
 }
 
 /// Меню просят убрать (клавиша, Esc, клик в пустое место): закреплено — отпустить в игру, иначе спрятать

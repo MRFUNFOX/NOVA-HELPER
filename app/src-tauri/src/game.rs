@@ -184,6 +184,7 @@ pub fn watch(app: AppHandle) {
         let own = std::process::id();
         // Последний проверенный процесс — чтобы не открывать его каждые 0,4 секунды
         let mut cache: (u32, bool) = (0, false);
+        let mut tick: u32 = 0;
         loop {
             std::thread::sleep(Duration::from_millis(400));
             if !aware(&app) {
@@ -213,6 +214,12 @@ pub fn watch(app: AppHandle) {
             }
             if IN_GAME.swap(is_game, Ordering::Relaxed) != is_game {
                 apply(&app);
+            } else if is_game {
+                // В игре раз в ~2 с проверяем, что закреплённые окна и подсказка не ушли под игру
+                tick = tick.wrapping_add(1);
+                if tick % 5 == 0 {
+                    crate::pins::raise_overlays(&app);
+                }
             }
         }
     });
