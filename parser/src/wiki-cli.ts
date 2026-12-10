@@ -8,10 +8,10 @@ import { createHash, createPrivateKey, sign } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { appendFileSync } from 'node:fs';
-import { articleText, articleUrls, parseArticle, WIKI, type WikiArticle } from './wiki.js';
+import { articleText, articleUrls, parseArticle, parseHome, WIKI, type WikiArticle, type WikiHome } from './wiki.js';
 
 interface Stored extends WikiArticle { lastmod: string }
-export interface WikiDb { schema: 1; version: string; generatedAt: string; articles: Stored[] }
+export interface WikiDb { schema: 1; version: string; generatedAt: string; home?: WikiHome; articles: Stored[] }
 export interface WikiManifest { schema: 1; version: string; generatedAt: string; path: string; sha256: string; size: number; count: number }
 
 const UA = 'NovaHelperWiki/1.0 (+https://github.com/MRFUNFOX/NOVA-HELPER)';
@@ -43,12 +43,17 @@ async function main() {
   const prevDb: WikiDb | undefined = prevManifest && existsSync(join(out, prevManifest.path)) ? JSON.parse(readFileSync(join(out, prevManifest.path), 'utf8')) : undefined;
   const prev = new Map((prevDb?.articles ?? []).map((a) => [a.url, a]));
 
+  const problems0: string[] = [];
   const urls = articleUrls(await get(`${WIKI}/sitemap.xml`));
   if (!urls.length) throw new Error('В карте сайта нет статей — сайт изменился или недоступен');
 
+  // Главная: разделы с картинками, «Популярное», справочники. Не разобралась — берём прошлую
+  let home = prevDb?.home;
+  try { const h = parseHome(await get(`${WIKI}/`)); if (h.sections.length) home = h; else problems0.push('Главная вики не разобралась'); } catch (e) { problems0.push(String((e as Error).message)); }
+
   const fresh = new Map<string, Stored>();
   const order: string[] = [];
-  const problems: string[] = [];
+  const problems: string[] = [...problems0];
   let fetched = 0;
   for (const { url, lastmod } of urls) {
     const old = prev.get(url);
@@ -74,12 +79,12 @@ async function main() {
     throw new Error(`Статей стало сильно меньше (${prevCount} → ${articles.length}). Не публикую. Если так и надо — запустите с accept_shrink.`);
   }
 
-  const changed = !prevDb || fresh.size > 0 || articles.length !== prevCount;
+  const changed = !prevDb || fresh.size > 0 || articles.length !== prevCount || JSON.stringify(home) !== JSON.stringify(prevDb.home);
   if (!changed) { console.log('Изменений нет'); output('changed', 'false'); return; }
 
   const now = new Date();
   const version = now.toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
-  const db: WikiDb = { schema: 1, version, generatedAt: now.toISOString(), articles };
+  const db: WikiDb = { schema: 1, version, generatedAt: now.toISOString(), home, articles };
   const body = JSON.stringify(db);
   const sha256 = createHash('sha256').update(body).digest('hex');
   const path = `wiki/wiki.${sha256.slice(0, 12)}.json`;

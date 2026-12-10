@@ -20,8 +20,14 @@ export interface Article {
   lead: string; excerpt: string; cover?: string; updated: string;
   labels: string[]; facts: { k: string; v: string }[]; chips: string[]; blocks: Block[];
 }
-export interface WikiDb { version: string; generatedAt: string; articles: Article[] }
-export interface Section { id: string; name: string; articles: Article[] }
+export interface WikiHome {
+  popular: { id: string; title: string }[];
+  resources: { url: string; title: string; text: string; chip: string; art?: string }[];
+  catalogs: { url: string; title: string; text: string; icon?: string; bg?: string }[];
+  sections: { id: string; name: string; text: string; art?: string }[];
+}
+export interface WikiDb { version: string; generatedAt: string; home?: WikiHome; articles: Article[] }
+export interface Section { id: string; name: string; text: string; art?: string; articles: Article[] }
 
 const CHECKED = 'nova.wikiChecked';
 /** Порядок разделов как в меню сайта; новые разделы — в конце */
@@ -81,7 +87,8 @@ class Wiki {
   sections = $derived.by<Section[]>(() => {
     const m = new Map<string, Section>();
     for (const a of this.db?.articles ?? []) {
-      const s = m.get(a.section) ?? { id: a.section, name: a.sectionName || a.section, articles: [] };
+      const meta = this.db?.home?.sections.find((x) => x.id === a.section);
+      const s = m.get(a.section) ?? { id: a.section, name: meta?.name || a.sectionName || a.section, text: meta?.text ?? '', art: meta?.art, articles: [] };
       s.articles.push(a);
       m.set(a.section, s);
     }

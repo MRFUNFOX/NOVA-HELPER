@@ -27,6 +27,7 @@
   } as const;
 </script>
 
+{#if kind !== 'wiki'}
 <header class="c-head">
   <h1 class="c-h1">{kind === 'laws' && app.serverName ? `Законы ${app.serverName}` : TITLE[kind]}</h1>
   <p>{LEAD[kind]}</p>
@@ -42,8 +43,9 @@
     </div>
   {/if}
 </header>
+{/if}
 
-<div class="c-card panel" class:wide={kind === 'rules' || kind === 'laws' || kind === 'wiki'}>
+<div class="c-card panel" class:top={kind === 'wiki'} class:wide={kind === 'rules' || kind === 'laws' || kind === 'wiki'}>
   {#if kind === 'rules'}<GameDocs section="project" />
   {:else if kind === 'laws'}<GameDocs section="laws" />
   {:else if kind === 'wiki'}<WikiView bind:id={wikiId} />
@@ -56,6 +58,8 @@
 
 <style>
   .panel { flex: 1; min-height: 0; margin: 0 56px 24px; display: flex; flex-direction: column; overflow: hidden; background: var(--c-card); }
+  /* У вики своя шапка «WIKI NOVARP» — заголовок Центра не нужен */
+  .panel.top { margin-top: 16px; }
   .pad { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 18px 18px; }
   .pad :global(.crumbs), .pad :global(h1) { display: none; }
   .pad :global(.buyers) { max-width: none; padding: 0; }

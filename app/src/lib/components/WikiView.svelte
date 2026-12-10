@@ -19,13 +19,19 @@
   const art = $derived(wiki.article(id));
   const hits = $derived(query.trim().length > 1 ? wiki.search(query) : []);
   const searching = $derived(query.trim().length > 1);
-  const sec = $derived(wiki.sections.find((s) => s.id === (art?.section ?? section)) ?? wiki.sections[0]);
+  const sec = $derived(wiki.sections.find((s) => s.id === (art?.section ?? section)));
   const siblings = $derived(art ? wiki.sections.find((s) => s.id === art.section)?.articles ?? [] : []);
   const at = $derived(siblings.findIndex((a) => a.id === id));
   const next = $derived(at >= 0 ? siblings[at + 1] : undefined);
   const prev = $derived(at > 0 ? siblings[at - 1] : undefined);
-  const start = $derived(wiki.article('bystryi-start/put-novicka'));
   const total = $derived(wiki.db?.articles.length ?? 0);
+  const home = $derived(wiki.db?.home);
+  /** Открыт раздел (список его статей), а не статья */
+  const inSection = $derived(!id && !!section && !!wiki.sections.find((s) => s.id === section));
+  const atHome = $derived(!id && !inSection);
+  const popular = $derived((home?.popular ?? []).filter((p) => wiki.article(p.id)));
+  const HERO_BG = 'https://wiki.nova-rp.com/img/wiki/home/hero-bg.webp';
+  const TILE_BG = 'https://wiki.nova-rp.com/img/wiki/resources/bg.png';
 
   // Шаг и картинки сразу после него — один пункт шкалы, как на сайте
   type Img = Extract<Block, { k: 'img' }>;
@@ -46,11 +52,17 @@
     query = '';
     scroller?.scrollTo({ top: 0 });
   }
-  function home(s = '') {
+  function open(s = '') {
     id = '';
     query = '';
-    if (s) section = s;
+    section = s;
     scroller?.scrollTo({ top: 0 });
+  }
+  /** «Назад»: из статьи — в её раздел, из раздела — на главную */
+  function back() {
+    if (searching) query = '';
+    else if (art) open(art.section);
+    else open();
   }
   function link(e: MouseEvent, href: string) {
     e.preventDefault();
@@ -110,7 +122,7 @@
     {#if a.cover}<div class="bg" aria-hidden="true"><img src={a.cover} alt="" decoding="async" /></div>{/if}
     <div class="panel">
       <p class="labels">
-        <button class="label y" onclick={() => home(a.section)}>{a.sectionName}</button>
+        <button class="label y" onclick={() => open(a.section)}>{a.sectionName}</button>
         {#each a.labels as l (l)}<span class="label">{l}</span>{/each}
       </p>
       <h1 class="title">{a.title}</h1>
@@ -131,23 +143,33 @@
   </section>
 {/snippet}
 
+{#snippet arrow()}<span class="arr" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8 8 4M4.5 4H8v3.5" /></svg></span>{/snippet}
+
+{#snippet results()}
+  <p class="count">{hits.length ? `Нашлось ${hits.length} ${plural(hits.length, 'статья', 'статьи', 'статей')}` : `Ничего не нашлось по «${query.trim()}». Попробуйте другое слово.`}</p>
+  <div class="list">
+    {#each hits as h (h.a.id)}
+      <button class="sib" onclick={() => go(h.a.id)}><small>{h.a.sectionName}</small><b>{h.a.title}</b><span>{h.snippet}</span></button>
+    {/each}
+  </div>
+{/snippet}
+
 <div class="nw">
-  <header class="bar">
-    {#if id || searching}
-      <button class="back" onclick={() => home()} aria-label="Ко всем разделам">
+  {#if !atHome || !wiki.db}
+    <header class="bar">
+      <button class="back" onclick={back} aria-label="Назад">
         <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" /></svg>
       </button>
-    {/if}
-    <nav class="crumbs" aria-label="Где вы">
-      <button onclick={() => home()}>Вики</button>
-      {#if art}<i>/</i><button onclick={() => home(art.section)}>{art.sectionName}</button><i>/</i><span>{art.title}</span>
-      {:else if searching}<i>/</i><span>Поиск</span>{/if}
-    </nav>
-    <label class="search">
-      <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13.2 13.2 3.8 3.8" /></svg>
-      <input type="search" bind:value={query} placeholder="Поиск по вики" aria-label="Поиск по вики" />
-    </label>
-  </header>
+      <nav class="crumbs" aria-label="Где вы">
+        <button onclick={() => open()}>Вики</button>
+        {#if sec}<i>/</i>{#if art}<button onclick={() => open(sec.id)}>{sec.name}</button><i>/</i><span>{art.title}</span>{:else}<span>{sec.name}</span>{/if}{/if}
+      </nav>
+      <label class="search">
+        <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13.2 13.2 3.8 3.8" /></svg>
+        <input type="search" bind:value={query} placeholder="Поиск по вики" aria-label="Поиск по вики" />
+      </label>
+    </header>
+  {/if}
 
   <div class="scroll" bind:this={scroller}>
     {#if !wiki.db}
@@ -162,13 +184,65 @@
           <p>Это нужно один раз. Дальше статьи будут открываться сразу.</p>
         {/if}
       </div>
+    {:else if atHome}
+      <section class="hh">
+        <img class="hh-bg" src={HERO_BG} alt="" decoding="async" />
+        <h1 class="hh-t">WIKI <span>NOVARP</span></h1>
+        <p class="hh-l">Гайды и ответы на вопросы — прямо в игре</p>
+        <label class="hh-s">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13.2 13.2 3.8 3.8" /></svg>
+          <input type="search" bind:value={query} placeholder="Найти статью: «лесоруб», «права», «семья»…" aria-label="Поиск по вики" />
+        </label>
+        {#if popular.length}
+          <p class="pop"><span>Популярное:</span>{#each popular as p (p.id)}<button onclick={() => go(p.id)}>{p.title}</button>{/each}</p>
+        {/if}
+      </section>
+      {#if searching}
+        {@render results()}
+      {:else}
+        {#if home?.resources.length}
+          <div class="res">
+            {#each home.resources as r (r.url)}
+              <button class="rt" onclick={() => backend.openUrl(r.url)} title="Откроется на сайте">
+                <img class="rt-bg" src={TILE_BG} alt="" loading="lazy" decoding="async" />
+                {#if r.chip}<span class="chip">{r.chip}</span>{/if}
+                {#if r.art}<img class="rt-art" src={r.art} alt="" loading="lazy" decoding="async" />{/if}
+                <span class="rt-b"><b>{r.title}</b><small>{r.text}</small></span>
+                {@render arrow()}
+              </button>
+            {/each}
+          </div>
+        {/if}
+        {#if home?.catalogs.length}
+          <div class="cat">
+            {#each home.catalogs as c (c.url)}
+              <button class="ct" onclick={() => backend.openUrl(c.url)} title="Откроется на сайте">
+                {#if c.bg}<img class="ct-bg" src={c.bg} alt="" loading="lazy" decoding="async" />{/if}
+                {#if c.icon}<img class="ct-ic" src={c.icon} alt="" loading="lazy" decoding="async" />{/if}
+                <b>{c.title}</b><small>{c.text}</small>
+              </button>
+            {/each}
+          </div>
+        {/if}
+        <header class="hd"><h2>Категории и статьи</h2><p>{wiki.sections.length} {plural(wiki.sections.length, 'раздел', 'раздела', 'разделов')} · {total} {plural(total, 'статья', 'статьи', 'статей')}</p></header>
+        <div class="show">
+          {#each wiki.sections as s (s.id)}
+            <button class="sc" onclick={() => open(s.id)}>
+              <span class="sc-n">{s.articles.length} {plural(s.articles.length, 'статья', 'статьи', 'статей')}</span>
+              {@render arrow()}
+              {#if s.art}<img class="sc-art" src={s.art} alt="" loading="lazy" decoding="async" />{/if}
+              <span class="sc-b">
+                <b>{s.name}</b>
+                {#if s.text}<small>{s.text}</small>{/if}
+                <span class="sc-chips">{#each s.articles.slice(0, 2) as a (a.id)}<span class="chip">{a.title}</span>{/each}{#if s.articles.length > 2}<span class="chip more">+{s.articles.length - 2}</span>{/if}</span>
+              </span>
+            </button>
+          {/each}
+        </div>
+        <p class="foot">Статьи с wiki.nova-rp.com. Программа сверяет их с сайтом раз в сутки. Карта, предметы и каталоги открываются на сайте.{#if wiki.status === 'loading'}{' '}Сейчас проверяем…{/if}</p>
+      {/if}
     {:else if searching}
-      <p class="count">{hits.length ? `Нашлось ${hits.length} ${plural(hits.length, 'статья', 'статьи', 'статей')}` : `Ничего не нашлось по «${query.trim()}». Попробуйте другое слово.`}</p>
-      <div class="list">
-        {#each hits as h (h.a.id)}
-          <button class="sib" onclick={() => go(h.a.id)}><small>{h.a.sectionName}</small><b>{h.a.title}</b><span>{h.snippet}</span></button>
-        {/each}
-      </div>
+      {@render results()}
     {:else if art}
       {@render hero(art)}
       {#if siblings.length > 1}
@@ -184,37 +258,21 @@
         </div>
       {/if}
       <p class="foot">Статья с wiki.nova-rp.com. Программа сверяет вики с сайтом раз в сутки.</p>
-    {:else}
-      <section class="hero intro">
-        <div class="panel">
-          <p class="labels"><span class="label y">{total} {plural(total, 'статья', 'статьи', 'статей')}</span></p>
-          <h1 class="title">Вики NOVA</h1>
-          <p class="lead">Гайды проекта: работы, бизнес, транспорт, фракции, казино. Те же статьи, что на сайте, — прямо в игре.</p>
-          {#if start}
-            <button class="nextcard" onclick={() => go(start.id)}>
-              <span><small>Только начали играть?</small><b>{start.title}</b></span>
-              <em>Начать</em>
-            </button>
-          {/if}
-        </div>
+    {:else if sec}
+      <section class="sc big">
+        <span class="sc-n">{sec.articles.length} {plural(sec.articles.length, 'статья', 'статьи', 'статей')}</span>
+        {#if sec.art}<img class="sc-art" src={sec.art} alt="" decoding="async" />{/if}
+        <span class="sc-b"><h1 class="title">{sec.name}</h1>{#if sec.text}<small>{sec.text}</small>{/if}</span>
       </section>
-      <div class="tabs wrap" role="tablist" aria-label="Разделы вики">
-        {#each wiki.sections as s (s.id)}
-          <button role="tab" aria-selected={s.id === sec?.id} class:on={s.id === sec?.id} onclick={() => (section = s.id)}>{s.name}<em>{s.articles.length}</em></button>
+      <div class="cards">
+        {#each sec.articles as a (a.id)}
+          <button class="card" onclick={() => go(a.id)}>
+            <span class="cov">{#if a.cover}<img src={a.cover} alt="" loading="lazy" decoding="async" />{/if}</span>
+            <b>{a.title}</b>
+            <span class="ex">{a.excerpt || a.lead}</span>
+          </button>
         {/each}
       </div>
-      {#if sec}
-        <div class="cards">
-          {#each sec.articles as a (a.id)}
-            <button class="card" onclick={() => go(a.id)}>
-              <span class="cov">{#if a.cover}<img src={a.cover} alt="" loading="lazy" decoding="async" />{/if}</span>
-              <b>{a.title}</b>
-              <span class="ex">{a.excerpt || a.lead}</span>
-            </button>
-          {/each}
-        </div>
-      {/if}
-      <p class="foot">Статьи с wiki.nova-rp.com. Программа сверяет их с сайтом раз в сутки.{#if wiki.status === 'loading'}{' '}Сейчас проверяем…{/if}</p>
     {/if}
   </div>
 </div>
@@ -278,12 +336,9 @@
   /* Вкладки: статьи раздела / разделы вики */
   .tabs { flex-shrink: 0; display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: #1b1b1b; overflow-x: auto; scrollbar-width: none; }
   .tabs::-webkit-scrollbar { display: none; }
-  .tabs.wrap { flex-wrap: wrap; border-radius: 22px; }
   .tabs button { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; padding: 9px 15px; background: none; color: #dedede; font-size: 12.5px; font-weight: 600; white-space: nowrap; transition: background-color 0.16s; }
   .tabs button:hover { background: rgba(255, 255, 255, 0.06); }
   .tabs button.on { background: var(--w-y); color: #1b1b1b; }
-  .tabs em { font-style: normal; border-radius: 999px; background: #262626; padding: 2px 7px; color: var(--w-mf); font-size: 11px; }
-  .tabs button.on em { background: rgba(0, 0, 0, 0.12); color: #1b1b1b; }
 
   /* Текст статьи */
   .main { flex-shrink: 0; border-radius: 24px; background: var(--w-card); padding: 28px 32px; line-height: 1.65; color: rgba(255, 255, 255, 0.86); }
@@ -347,12 +402,63 @@
   .list .sib small { color: var(--w-y); font-weight: 600; }
   .count { margin: 4px 4px 0; color: var(--w-mf); font-size: 13px; }
 
-  /* Обзор */
-  .intro .panel { max-width: 620px; }
-  .nextcard { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin-top: 20px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--w-y) 70%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--w-y) 8%, transparent); text-align: left; }
-  .nextcard small { display: block; color: var(--w-mf); font-size: 11px; }
-  .nextcard b { font-size: 15px; font-weight: 600; }
-  .nextcard em { flex-shrink: 0; border-radius: 999px; background: var(--w-y); padding: 5px 12px; color: var(--w-yf); font-style: normal; font-size: 12px; font-weight: 700; }
+  /* Главная — как на wiki.nova-rp.com */
+  .scroll { container-type: inline-size; }
+  .hh { position: relative; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; padding: 34px 16px 26px; text-align: center; border-radius: 24px; overflow: hidden; }
+  .hh-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.28; pointer-events: none; -webkit-mask-image: linear-gradient(180deg, #000 40%, transparent); mask-image: linear-gradient(180deg, #000 40%, transparent); }
+  .hh > :not(.hh-bg) { position: relative; }
+  .hh-t { margin: 0; font-family: var(--w-display); font-weight: 800; font-size: clamp(34px, 7cqi, 58px); letter-spacing: 0.04em; line-height: 1; }
+  .hh-t span { color: var(--w-y); }
+  .hh-l { margin: 12px 0 0; color: rgba(255, 255, 255, 0.8); font-size: 15.5px; }
+  .hh-s { width: 100%; max-width: 560px; height: 50px; margin-top: 22px; display: flex; align-items: center; gap: 12px; padding: 0 18px; border-radius: 999px; background: rgba(31, 31, 31, 0.92); color: var(--w-mf); text-align: left; }
+  .hh-s:focus-within { box-shadow: inset 0 0 0 1.5px var(--w-y); }
+  .hh-s input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: #fff; font: inherit; font-size: 14.5px; }
+  .pop { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 0; margin: 14px 0 0; font-size: 12.5px; }
+  .pop span { color: var(--w-mf); margin-right: 8px; }
+  .pop button { border: 0; background: none; padding: 0 8px; font-weight: 500; transition: color 0.2s; }
+  .pop button + button { border-left: 1px solid rgba(255, 255, 255, 0.15); }
+  .pop button:hover { color: var(--w-y); }
+  .chip { display: inline-flex; align-items: center; max-width: 100%; overflow: hidden; border-radius: 999px; background: #1f1f1f; padding: 6px 10px; color: rgba(255, 255, 255, 0.7); font-size: 11.5px; font-weight: 500; line-height: 1; white-space: nowrap; text-overflow: ellipsis; }
+  .chip.more { flex-shrink: 0; background: var(--w-y); color: var(--w-yf); font-weight: 700; }
+  .arr { position: absolute; z-index: 2; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.8); transition: background-color 0.2s, color 0.2s; }
+  button:hover > .arr { background: var(--w-y); color: var(--w-yf); }
+  .res { flex-shrink: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .rt { position: relative; height: 190px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; overflow: hidden; padding: 20px 22px; border: 0; border-radius: 24px; background: var(--w-card); text-align: left; }
+  .rt-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.6; pointer-events: none; }
+  .rt .chip { position: relative; z-index: 2; background: rgba(31, 31, 31, 0.9); }
+  .rt-art { position: absolute; right: 10px; top: 14px; height: 62%; max-width: 58%; object-fit: contain; object-position: top right; pointer-events: none; transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+  .rt:hover .rt-art, .sc:hover .sc-art, .ct:hover .ct-ic { transform: translateY(-6px) rotate(-2deg); }
+  .rt-b { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 4px; padding-right: 36px; }
+  .rt-b b { font-size: 22px; font-weight: 600; line-height: 1.15; }
+  .rt-b small, .sc-b small { color: var(--w-mf); font-size: 13px; line-height: 1.45; }
+  .rt .arr { right: 18px; bottom: 20px; }
+  .cat { flex-shrink: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .ct { position: relative; height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; overflow: hidden; padding: 0 8px 16px; border: 0; border-radius: 20px; background: var(--w-card); text-align: center; }
+  .ct-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.5; pointer-events: none; }
+  .ct-ic { position: absolute; top: 10px; left: 50%; margin-left: -42px; width: 84px; height: 84px; object-fit: contain; pointer-events: none; transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+  .ct b { position: relative; font-size: 14px; font-weight: 600; }
+  .ct small { position: relative; color: var(--w-mf); font-size: 11.5px; }
+  .hd { flex-shrink: 0; margin: 14px 4px 0; }
+  .hd h2 { margin: 0; font-size: 22px; font-weight: 600; }
+  .hd p { margin: 4px 0 0; color: var(--w-mf); font-size: 13px; }
+  .show { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .sc { position: relative; min-height: 250px; display: flex; flex-direction: column; overflow: hidden; padding: 22px; border: 0; border-radius: 24px; background: var(--w-card); text-align: left; transition: background-color 0.2s; }
+  .sc:hover { background: #181818; }
+  .sc-n { position: relative; z-index: 2; color: var(--w-mf); font-size: 12px; }
+  .sc .arr { top: 18px; right: 18px; }
+  .sc-art { position: absolute; top: 14px; right: 16%; height: 130px; max-width: 60%; object-fit: contain; object-position: top right; pointer-events: none; transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+  .sc-b { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 6px; margin-top: auto; padding-top: 110px; }
+  .sc-b b { font-size: 19px; font-weight: 600; line-height: 1.25; }
+  .sc-chips { display: flex; gap: 6px; margin-top: 8px; min-width: 0; }
+  .sc-chips .chip:not(.more) { flex-shrink: 1; min-width: 0; }
+  .sc.big { min-height: 220px; flex-shrink: 0; }
+  .sc.big .sc-art { right: 18px; top: 18px; height: 180px; max-width: 46%; }
+  .sc.big .sc-b { max-width: 54%; padding-top: 60px; }
+  @container (min-width: 940px) {
+    .res { grid-template-columns: repeat(4, 1fr); }
+    .cat { grid-template-columns: repeat(8, 1fr); }
+    .show { grid-template-columns: repeat(3, 1fr); }
+  }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
   .card { display: flex; flex-direction: column; gap: 6px; padding: 8px 8px 16px; border: 0; border-radius: 20px; background: var(--w-card); text-align: left; transition: background-color 0.16s; }
   .card:hover { background: #1c1c1c; }

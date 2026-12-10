@@ -55,3 +55,15 @@ describe('вики: текст', () => {
     expect(b[0]).toEqual({ k: 'note', tone: 'info', runs: [{ t: 'Задания идут по порядку', b: 1 }, { t: ' Квест проходит новый персонаж.' }] });
   });
 });
+
+describe('вики: главная', () => {
+  it('разделы с картинками, популярное, справочники', async () => {
+    const { parseHome } = await import('../src/wiki.js');
+    const h = parseHome(page('home'));
+    expect(h.popular[0]).toEqual({ id: 'bystryi-start/put-novicka', title: 'Путь новичка' });
+    expect(h.sections.length).toBeGreaterThanOrEqual(12);
+    expect(h.sections[0]).toMatchObject({ id: 'bystryi-start', name: 'Быстрый старт', art: 'https://wiki.nova-rp.com/img/wiki/categories/bystryi-start.webp' });
+    expect(h.resources.map((r) => r.title)).toEqual(['Карта мира', 'Предметы', 'Транспорт', 'Сервера']);
+    expect(h.catalogs.length).toBe(8);
+  });
+});

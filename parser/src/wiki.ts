@@ -290,3 +290,31 @@ export function articleText(a: WikiArticle): string {
   }
   return parts.filter(Boolean).join('\n');
 }
+
+/** Главная вики: «Популярное», справочники (карта, предметы…), каталоги и разделы с картинками */
+export interface WikiHome {
+  popular: { id: string; title: string }[];
+  resources: { url: string; title: string; text: string; chip: string; art?: string }[];
+  catalogs: { url: string; title: string; text: string; icon?: string; bg?: string }[];
+  sections: { id: string; name: string; text: string; art?: string }[];
+}
+
+export function parseHome(html: string): WikiHome {
+  const $ = cheerio.load(html);
+  const abs = (href: string | undefined) => { try { return new URL(href ?? '', WIKI).toString(); } catch { return WIKI; } };
+  const idOf = (href: string | undefined) => (href ?? '').split('/').filter(Boolean).join('/');
+  const popular = $('.home-hero__popular a').toArray().map((a) => ({ id: idOf($(a).attr('href')), title: clean($(a).text()) })).filter((p) => p.id.includes('/'));
+  const resources = $('.resources a.resource').toArray().map((a) => {
+    const $a = $(a);
+    return { url: abs($a.attr('href')), title: clean($a.find('.resource__title').text()), text: clean($a.find('.resource__text').text()), chip: clean($a.children('.chip').first().text()).replace(/^Проверяем онлайн.*$/, 'Онлайн серверов'), art: safeImg($a.find('.resource__art, .map-preview__image').first().attr('src')) };
+  }).filter((r) => r.title);
+  const catalogs = $('.catalog-links a.catalog-link').toArray().map((a) => {
+    const $a = $(a);
+    return { url: abs($a.attr('href')), title: clean($a.find('.catalog-link__title').text()), text: clean($a.find('.catalog-link__text').text()), icon: safeImg($a.find('.catalog-link__icon').attr('src')), bg: safeImg($a.find('.catalog-link__bg').attr('src')) };
+  }).filter((c) => c.title);
+  const sections = $('a.showcase').toArray().map((a) => {
+    const $a = $(a);
+    return { id: idOf($a.attr('href')).split('/')[0] ?? '', name: clean($a.find('.showcase__title').text()), text: clean($a.find('.showcase__text').text()), art: safeImg($a.find('.showcase__art').attr('src')) };
+  }).filter((s) => s.id && s.name);
+  return { popular, resources, catalogs, sections };
+}
