@@ -6,17 +6,18 @@
   import { app } from '../../state.svelte';
   import type { IconName } from '../Icon.svelte';
 
-  type Part = 'main' | 'keys' | 'ai' | 'rules' | 'windows' | 'look' | 'about' | 'contact';
+  type Part = 'main' | 'keys' | 'sound' | 'ai' | 'rules' | 'windows' | 'look' | 'about' | 'contact';
   const parts = $derived<[Part, string, IconName][]>([
     ['main', 'Основное', 'settings'],
     ['keys', 'Клавиши', 'keyboard'],
+    ...(app.buyersEnabled ? [['sound', 'Звук', 'speaker'] as [Part, string, IconName]] : []),
     ...(app.aiEnabled ? [['ai', 'ИИ-помощник', 'spark'] as [Part, string, IconName]] : []),
     ['rules', 'Правила и законы', 'book'],
     ...(app.pinsEnabled ? [['windows', 'Окна в игре', 'window'] as [Part, string, IconName]] : []),
     ['look', 'Оформление', 'contrast'],
   ]);
   const extra: [Part, string, IconName][] = [['about', 'О программе', 'info'], ['contact', 'Связь с автором', 'chat']];
-  const known: string[] = ['main', 'keys', 'ai', 'rules', 'windows', 'look', 'about', 'contact'];
+  const known: string[] = ['main', 'keys', 'sound', 'ai', 'rules', 'windows', 'look', 'about', 'contact'];
   let part = $state<Part>(known.includes(app.centerPart) ? (app.centerPart as Part) : 'main');
   $effect(() => { app.centerPart = ''; });
 </script>

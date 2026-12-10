@@ -19,6 +19,7 @@ const write = (key: string, v: unknown) => { try { localStorage.setItem(key, JSO
 const CACHE = 'nova.prices';
 const GOALS = 'nova.buyerGoals';
 const SOUND = 'nova.buyerSound';
+const VOLUME = 'nova.buyerVolume';
 const GUIDE = 'nova.buyerGuide';
 /** Когда любое окно программы последний раз ходило за ценами */
 const FETCH_AT = 'nova.pricesFetchAt';
@@ -31,6 +32,8 @@ class Prices {
   loading = $state(false);
   goals = $state<Record<string, number>>(read(GOALS, {}));
   sound = $state<boolean>(read(SOUND, true));
+  /** Громкость сигнала цели, 0–100 (Настройки → Звук) */
+  volume = $state<number>(read(VOLUME, 70));
   guide = $state<GuideState>(read(GUIDE, { hidden: false, editor: false }));
   /** Тикает раз в 30 секунд — для «следующие через N мин» */
   now = $state(Date.now());
@@ -198,6 +201,11 @@ class Prices {
     if (on) this.chime();
   }
 
+  setVolume(v: number) {
+    this.volume = Math.max(0, Math.min(100, Math.round(v)));
+    write(VOLUME, this.volume);
+  }
+
   private checkGoals() {
     if (!this.file) return;
     const now = new Set(this.rows.filter((r) => r.reached).map((r) => `${r.item}@${this.file!.time}@${r.goal}`));
@@ -205,7 +213,8 @@ class Prices {
     this.reached = now;
     // Первый подсчёт после запуска — без звука: цели могли сработать, пока программа была закрыта
     if (!this.seeded) { this.seeded = true; return; }
-    if (fresh.length && this.sound && !this.quiet) this.chime();
+    // Звук и громкость могли поменять в другом окне (меню в игре) — берём сохранённые
+    if (fresh.length && read(SOUND, this.sound) && !this.quiet) this.chime();
   }
 
   /** Короткий сигнал из двух нот. Без файлов — звук рисуется прямо в программе. */
@@ -215,13 +224,16 @@ class Prices {
       const ctx = this.audio;
       void ctx.resume();
       const t = ctx.currentTime + 0.02;
+      const vol = Math.max(0, Math.min(100, read(VOLUME, this.volume))) / 100;
+      if (vol <= 0) return;
+      const peak = Math.max(0.0002, 0.43 * vol * vol);
       for (const [f, d] of [[880, 0], [1318.5, 0.16]] as const) {
         const o = ctx.createOscillator();
         const g = ctx.createGain();
         o.type = 'sine';
         o.frequency.value = f;
         g.gain.setValueAtTime(0.0001, t + d);
-        g.gain.exponentialRampToValueAtTime(0.3, t + d + 0.02);
+        g.gain.exponentialRampToValueAtTime(peak, t + d + 0.02);
         g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.6);
         o.connect(g).connect(ctx.destination);
         o.start(t + d);

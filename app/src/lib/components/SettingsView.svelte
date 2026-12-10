@@ -6,9 +6,10 @@
   import { ai } from '../ai.svelte';
   import { PUBLIC, checkDevCode } from '../features';
   import { learn, LearnError } from '../learn.svelte';
+  import { prices } from '../prices.svelte';
 
   /** Центр показывает настройки по разделам (меню слева): только один раздел. Без него — все сразу (меню в игре) */
-  let { only }: { only?: 'main' | 'keys' | 'ai' | 'rules' | 'windows' | 'look' | 'about' | 'contact' } = $props();
+  let { only }: { only?: 'main' | 'keys' | 'sound' | 'ai' | 'rules' | 'windows' | 'look' | 'about' | 'contact' } = $props();
   const show = (k: NonNullable<typeof only>) => !only || only === k;
 
   let autostart = $state<boolean | null>(null);
@@ -133,6 +134,23 @@
     <h2>Клавиша вызова</h2>
     <p class="hint">Открывает и прячет меню прямо в игре. Если сочетание нужно в игре — назначьте другое.</p>
     <HotkeyField />
+  </section>
+  {/if}
+
+  {#if app.buyersEnabled && show('sound')}
+  <section class="toggles">
+    <h2>Звук</h2>
+    <label class="toggle">
+      <input type="checkbox" checked={prices.sound} onchange={(e) => prices.setSound(e.currentTarget.checked)} />
+      <span><b>Сигнал скупщика</b><span class="hint">Два коротких звука, когда цена у скупщика дошла до вашей цели. Цели ставятся в разделе «Скупщики» в меню в игре.</span></span>
+    </label>
+    <div class="vol" class:off={!prices.sound}>
+      <span class="value">Громкость</span>
+      <input type="range" min="0" max="100" step="5" value={prices.volume} disabled={!prices.sound} aria-label="Громкость сигнала скупщика"
+        oninput={(e) => prices.setVolume(Number(e.currentTarget.value))} onchange={() => prices.chime()} style="--p: {prices.volume}%" />
+      <b class="pct">{prices.volume}%</b>
+      <button class="btn sm ghost" onclick={() => prices.chime()} disabled={!prices.sound} aria-label="Послушать сигнал"><Icon name="speaker" size={14} />Послушать</button>
+    </div>
   </section>
   {/if}
 
@@ -327,6 +345,13 @@
 </div>
 
 <style>
+  .vol { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding-left: 48px; }
+  .vol.off { opacity: 0.5; }
+  .vol .value { margin: 0; min-width: 80px; }
+  .vol input[type='range'] { flex: 1; min-width: 160px; height: 6px; appearance: none; border-radius: 999px; background: linear-gradient(90deg, var(--accent) var(--p), var(--surface-3) var(--p)); cursor: pointer; }
+  .vol input[type='range']::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }
+  .vol input[type='range']:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+  .pct { min-width: 40px; text-align: right; font-size: var(--fs-sm); }
   .pins-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
   .pins-row .hint { margin: 0; }
   .pins-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
