@@ -153,6 +153,20 @@ fn app_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
+/// Значок у часов — картинка ровно того размера, что рисует Windows (16 px при 100 %, 24 при 150 %…).
+/// Раньше брался значок окна (32–64 px), и Windows уменьшала его — звезда расплывалась (10.12.2026).
+fn tray_icon(app: &AppHandle) -> tauri::image::Image<'static> {
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSMICON};
+        let n = match unsafe { GetSystemMetrics(SM_CXSMICON) } { n if n > 0 => n as u32, _ => 16 };
+        if let Ok(img) = tauri::image::Image::from_icon_resource(32512u16, n, n) {
+            return img;
+        }
+    }
+    app.default_window_icon().cloned().expect("иконка программы").to_owned()
+}
+
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Открыть Центр", true, None::<&str>)?;
     let game = MenuItem::with_id(app, "game", "Меню игры", true, None::<&str>)?;
@@ -161,7 +175,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let menu = Menu::with_items(app, &[&open, &game, &check, &quit])?;
     TrayIconBuilder::with_id("main")
         .tooltip("NOVA HELPER")
-        .icon(app.default_window_icon().cloned().expect("иконка программы"))
+        .icon(tray_icon(app))
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, e| match e.id.as_ref() {
