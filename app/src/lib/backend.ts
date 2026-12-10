@@ -121,6 +121,8 @@ export const backend = {
   /** Уведомление одной строкой сверху по центру экрана (не берёт фокус, само исчезает) */
   notice: (text: string, opts: { badge?: string; icon?: string; secs?: number } = {}) =>
     invoke<void>('notice_show', { text, badge: opts.badge ?? null, icon: opts.icon ?? null, secs: opts.secs ?? null }),
+  /** Отчёт экзамена помощника — файлом на рабочий стол; возвращает путь */
+  saveExamReport: (name: string, text: string) => invoke<string>('save_exam_report', { name, text }),
   /** Меню поверх игры: раскладка (меню, окна, прозрачность) и «спрятать» */
   gameMenuLayout: () => invoke<unknown>('game_menu_layout'),
   gameMenuSave: (layout: unknown) => invoke<void>('game_menu_save', { layout }),

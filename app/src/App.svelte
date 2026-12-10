@@ -45,6 +45,9 @@
         await ai.init();
         initAskGame();
         learn.init();
+        // Ночной экзамен помощника (только Dev) не закончен — продолжить после перезапуска.
+        // Через минуту: к этому времени «Управление» уже знает, кто вошёл
+        if (ai.exam.unfinished && ai.examOpts.resume) setTimeout(() => { if (learn.isDev && ai.ready) void ai.runExam(); }, 60_000);
         // Программа стояла до появления помощника: один раз предлагаем его настроить
         if (app.aiEnabled && app.settings?.firstRunDone && !app.settings.aiSetupDone && !ai.ready) ai.setupOpen = true;
         else if (ai.ready) app.markAiSetupDone();
