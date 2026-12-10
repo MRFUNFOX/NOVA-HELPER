@@ -116,7 +116,15 @@
     --c-bg: #0a0a0c; --c-card: #161618; --c-card2: #1c1c1f; --c-line: rgba(255, 255, 255, 0.05);
     --c-dim: #a4a3a8; --c-mute: #75747b; --c-ok: #3ccf7a; --c-warn: #ff9a3c;
     position: relative; height: 100%; background: var(--c-bg); color: #f2f1ee; overflow: hidden;
+    /* Разделы из меню в игре (правила, законы, заработок, ИИ) — в цветах Центра: те же компоненты, другие токены */
+    --bg: #0a0a0c; --surface: #161618; --surface-2: #1c1c1f; --surface-3: #26262a;
+    --border: rgba(255, 255, 255, 0.06); --border-strong: rgba(255, 255, 255, 0.1);
+    --text-dim: #b9b8bd; --text-muted: #77767d; --radius: 12px; --radius-lg: 16px;
   }
+  .ctr :global(.btn) { border-radius: 999px; }
+  .ctr :global(.btn:not(.primary):not(.ghost)) { background: var(--c-card2); border-color: rgba(255, 255, 255, 0.06); }
+  .ctr :global(.panel .doc h1), .ctr :global(.panel .cat h1) { font-family: 'NovaWord', var(--font); font-style: italic; font-weight: 900; letter-spacing: -0.005em; }
+  .ctr :global(.panel input[type='search']), .ctr :global(.panel .find) { border-radius: 999px; }
   .bar { position: absolute; inset: 0 0 auto; z-index: 20; height: 60px; display: flex; align-items: center; padding-left: 24px; transition: background 0.2s var(--ease); }
   .bar.scrolled { background: rgba(10, 10, 12, 0.88); backdrop-filter: blur(12px); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05); }
   .brand { display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
