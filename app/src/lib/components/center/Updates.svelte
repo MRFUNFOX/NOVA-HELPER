@@ -5,7 +5,7 @@
   import { app, formatDate, shortTitle } from '../../state.svelte';
   import { isRewrite, wordDiff } from '../../diff';
   import { relink, stripNum as strip } from '../../moves';
-  import { APP_CHANGELOG } from '../../changelog';
+  import { APP_CHANGELOG, withKey } from '../../changelog';
 
   let mode = $state<'rules' | 'app'>(app.centerPart === 'app' ? 'app' : 'rules');
   $effect(() => { app.centerPart = ''; });
@@ -88,7 +88,7 @@
     {#each APP_CHANGELOG as r (r.version)}
       <article class="c-card rel">
         <div class="rh"><b>Версия {r.version}</b><small>{appDate(r.date)}</small>{#if r.version === app.version}<span class="chip g">у вас сейчас</span>{/if}</div>
-        <ul>{#each r.items as it (it)}<li>{it}</li>{/each}</ul>
+        <ul>{#each r.items as it (it)}<li>{withKey(it, app.settings?.hotkey)}</li>{/each}</ul>
       </article>
     {/each}
   </div>

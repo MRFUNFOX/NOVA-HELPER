@@ -3,7 +3,7 @@
   import { isRewrite, wordDiff } from '../diff';
   import type { NodeChange } from '@shared/format';
   import { relink, stripNum as strip } from '../moves';
-  import { APP_CHANGELOG } from '../changelog';
+  import { APP_CHANGELOG, withKey } from '../changelog';
   import Icon from './Icon.svelte';
 
   // Две вкладки: правки правил с форума и что нового в самой программе
@@ -65,7 +65,7 @@
       <section class="release">
         <h2>Версия {r.version}<span class="date">{appDate(r.date)}</span>{#if isCurrent(r.version)}<span class="tag">у вас сейчас</span>{/if}</h2>
         <ul class="items">
-          {#each r.items as it (it)}<li>{it}</li>{/each}
+          {#each r.items as it (it)}<li>{withKey(it, app.settings?.hotkey)}</li>{/each}
         </ul>
       </section>
     {/each}
