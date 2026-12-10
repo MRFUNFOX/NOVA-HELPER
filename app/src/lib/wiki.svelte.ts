@@ -24,6 +24,8 @@ export interface WikiDb { version: string; generatedAt: string; articles: Articl
 export interface Section { id: string; name: string; articles: Article[] }
 
 const CHECKED = 'nova.wikiChecked';
+/** Порядок разделов как в меню сайта; новые разделы — в конце */
+const ORDER = ['bystryi-start', 'osnovy-igry', 'personaz', 'obshhenie', 'jobs', 'ekonomika', 'nedvizimost', 'transport', 'meropriiatiia', 'kazino', 'frakcii', 'gosudarstvennye-organizacii', 'kriminalnye-organizacii', 'kriminal', 'semi', 'donat'];
 const DAY = 24 * 3600e3;
 
 const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е');
@@ -31,7 +33,7 @@ const runsText = (r: Run[]) => r.map((x) => x.t).join('');
 
 /** Текст статьи для поиска */
 export function plain(a: Article): string {
-  const out = [a.title, a.lead, a.excerpt, ...a.chips, ...a.facts.map((f) => `${f.k} ${f.v}`)];
+  const out = [a.lead, a.excerpt, ...a.chips, ...a.facts.map((f) => `${f.k} ${f.v}`)];
   for (const b of a.blocks) {
     if (b.k === 'h2' || b.k === 'h3') out.push(b.text);
     else if (b.k === 'p' || b.k === 'note') out.push(runsText(b.runs));
@@ -83,7 +85,8 @@ class Wiki {
       s.articles.push(a);
       m.set(a.section, s);
     }
-    return [...m.values()];
+    const rank = (id: string) => { const i = ORDER.indexOf(id); return i < 0 ? ORDER.length : i; };
+    return [...m.values()].sort((x, y) => rank(x.id) - rank(y.id));
   });
 
   article(id: string | undefined) {

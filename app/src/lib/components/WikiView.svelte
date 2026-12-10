@@ -1,29 +1,56 @@
 <script lang="ts">
-  // Вики NOVA: разделы и поиск слева, статья справа. Те же статьи, что на wiki.nova-rp.com,
-  // разобранные в простые блоки (никакого чужого HTML). Картинки грузятся с сайта NOVA.
-  import Icon from './Icon.svelte';
-  import { wiki, wikiId, type Article, type Run } from '../wiki.svelte';
+  // Вики NOVA — оформление как на wiki.nova-rp.com (решение владельца 10.12.2026: «сделать так же, как на Nova Wiki»):
+  // шрифты Geologica и Montserrat, карточки #141414 со скруглением, жёлтый #FFC300, шапка статьи с обложкой,
+  // факты, «Как работать», шаги со шкалой, таблицы, вопросы-ответы. Статьи разобраны в простые блоки — чужого HTML нет.
+  import '../../assets/fonts/wiki-fonts.css';
+  import { wiki, wikiId, type Article, type Block, type Run } from '../wiki.svelte';
   import { backend } from '../backend';
   import { used } from '../stats';
 
   let { id = $bindable('') }: { id?: string } = $props();
 
   let query = $state('');
-  let open = $state<Record<string, boolean>>({});
+  let section = $state('');
   let zoom = $state<{ src: string; alt: string } | null>(null);
-  let content: HTMLElement | undefined = $state();
+  let scroller: HTMLElement | undefined = $state();
 
   $effect(() => { wiki.start(); used('Вики'); });
 
   const art = $derived(wiki.article(id));
   const hits = $derived(query.trim().length > 1 ? wiki.search(query) : []);
-  // Раздел открытой статьи раскрыт в списке
-  $effect(() => { if (art) open[art.section] = true; });
+  const searching = $derived(query.trim().length > 1);
+  const sec = $derived(wiki.sections.find((s) => s.id === (art?.section ?? section)) ?? wiki.sections[0]);
+  const siblings = $derived(art ? wiki.sections.find((s) => s.id === art.section)?.articles ?? [] : []);
+  const at = $derived(siblings.findIndex((a) => a.id === id));
+  const next = $derived(at >= 0 ? siblings[at + 1] : undefined);
+  const prev = $derived(at > 0 ? siblings[at - 1] : undefined);
+  const start = $derived(wiki.article('bystryi-start/put-novicka'));
+  const total = $derived(wiki.db?.articles.length ?? 0);
 
-  function go(next: string) {
-    id = next;
+  // Шаг и картинки сразу после него — один пункт шкалы, как на сайте
+  type Img = Extract<Block, { k: 'img' }>;
+  type Item = Block | { k: 'stepg'; n: string; title: string; runs: Run[]; imgs: Img[] };
+  const items = $derived.by<Item[]>(() => {
+    const out: Item[] = [];
+    for (const b of art?.blocks ?? []) {
+      const last = out[out.length - 1];
+      if (b.k === 'step') out.push({ k: 'stepg', n: b.n, title: b.title, runs: b.runs, imgs: [] });
+      else if (b.k === 'img' && last?.k === 'stepg') last.imgs.push(b);
+      else out.push(b);
+    }
+    return out;
+  });
+
+  function go(to: string) {
+    id = to;
     query = '';
-    content?.scrollTo({ top: 0 });
+    scroller?.scrollTo({ top: 0 });
+  }
+  function home(s = '') {
+    id = '';
+    query = '';
+    if (s) section = s;
+    scroller?.scrollTo({ top: 0 });
   }
   function link(e: MouseEvent, href: string) {
     e.preventDefault();
@@ -31,117 +58,163 @@
     if (inner && wiki.article(inner)) go(inner);
     else backend.openUrl(href);
   }
-  const date = (iso: string) => { const d = new Date(iso); return isNaN(+d) ? '' : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }); };
-  const start = $derived(wiki.article('bystryi-start/put-novicka'));
+  const plural = (n: number, one: string, few: string, many: string) => {
+    const a = n % 10, b = n % 100;
+    return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
+  };
 </script>
 
-{#snippet text(runs: Run[])}{#each runs as r, i (i)}{#if r.href}<a href={r.href} onclick={(e) => link(e, r.href!)}>{#if r.b}<b>{r.t}</b>{:else}{r.t}{/if}</a>{:else if r.b && r.i}<b><i>{r.t}</i></b>{:else if r.b}<b>{r.t}</b>{:else if r.i}<i>{r.t}</i>{:else}{r.t}{/if}{/each}{/snippet}
+{#snippet text(runs: Run[])}{#each runs as r, i (i)}{#if r.href}<a href={r.href} onclick={(e) => link(e, r.href!)}>{r.t}</a>{:else if r.b && r.i}<b><i>{r.t}</i></b>{:else if r.b}<b>{r.t}</b>{:else if r.i}<i>{r.t}</i>{:else}{r.t}{/if}{/each}{/snippet}
 
-{#snippet reader(a: Article)}
-  <article class="art">
-    {#if a.cover}<div class="cover"><img src={a.cover} alt="" loading="lazy" /></div>{/if}
-    <div class="sec">{a.sectionName}{#each a.labels as l (l)}<span class="lbl">{l}</span>{/each}</div>
-    <h1>{a.title}</h1>
-    {#if a.lead}<p class="lead">{a.lead}</p>{/if}
-    {#if a.facts.length}
-      <dl class="facts">{#each a.facts as f (f.k)}<div><dt>{f.k}</dt><dd>{f.v}</dd></div>{/each}</dl>
-    {/if}
-    {#if a.chips.length}
-      <section class="howto"><h2>Коротко</h2><ol>{#each a.chips as c, i (i)}<li>{c}</li>{/each}</ol></section>
-    {/if}
-    {#each a.blocks as b, i (i)}
-      {#if b.k === 'h2'}<h2>{b.text}</h2>
-      {:else if b.k === 'h3'}<h3>{b.text}</h3>
-      {:else if b.k === 'p'}<p>{@render text(b.runs)}</p>
-      {:else if b.k === 'list'}
-        {#if b.ordered}<ol>{#each b.items as it, j (j)}<li>{@render text(it)}</li>{/each}</ol>
-        {:else}<ul>{#each b.items as it, j (j)}<li>{@render text(it)}</li>{/each}</ul>{/if}
-      {:else if b.k === 'step'}
-        <div class="step"><span class="n">{b.n}</span><div>{#if b.title}<h4>{b.title}</h4>{/if}{#if b.runs.length}<p>{@render text(b.runs)}</p>{/if}</div></div>
-      {:else if b.k === 'img'}
-        <figure><button class="pic" onclick={() => (zoom = { src: b.src, alt: b.alt })} aria-label="Увеличить картинку: {b.alt || 'без подписи'}"><img src={b.src} alt={b.alt} loading="lazy" /></button>{#if b.caption}<figcaption>{b.caption}</figcaption>{/if}</figure>
-      {:else if b.k === 'table'}
-        <div class="tbl"><table>{#if b.head.length}<thead><tr>{#each b.head as h, j (j)}<th>{h}</th>{/each}</tr></thead>{/if}<tbody>{#each b.rows as row, j (j)}<tr>{#each row as c, k (k)}<td>{c}</td>{/each}</tr>{/each}</tbody></table></div>
-      {:else if b.k === 'faq'}
-        <div class="faq">{#each b.items as q, j (j)}<details><summary>{q.q}</summary><p>{@render text(q.a)}</p></details>{/each}</div>
-      {:else if b.k === 'facts'}
-        <dl class="facts">{#each b.items as f, j (j)}<div><dt>{f.k}</dt><dd>{f.v}</dd></div>{/each}</dl>
-      {:else if b.k === 'note'}
-        <aside class="note"><Icon name="info" size={18} /><p>{@render text(b.runs)}</p></aside>
-      {:else if b.k === 'route'}
-        <ol class="route">{#each b.items as r, j (j)}<li>{r}</li>{/each}</ol>
-      {/if}
-    {/each}
-    <footer class="src">
-      <span>Статья вики NOVA{#if date(a.updated)}, обновлена {date(a.updated)}{/if}</span>
-      <button class="ghost" onclick={() => backend.openUrl(a.url)}><Icon name="external" size={14} />Открыть на сайте</button>
-    </footer>
-  </article>
+{#snippet pic(src: string, alt: string, caption?: string)}
+  <figure>
+    <button class="pic" onclick={() => (zoom = { src, alt })} aria-label="Увеличить картинку{alt ? `: ${alt}` : ''}"><img {src} {alt} loading="lazy" decoding="async" /></button>
+    {#if caption}<figcaption>{caption}</figcaption>{/if}
+  </figure>
 {/snippet}
 
-<div class="wiki">
-  <nav class="side" aria-label="Разделы вики">
-    <label class="find">
-      <Icon name="search" size={15} />
-      <input type="search" bind:value={query} placeholder="Поиск по вики: «лесоруб», «payday»…" aria-label="Поиск по вики" />
-    </label>
-    <div class="list">
-      <button class="cat top" class:on={!id && !query} onclick={() => go('')}><Icon name="book" size={16} /><span>Все разделы</span></button>
-      {#each wiki.sections as s (s.id)}
-        <button class="cat" aria-expanded={!!open[s.id]} onclick={() => (open[s.id] = !open[s.id])}>
-          <svg class="chev" class:up={open[s.id]} width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5" /></svg>
-          <span>{s.name}</span><b>{s.articles.length}</b>
-        </button>
-        {#if open[s.id]}
-          {#each s.articles as a (a.id)}<button class="doc" class:on={a.id === id && !query} onclick={() => go(a.id)}>{a.title}</button>{/each}
-        {/if}
-      {/each}
-    </div>
-  </nav>
+{#snippet body(list: Item[])}
+  {#each list as b, i (i)}
+    {#if b.k === 'h2'}<h2>{b.text}</h2>
+    {:else if b.k === 'h3'}<h3>{b.text}</h3>
+    {:else if b.k === 'p'}<p>{@render text(b.runs)}</p>
+    {:else if b.k === 'list'}
+      {#if b.ordered}<ol class="ol">{#each b.items as it, j (j)}<li>{@render text(it)}</li>{/each}</ol>
+      {:else}<ul class="ul">{#each b.items as it, j (j)}<li>{@render text(it)}</li>{/each}</ul>{/if}
+    {:else if b.k === 'stepg'}
+      <div class="step">
+        <span class="num">{b.n}</span>
+        <div class="sb">
+          {#if b.title}<h3>{b.title}</h3>{/if}
+          {#if b.runs.length}<p>{@render text(b.runs)}</p>{/if}
+          {#each b.imgs as im, j (j)}{@render pic(im.src, im.alt, im.caption)}{/each}
+        </div>
+      </div>
+    {:else if b.k === 'img'}{@render pic(b.src, b.alt, b.caption)}
+    {:else if b.k === 'table'}
+      <div class="tbl"><table>{#if b.head.length}<thead><tr>{#each b.head as h, j (j)}<th>{h}</th>{/each}</tr></thead>{/if}<tbody>{#each b.rows as row, j (j)}<tr>{#each row as c, k (k)}<td>{c}</td>{/each}</tr>{/each}</tbody></table></div>
+    {:else if b.k === 'faq'}
+      <div class="faq">{#each b.items as q, j (j)}<details><summary>{q.q}<span class="chev" aria-hidden="true"></span></summary><p>{@render text(q.a)}</p></details>{/each}</div>
+    {:else if b.k === 'facts'}
+      <dl class="facts">{#each b.items as f, j (j)}<div><dt>{f.k}</dt><dd>{f.v}</dd></div>{/each}</dl>
+    {:else if b.k === 'note'}
+      <blockquote class:accent={b.tone === 'accent' || b.tone === 'important' || b.tone === 'warning'}><p>{@render text(b.runs)}</p></blockquote>
+    {:else if b.k === 'route'}
+      <ol class="route">{#each b.items as r, j (j)}<li class:target={j === b.items.length - 1}>{r}</li>{/each}</ol>
+    {/if}
+  {/each}
+{/snippet}
 
-  <div class="content" bind:this={content}>
+{#snippet hero(a: Article)}
+  <section class="hero">
+    {#if a.cover}<div class="bg" aria-hidden="true"><img src={a.cover} alt="" decoding="async" /></div>{/if}
+    <div class="panel">
+      <p class="labels">
+        <button class="label y" onclick={() => home(a.section)}>{a.sectionName}</button>
+        {#each a.labels as l (l)}<span class="label">{l}</span>{/each}
+      </p>
+      <h1 class="title">{a.title}</h1>
+      {#if a.lead}<p class="lead">{a.lead}</p>{/if}
+      {#if a.facts.length}<dl class="hfacts">{#each a.facts as f (f.k)}<div><dt>{f.k}</dt><dd>{f.v}</dd></div>{/each}</dl>{/if}
+      {#if a.chips.length}
+        <p class="how">Как работать</p>
+        <ol class="chips">{#each a.chips as c, i (i)}<li><span>{i + 1}</span>{c}</li>{/each}</ol>
+      {/if}
+      <div class="btns">
+        <button class="pill" onclick={() => backend.openUrl(a.url)}>
+          <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4h5v5M16 4l-7 7M14 11.5V15a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3.5" /></svg>
+          На сайте
+        </button>
+        {#if next}<button class="pill yellow" onclick={() => go(next.id)}>Дальше: {next.title}</button>{/if}
+      </div>
+    </div>
+  </section>
+{/snippet}
+
+<div class="nw">
+  <header class="bar">
+    {#if id || searching}
+      <button class="back" onclick={() => home()} aria-label="Ко всем разделам">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" /></svg>
+      </button>
+    {/if}
+    <nav class="crumbs" aria-label="Где вы">
+      <button onclick={() => home()}>Вики</button>
+      {#if art}<i>/</i><button onclick={() => home(art.section)}>{art.sectionName}</button><i>/</i><span>{art.title}</span>
+      {:else if searching}<i>/</i><span>Поиск</span>{/if}
+    </nav>
+    <label class="search">
+      <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13.2 13.2 3.8 3.8" /></svg>
+      <input type="search" bind:value={query} placeholder="Поиск по вики" aria-label="Поиск по вики" />
+    </label>
+  </header>
+
+  <div class="scroll" bind:this={scroller}>
     {#if !wiki.db}
       <div class="state">
         {#if wiki.status === 'error'}
-          <Icon name="alert" size={28} />
           <h2>Вики не скачалась</h2>
           <p>{wiki.error}</p>
-          <button class="btn primary" onclick={() => wiki.start(true)}>Попробовать ещё раз</button>
+          <button class="pill yellow" onclick={() => wiki.start(true)}>Попробовать ещё раз</button>
         {:else}
           <div class="spin" aria-hidden="true"></div>
           <h2>Скачиваем вики NOVA…</h2>
           <p>Это нужно один раз. Дальше статьи будут открываться сразу.</p>
         {/if}
       </div>
-    {:else if query.trim().length > 1}
-      <p class="count">{hits.length ? `Нашлось статей: ${hits.length}` : `Ничего не нашлось по «${query.trim()}». Попробуйте другое слово.`}</p>
-      <ul class="hits">
+    {:else if searching}
+      <p class="count">{hits.length ? `Нашлось ${hits.length} ${plural(hits.length, 'статья', 'статьи', 'статей')}` : `Ничего не нашлось по «${query.trim()}». Попробуйте другое слово.`}</p>
+      <div class="list">
         {#each hits as h (h.a.id)}
-          <li><button onclick={() => go(h.a.id)}><small>{h.a.sectionName}</small><b>{h.a.title}</b><span>{h.snippet}</span></button></li>
+          <button class="sib" onclick={() => go(h.a.id)}><small>{h.a.sectionName}</small><b>{h.a.title}</b><span>{h.snippet}</span></button>
         {/each}
-      </ul>
+      </div>
     {:else if art}
-      {@render reader(art)}
+      {@render hero(art)}
+      {#if siblings.length > 1}
+        <div class="tabs" role="tablist" aria-label="Статьи раздела «{art.sectionName}»">
+          {#each siblings as s (s.id)}<button role="tab" aria-selected={s.id === id} class:on={s.id === id} onclick={() => go(s.id)}>{s.title}</button>{/each}
+        </div>
+      {/if}
+      <main class="main">{@render body(items)}</main>
+      {#if prev || next}
+        <div class="pn">
+          {#if prev}<button class="sib" onclick={() => go(prev.id)}><small>Предыдущая</small><b>{prev.title}</b></button>{:else}<span></span>{/if}
+          {#if next}<button class="sib right" onclick={() => go(next.id)}><small>Следующая</small><b>{next.title}</b></button>{/if}
+        </div>
+      {/if}
+      <p class="foot">Статья с wiki.nova-rp.com. Программа сверяет вики с сайтом раз в сутки.</p>
     {:else}
-      <div class="over">
-        {#if start}
-          <button class="first" onclick={() => go(start.id)}>
-            <small>Только начали играть?</small>
-            <b>{start.title}</b>
-            <span>{start.excerpt || start.lead}</span>
-          </button>
-        {/if}
-        <div class="grid">
-          {#each wiki.sections as s (s.id)}
-            <section class="card">
-              <h3>{s.name}<small>{s.articles.length}</small></h3>
-              {#each s.articles.slice(0, 5) as a (a.id)}<button onclick={() => go(a.id)}>{a.title}</button>{/each}
-              {#if s.articles.length > 5}<button class="more" onclick={() => { open[s.id] = true; go(s.articles[5]!.id); }}>Ещё {s.articles.length - 5}</button>{/if}
-            </section>
+      <section class="hero intro">
+        <div class="panel">
+          <p class="labels"><span class="label y">{total} {plural(total, 'статья', 'статьи', 'статей')}</span></p>
+          <h1 class="title">Вики NOVA</h1>
+          <p class="lead">Гайды проекта: работы, бизнес, транспорт, фракции, казино. Те же статьи, что на сайте, — прямо в игре.</p>
+          {#if start}
+            <button class="nextcard" onclick={() => go(start.id)}>
+              <span><small>Только начали играть?</small><b>{start.title}</b></span>
+              <em>Начать</em>
+            </button>
+          {/if}
+        </div>
+      </section>
+      <div class="tabs wrap" role="tablist" aria-label="Разделы вики">
+        {#each wiki.sections as s (s.id)}
+          <button role="tab" aria-selected={s.id === sec?.id} class:on={s.id === sec?.id} onclick={() => (section = s.id)}>{s.name}<em>{s.articles.length}</em></button>
+        {/each}
+      </div>
+      {#if sec}
+        <div class="cards">
+          {#each sec.articles as a (a.id)}
+            <button class="card" onclick={() => go(a.id)}>
+              <span class="cov">{#if a.cover}<img src={a.cover} alt="" loading="lazy" decoding="async" />{/if}</span>
+              <b>{a.title}</b>
+              <span class="ex">{a.excerpt || a.lead}</span>
+            </button>
           {/each}
         </div>
-        <p class="meta">Статьи с wiki.nova-rp.com. Программа сверяет их с сайтом раз в сутки.{#if wiki.status === 'loading'}{' '}Сейчас проверяем…{/if}</p>
-      </div>
+      {/if}
+      <p class="foot">Статьи с wiki.nova-rp.com. Программа сверяет их с сайтом раз в сутки.{#if wiki.status === 'loading'}{' '}Сейчас проверяем…{/if}</p>
     {/if}
   </div>
 </div>
@@ -155,99 +228,151 @@
 {/if}
 
 <style>
-  .wiki { flex: 1; min-height: 0; display: flex; }
-  .side { width: 260px; flex-shrink: 0; display: flex; flex-direction: column; border-right: 1px solid var(--border); min-height: 0; }
-  .find { display: flex; align-items: center; gap: 8px; margin: 10px; height: 38px; padding: 0 10px; border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text-muted); }
-  .find input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; font-size: 13px; }
-  .list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 10px; display: flex; flex-direction: column; gap: 1px; }
-  .cat, .doc { flex-shrink: 0; display: flex; align-items: center; gap: 9px; width: 100%; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); text-align: left; cursor: pointer; font: inherit; }
-  .cat { min-height: 34px; padding: 0 10px; font-size: 13px; font-weight: 700; }
-  .cat.top { margin-bottom: 4px; }
-  .cat b { margin-left: auto; font-size: 11.5px; color: var(--text-muted); font-weight: 700; }
-  .chev { flex-shrink: 0; color: var(--text-muted); transition: transform 0.15s; }
-  .chev.up { transform: rotate(90deg); }
-  .doc { min-height: 30px; padding: 6px 10px 6px 29px; font-size: 12.5px; font-weight: 600; color: var(--text-dim); line-height: 1.3; }
-  .cat:hover, .doc:hover { background: var(--surface-2); }
-  .on { background: var(--accent-tint); color: var(--accent-soft); }
+  /* Цвета и шрифты — с wiki.nova-rp.com (тёмная тема) */
+  .nw {
+    --w-card: rgba(20, 20, 20, 0.94); --w-muted: #1f1f1f; --w-mf: #8a8a8a; --w-line: rgba(255, 255, 255, 0.06);
+    --w-y: #ffc300; --w-yf: #1c1917; --w-y2: #ffd23f;
+    --w-body: 'Geologica', 'Segoe UI', sans-serif; --w-display: 'Montserrat W', 'Montserrat', Arial, sans-serif;
+    flex: 1; min-height: 0; display: flex; flex-direction: column; font-family: var(--w-body); color: #fff; font-size: 14.5px;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
 
-  .content { flex: 1; min-width: 0; overflow-y: auto; padding: 0 28px 28px; }
+  .bar { flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
+  .back { width: 34px; height: 34px; flex-shrink: 0; display: grid; place-items: center; border: 0; border-radius: 999px; background: var(--w-muted); }
+  .back:hover { background: #2a2a2a; }
+  .crumbs { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--w-mf); white-space: nowrap; overflow: hidden; }
+  .crumbs button { border: 0; background: none; padding: 0; color: var(--w-mf); }
+  .crumbs button:hover { color: #fff; }
+  .crumbs i { font-style: normal; opacity: 0.5; }
+  .crumbs span { color: #fff; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  .search { flex-shrink: 0; width: 230px; height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 999px; background: var(--w-muted); color: var(--w-mf); }
+  .search:focus-within { box-shadow: inset 0 0 0 1.5px var(--w-y); }
+  .search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: #fff; font: inherit; font-size: 13.5px; }
 
-  .art { max-width: 760px; margin: 0 auto; padding-top: 22px; color: var(--text-dim); font-size: 14px; line-height: 1.6; }
-  .cover { margin: 0 0 18px; border-radius: 14px; overflow: hidden; height: 150px; background: var(--surface-2); }
-  .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .sec { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: var(--accent); }
-  .lbl { padding: 2px 8px; border-radius: 6px; background: var(--surface-2); color: var(--text-dim); font-weight: 600; font-size: 11.5px; }
-  .art h1 { margin: 6px 0 0; font-family: 'NovaWord', var(--font); font-style: italic; font-weight: 900; font-size: 36px; line-height: 1.05; color: var(--text); }
-  .lead { margin: 12px 0 0; font-size: 15.5px; line-height: 1.55; color: var(--text); }
-  .art h2 { margin: 30px 0 10px; font-size: 20px; line-height: 1.25; color: var(--text); }
-  .art h3 { margin: 22px 0 8px; font-size: 16px; color: var(--text); }
-  .art p { margin: 0 0 10px; }
-  .art b { color: var(--text); }
-  .art a { color: var(--accent-soft); text-decoration: underline; text-underline-offset: 2px; }
-  .art ul, .art ol { margin: 0 0 12px; padding-left: 22px; }
-  .art li { margin: 3px 0; }
-  .facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 6px; }
-  .facts div { padding: 9px 14px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
-  .facts dt { font-size: 11.5px; color: var(--text-muted); }
-  .facts dd { margin: 2px 0 0; font-weight: 800; color: var(--text); font-size: 14px; }
-  .howto h2 { margin-top: 22px; }
-  .howto ol { counter-reset: s; list-style: none; padding: 0; }
-  .howto li { counter-increment: s; position: relative; padding: 6px 0 6px 38px; }
-  .howto li::before { content: counter(s); position: absolute; left: 0; top: 5px; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--accent-tint); color: var(--accent-soft); font-weight: 800; font-size: 12.5px; }
-  .step { display: flex; gap: 14px; margin: 16px 0 8px; }
-  .step .n { flex-shrink: 0; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--accent); color: #141414; font-weight: 900; font-size: 14px; }
-  .step h4 { margin: 3px 0 4px; font-size: 15px; color: var(--text); }
-  .step p { margin: 0; }
-  figure { margin: 12px 0 16px; }
-  .pic { display: block; width: 100%; padding: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface-2); cursor: zoom-in; }
-  .pic img { display: block; width: 100%; height: auto; max-height: 400px; object-fit: contain; }
-  figcaption { margin-top: 6px; font-size: 12.5px; color: var(--text-muted); }
-  .tbl { overflow-x: auto; margin: 10px 0 16px; border: 1px solid var(--border); border-radius: 12px; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th { text-align: left; padding: 9px 12px; background: var(--surface-2); color: var(--text); font-weight: 700; }
-  td { padding: 8px 12px; border-top: 1px solid var(--border); }
-  .faq details { border: 1px solid var(--border); border-radius: 12px; margin: 8px 0; background: var(--surface); }
-  .faq summary { padding: 12px 14px; cursor: pointer; font-weight: 700; color: var(--text); }
-  .faq details p { padding: 0 14px 12px; margin: 0; }
-  .note { display: flex; gap: 12px; margin: 14px 0; padding: 12px 14px; border-radius: 12px; background: var(--accent-tint); color: var(--text); }
-  .note :global(svg) { flex-shrink: 0; color: var(--accent); margin-top: 2px; }
-  .note p { margin: 0; }
-  .route { list-style: none; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .route li { margin: 0; padding: 6px 12px; border-radius: 999px; background: var(--surface-2); font-weight: 600; color: var(--text); font-size: 13px; }
-  .route li + li::before { content: '→'; margin: 0 8px 0 -2px; color: var(--text-muted); }
-  .src { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 32px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 12.5px; color: var(--text-muted); }
-  .ghost { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); font: inherit; font-weight: 700; font-size: 12.5px; cursor: pointer; }
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 18px; display: flex; flex-direction: column; gap: 12px; }
 
-  .count { margin: 18px 0 10px; color: var(--text-muted); font-size: 13px; }
-  .hits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-width: 760px; }
-  .hits button { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 11px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); text-align: left; cursor: pointer; font: inherit; }
-  .hits button:hover { border-color: var(--border-strong); background: var(--surface-2); }
-  .hits small { font-size: 11.5px; color: var(--accent); font-weight: 700; }
-  .hits b { font-size: 14px; }
-  .hits span { font-size: 12.5px; color: var(--text-dim); line-height: 1.45; }
+  /* Шапка статьи */
+  .hero { position: relative; flex-shrink: 0; overflow: hidden; border-radius: 24px; background: var(--w-card); }
+  .bg { position: absolute; inset: 0 0 0 auto; width: 64%; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.6) 25%, #000 55%); mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.6) 25%, #000 55%); }
+  .bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 40%; opacity: 0.55; }
+  .panel { position: relative; z-index: 1; max-width: 560px; padding: 30px 32px; }
+  .labels { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+  .label { border: 0; border-radius: 6px; padding: 3px 8px; background: var(--w-muted); color: var(--w-mf); font-size: 11px; font-weight: 600; }
+  .label.y { background: var(--w-y); color: var(--w-yf); }
+  .title { margin: 0; font-family: var(--w-display); font-weight: 800; font-size: clamp(30px, 5.2vw, 48px); line-height: 1; letter-spacing: 0.01em; text-transform: uppercase; overflow-wrap: anywhere; }
+  .lead { margin: 12px 0 0; color: var(--w-mf); font-size: 14.5px; line-height: 1.6; font-weight: 500; }
+  .hfacts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin: 18px 0 0; }
+  .hfacts div { padding: 4px 0; }
+  .hfacts dt { color: var(--w-mf); font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+  .hfacts dd { margin: 4px 0 0; font-size: 17px; font-weight: 600; line-height: 1.25; }
+  .how { margin: 20px 0 0; font-size: 16px; font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+  .chips li { display: inline-flex; align-items: center; gap: 8px; border-radius: 18px; background: var(--w-muted); padding: 7px 13px 7px 8px; font-size: 12.5px; font-weight: 500; line-height: 1.35; }
+  .chips span { display: grid; place-items: center; width: 20px; height: 20px; flex-shrink: 0; border-radius: 999px; background: var(--w-y); color: var(--w-yf); font-size: 11px; font-weight: 700; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+  .pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 42px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--w-muted); color: rgba(255, 255, 255, 0.8); font-size: 13.5px; font-weight: 600; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; transition: background-color 0.16s, color 0.16s; }
+  .pill:hover { background: #2a2a2a; color: #fff; }
+  .pill.yellow { background: var(--w-y); color: var(--w-yf); }
+  .pill.yellow:hover { background: var(--w-y2); }
 
-  .over { padding-top: 20px; }
-  .first { display: flex; flex-direction: column; gap: 4px; width: 100%; margin-bottom: 18px; padding: 18px 20px; border-radius: 14px; border: 1px solid rgba(255, 195, 0, 0.35); background: linear-gradient(90deg, rgba(255, 195, 0, 0.12), rgba(255, 195, 0, 0.02)); color: var(--text); text-align: left; cursor: pointer; font: inherit; }
-  .first small { font-size: 12px; font-weight: 700; color: var(--accent); }
-  .first b { font-size: 19px; }
-  .first span { font-size: 13px; color: var(--text-dim); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
-  .card { padding: 14px 10px 10px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); display: flex; flex-direction: column; }
-  .card h3 { display: flex; align-items: baseline; justify-content: space-between; margin: 0 6px 6px; font-size: 14.5px; color: var(--text); }
-  .card h3 small { font-size: 12px; color: var(--text-muted); font-weight: 700; }
-  .card button { padding: 6px; border: 0; border-radius: 8px; background: none; color: var(--text-dim); text-align: left; font: inherit; font-size: 13px; cursor: pointer; }
-  .card button:hover { background: var(--surface-2); color: var(--text); }
-  .card .more { color: var(--accent-soft); font-weight: 700; }
-  .meta { margin: 18px 0 0; font-size: 12.5px; color: var(--text-muted); }
+  /* Вкладки: статьи раздела / разделы вики */
+  .tabs { flex-shrink: 0; display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: #1b1b1b; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs.wrap { flex-wrap: wrap; border-radius: 22px; }
+  .tabs button { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; padding: 9px 15px; background: none; color: #dedede; font-size: 12.5px; font-weight: 600; white-space: nowrap; transition: background-color 0.16s; }
+  .tabs button:hover { background: rgba(255, 255, 255, 0.06); }
+  .tabs button.on { background: var(--w-y); color: #1b1b1b; }
+  .tabs em { font-style: normal; border-radius: 999px; background: #262626; padding: 2px 7px; color: var(--w-mf); font-size: 11px; }
+  .tabs button.on em { background: rgba(0, 0, 0, 0.12); color: #1b1b1b; }
 
-  .state { max-width: 420px; margin: 80px auto; text-align: center; color: var(--text-dim); display: flex; flex-direction: column; align-items: center; gap: 6px; }
-  .state h2 { margin: 8px 0 0; font-size: 18px; color: var(--text); }
-  .state p { margin: 0 0 12px; font-size: 13px; line-height: 1.5; }
-  .spin { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--surface-3); border-top-color: var(--accent); animation: r 0.9s linear infinite; }
+  /* Текст статьи */
+  .main { flex-shrink: 0; border-radius: 24px; background: var(--w-card); padding: 28px 32px; line-height: 1.65; color: rgba(255, 255, 255, 0.86); }
+  .main > :first-child { margin-top: 0; }
+  .main h2 { margin: 40px 0 12px; padding-top: 34px; border-top: 1px solid var(--w-line); font-size: 24px; font-weight: 500; line-height: 1.2; color: #fff; }
+  .main h2:first-child { padding-top: 0; border-top: 0; }
+  .main h3 { margin: 26px 0 8px; font-size: 17px; font-weight: 600; line-height: 1.35; color: #fff; }
+  .main p { margin: 10px 0; }
+  .main b { color: #fff; font-weight: 600; }
+  .main a { color: var(--w-y); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .ul { margin: 12px 0; padding: 0; list-style: none; }
+  .ul li { position: relative; margin: 7px 0; padding-left: 20px; }
+  .ul li::before { content: ''; position: absolute; left: 2px; top: 0.68em; width: 6px; height: 6px; border-radius: 2px; background: var(--w-y); }
+  .ol { margin: 12px 0; padding-left: 22px; }
+  .ol li { margin: 6px 0; padding-left: 3px; }
+  .ol li::marker { color: var(--w-y); font-weight: 600; }
+  .step { position: relative; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 18px; padding-bottom: 20px; margin-top: 14px; }
+  .step::before { content: ''; position: absolute; left: 17px; top: 44px; bottom: 4px; width: 2px; background: var(--w-line); }
+  .num { width: 36px; height: 36px; border-radius: 999px; display: grid; place-items: center; background: var(--w-muted); color: var(--w-y); font-weight: 700; }
+  .sb h3 { margin: 6px 0 4px; }
+  .sb p { margin: 0 0 6px; }
+  figure { margin: 18px 0; }
+  .pic { display: block; margin: 0 auto; padding: 0; max-width: 100%; border: 1px solid var(--w-line); border-radius: 12px; overflow: hidden; background: var(--w-muted); cursor: zoom-in; }
+  .pic img { display: block; max-width: 100%; max-height: 420px; height: auto; object-fit: contain; }
+  figcaption { margin-top: 8px; text-align: center; color: var(--w-mf); font-size: 12.5px; }
+  .tbl { margin: 18px 0; overflow-x: auto; border: 1px solid var(--w-line); border-radius: 14px; background: #141414; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; }
+  th { text-align: left; padding: 10px 14px; background: var(--w-muted); color: var(--w-mf); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  td { padding: 10px 14px; vertical-align: top; border-top: 1px solid var(--w-line); }
+  th + th, td + td { border-left: 1px solid var(--w-line); }
+  tbody tr:hover { background: rgba(255, 255, 255, 0.03); }
+  .faq { margin: 18px 0; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 20px; overflow: hidden; background: rgba(255, 255, 255, 0.03); }
+  .faq details + details { border-top: 1px solid rgba(255, 255, 255, 0.07); }
+  .faq details:hover, .faq details[open] { background: rgba(255, 255, 255, 0.03); }
+  .faq summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; list-style: none; cursor: pointer; font-weight: 600; color: #fff; line-height: 1.4; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .chev { flex-shrink: 0; width: 28px; height: 28px; border-radius: 999px; background: rgba(255, 255, 255, 0.08) no-repeat center / 14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); transition: transform 0.24s, background-color 0.16s; }
+  .faq details[open] .chev { transform: rotate(180deg); background-color: var(--w-y); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+  .faq details p { margin: 0; padding: 0 64px 18px 20px; color: var(--w-mf); }
+  .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin: 16px 0; }
+  .facts div { border-radius: 10px; background: var(--w-muted); padding: 10px 14px; }
+  .facts dt { color: var(--w-mf); font-size: 12px; }
+  .facts dd { margin: 2px 0 0; font-weight: 600; color: #fff; }
+  blockquote { margin: 20px 0; padding: 2px 0 2px 16px; border-left: 2px solid var(--w-y); color: #fff; }
+  blockquote.accent { padding: 14px 18px; border-radius: 0 12px 12px 0; background: color-mix(in srgb, var(--w-y) 9%, #141414); }
+  blockquote p { margin: 0; }
+  .route { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0; padding: 0; list-style: none; }
+  .route li { border-radius: 999px; padding: 4px 12px; background: var(--w-muted); font-size: 13px; font-weight: 600; color: #fff; }
+  .route li:not(:last-child)::after { content: '›'; margin-left: 12px; color: var(--w-mf); }
+  .route li.target { background: var(--w-y); color: var(--w-yf); }
+
+  /* Соседние статьи, поиск */
+  .pn { flex-shrink: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .sib { display: flex; flex-direction: column; gap: 4px; padding: 15px 20px; border: 0; border-radius: 20px; background: #1a1a1a; text-align: left; transition: background-color 0.16s; }
+  .sib:hover { background: #222; }
+  .sib.right { text-align: right; }
+  .sib small { color: var(--w-mf); font-size: 12px; }
+  .sib b { font-size: 15px; font-weight: 600; }
+  .sib span { color: var(--w-mf); font-size: 13px; line-height: 1.5; }
+  .list .sib small { color: var(--w-y); font-weight: 600; }
+  .count { margin: 4px 4px 0; color: var(--w-mf); font-size: 13px; }
+
+  /* Обзор */
+  .intro .panel { max-width: 620px; }
+  .nextcard { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin-top: 20px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--w-y) 70%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--w-y) 8%, transparent); text-align: left; }
+  .nextcard small { display: block; color: var(--w-mf); font-size: 11px; }
+  .nextcard b { font-size: 15px; font-weight: 600; }
+  .nextcard em { flex-shrink: 0; border-radius: 999px; background: var(--w-y); padding: 5px 12px; color: var(--w-yf); font-style: normal; font-size: 12px; font-weight: 700; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+  .card { display: flex; flex-direction: column; gap: 6px; padding: 8px 8px 16px; border: 0; border-radius: 20px; background: var(--w-card); text-align: left; transition: background-color 0.16s; }
+  .card:hover { background: #1c1c1c; }
+  .card:hover .cov img { transform: scale(1.04); }
+  .cov { display: block; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: var(--w-muted); margin-bottom: 6px; }
+  .cov img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.3s; }
+  .card b { padding: 0 8px; font-size: 15px; font-weight: 600; line-height: 1.3; }
+  .ex { padding: 0 8px; color: var(--w-mf); font-size: 12.5px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .foot { margin: 2px 4px 0; color: var(--w-mf); font-size: 12px; }
+
+  .state { margin: 70px auto; max-width: 380px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .state h2 { margin: 6px 0 0; font-size: 18px; }
+  .state p { margin: 0 0 10px; color: var(--w-mf); font-size: 13px; line-height: 1.5; }
+  .spin { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--w-muted); border-top-color: var(--w-y); animation: r 0.9s linear infinite; }
   @keyframes r { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } .chev { transition: none; } }
 
-  .zoom { position: fixed; inset: 0; z-index: 100; background: rgba(0, 0, 0, 0.86); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 30px; cursor: zoom-out; }
-  .zoom img { max-width: 100%; max-height: calc(100% - 40px); border-radius: 10px; }
+  .zoom { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 30px; background: rgba(0, 0, 0, 0.88); cursor: zoom-out; }
+  .zoom img { max-width: 100%; max-height: calc(100% - 40px); border-radius: 12px; }
   .zoom p { margin: 0; color: #ddd; font-size: 13px; }
+
+  button:focus-visible { outline: 2px solid var(--w-y); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } .chev, .cov img, .pill, .tabs button { transition: none; } }
 </style>
