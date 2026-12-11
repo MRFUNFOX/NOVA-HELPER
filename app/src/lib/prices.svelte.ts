@@ -8,7 +8,7 @@
 import { app } from './state.svelte';
 import { backend } from './backend';
 import { BUYER_LIMIT, type Pin } from './pins';
-import { buyerKey, buyerPin, nextCheckIn, PRICES_URL, rowsOf, type PricesFile, type Row } from './prices';
+import { buyerKey, buyerPin, nextCheckIn, PRICES_URL, rowsOf, timeLabel, type PricesFile, type Row } from './prices';
 import { reportError, used } from './stats';
 
 const read = <T,>(key: string, fallback: T): T => {
@@ -60,6 +60,7 @@ class Prices {
     if (this.running) return;
     this.running = true;
     this.unlockAudioOnGesture();
+    this.keepAwake();
     this.ticker = setInterval(() => (this.now = Date.now()), 30e3);
     // Гайд: третий шаг — игрок открыл редактор окон
     void backend.on('pins-editor', (open) => { if (open && this.running && !this.guide.editor) this.setGuide({ editor: true }); });
@@ -78,9 +79,24 @@ class Prices {
     void this.tick();
   }
 
+  /**
+   * Окно программы почти всё время скрыто (в трее, за игрой). Через ~5 минут скрытия WebView2 замораживает
+   * страницу целиком — цены переставали скачиваться, и окна скупщика в игре «зависали» со старым временем
+   * (после включения компьютера и перезапуска, 11.12.2026). Страницу с незавершённой блокировкой Web Locks
+   * браузер не замораживает — держим такую, пока цены нужны.
+   */
+  private keepAwake() {
+    try {
+      void navigator.locks?.request('nova-prices-awake', () => new Promise<void>((done) => { this.release = done; }));
+    } catch { /* старый WebView2 без Web Locks — останется как было */ }
+  }
+  private release: (() => void) | undefined;
+
   /** Выключить (режим разработчика выключен): убрать окна скупщика с экрана */
   async stop() {
     this.running = false;
+    this.release?.();
+    this.release = undefined;
     clearTimeout(this.timer);
     clearInterval(this.ticker);
     if (app.pins.some((p) => p.kind === 'buyer')) {
@@ -132,6 +148,14 @@ class Prices {
     } finally {
       this.loading = false;
     }
+  }
+
+  /** Кнопка «Обновить»: проверить цены сейчас и заново отдать окна скупщика в игру (на случай, если они «зависли») */
+  async check() {
+    await this.fetchNow(true);
+    await this.refresh();
+    if (app.pins.some((p) => p.kind === 'buyer')) await backend.pinsSet(app.pins).catch(() => {});
+    if (!this.error) app.notify(this.file ? `Цены проверены: на ${timeLabel(this.file.time)} МСК` : 'Цены проверены', 'ok');
   }
 
   /** Раздел открыли — подтянуть цены, если устарели */

@@ -62,6 +62,7 @@
         {:else if !file}{prices.error || 'Цены ещё не загружены'}
         {:else if fresh}Цены на {timeLabel(file.time)} МСК · следующие около {nextLabel}
         {:else}Цены на {timeLabel(file.time)} МСК · жду новые{prices.error ? ` (${prices.error})` : '…'}{/if}
+        <button class="upd" onclick={() => prices.check()} disabled={prices.loading} title="Проверить цены и время сейчас"><span class:spin={prices.loading}><Icon name="refresh" size={13} /></span>Обновить</button>
       </p>
     </div>
     <div class="segmented" role="radiogroup" aria-label="Какие скупщики">
@@ -173,7 +174,12 @@
   .crumbs .here { color: var(--text-dim); }
   .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   h1 { margin: 0 0 4px; font-size: var(--fs-2xl); font-weight: 800; letter-spacing: -0.01em; }
-  .status { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-xs); color: var(--text-dim); }
+  .status { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-xs); color: var(--text-dim); flex-wrap: wrap; }
+  .upd { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
+  .upd:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .upd:disabled { opacity: 0.6; cursor: default; }
+  .upd .spin { display: inline-flex; animation: upd-spin 0.9s linear infinite; }
+  @keyframes upd-spin { to { transform: rotate(360deg); } }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 3px var(--success-tint); flex-shrink: 0; }
   .dot.stale { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-tint); }
   .dot.bad { background: var(--danger-line); box-shadow: 0 0 0 3px var(--danger-tint); }
