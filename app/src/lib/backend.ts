@@ -45,8 +45,7 @@ export type AskState =
   /** free — «нажал и говори»: клавишу «отпустили» сразу, слушаем до тишины (ask.rs) */
   | { stage: 'listen'; free?: boolean }
   | { stage: 'think'; q: string; step?: 'plan' | 'answer' | 'check' }
-  /** img и gps — только у ответов по вики: картинка к ответу и путь к метке в телефоне */
-  | { stage: 'answer'; q: string; parts: { t: 'text' | 'bold'; v: string }[]; refs: { num: string; doc: string }[]; img?: string; gps?: string[] }
+  | { stage: 'answer'; q: string; parts: { t: 'text' | 'bold'; v: string }[]; refs: { num: string; doc: string }[] }
   | { stage: 'error'; error: string; q?: string };
 export interface AskInfo { layout: AskLayout; show: number; on: boolean; menuKey: string; key: string; menu: boolean; state?: AskState | null }
 
@@ -500,10 +499,7 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
       (window as unknown as { __nhLastPrompt?: string; __nhLastSize?: number }).__nhLastPrompt = user;
       (window as unknown as { __nhLastSize?: number }).__nhLastSize = msgs.reduce((n, m) => n + m.content.length, 0);
       const num = (re: RegExp) => user.split('\n\n').find((b) => re.test(b))?.match(/^\[S(\d+)\]/)?.[1] ?? '1';
-      const w1 = user.includes('Фрагменты вики NOVA') ? user.match(/\[S1\] [^\n]*› ([^\n]+)\n([^\n]+)/) : null;
-      const text = w1
-        ? `**${w1[1]}** — ${(w1[2] ?? '').split('. ').slice(1, 4).join('. ')} [S1]. Подробности — в вики [S2].`
-        : user.includes('Довод игрока')
+      const text = user.includes('Довод игрока')
         ? `**Вы правы.** Бронежилет — спецсредство, а не оружие [S${num(/спец средствам относятся/)}]. Правило о скрытом ношении говорит только об оружии [S${num(/скрытое ношение оружия/)}]. Для спецсредств запрещён только государственный образец [S${num(/государственного образца разрешены/)}]. Значит, гражданский бронежилет носить открыто можно, и ст. 12.8 ч. 2 здесь не применяется. Мой прошлый ответ был неверным.\nИТОГ: {"agree": true, "refs": "ст. 4 ч. 1, ст. 11, ст. 15 ч. 1", "note": "Бронежилет — спецсредство, а не оружие (ст. 4 ч. 1 закона об обороте оружия). Правило о скрытом ношении (ст. 15 ч. 1) касается только оружия; гражданский бронежилет носить открыто не запрещено, запрещён только государственный образец (ст. 11, ст. 12.8.1 УК).", "keywords": ["бронежилет", "бронник", "броня"]}`
         : user.includes('[N1]') && /бронежилет|бронник/i.test(user)
           ? `**Нет, не так.** Гражданский бронежилет носить открыто можно [N1]: это спецсредство, а не оружие [S${num(/спец средствам относятся/)}], а запрет есть только для государственного образца [S${num(/государственного образца разрешены/)}].`

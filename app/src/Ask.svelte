@@ -98,8 +98,7 @@
     }).then((u) => offs.push(u));
     // Проверка в браузере: ask.html?answer / ?listen / ?think / ?error (&menu)
     untrack(() => {
-    if (params.has('wikianswer')) set({ stage: 'answer', q: 'Где работа фермера?', parts: [{ t: 'text', v: 'Ферм две, обе по центральной трассе в сторону Палето-Бэй — перед городом слева. Путь проложит телефон.' }], refs: [{ num: 'Вики', doc: 'Фермер › Как устроиться' }], gps: ['K', 'GPS', 'Работы', 'Фермер (1/2)'], img: 'https://s3.grandroleplay.ru/grand-assets/wiki/articles/2026/11/Ij0qyX3B4X0ytpGIcpo5oSgMXtdRFryOEIygpgRD.webp' });
-    else if (params.has('answer')) set({ stage: 'answer', q: 'Человек навёл на меня оружие, я его убил. Это DM?', parts: [{ t: 'bold', v: 'Не DM.' }, { t: 'text', v: ' Прицеливание оружием — весомая IC-причина для убийства.' }], refs: [{ num: '4.1', doc: 'Общие правила проекта' }] });
+    if (params.has('answer')) set({ stage: 'answer', q: 'Человек навёл на меня оружие, я его убил. Это DM?', parts: [{ t: 'bold', v: 'Не DM.' }, { t: 'text', v: ' Прицеливание оружием — весомая IC-причина для убийства.' }], refs: [{ num: '4.1', doc: 'Общие правила проекта' }] });
     else if (params.has('listen')) set({ stage: 'listen', free: params.has('free') });
     else if (params.has('think')) set({ stage: 'think', q: 'Человек навёл на меня оружие, я его убил. Это DM?', step: 'answer' });
     else if (params.has('error')) set({ stage: 'error', error: 'Помощник не подключён — подключи его в программе' });
@@ -158,12 +157,6 @@
     {:else if view.stage === 'answer'}
       <p class="q"><Icon name="mic" size={14} /><span>{view.q}</span></p>
       <p class="a">{#each view.parts as p, i (i)}{#if p.t === 'bold'}<b>{p.v}</b>{:else}{p.v}{/if}{/each}</p>
-      {#if view.gps}
-        <div class="gps"><Icon name="route" size={13} /><b>Метка:</b>{#each view.gps as st, i (i)}{#if i}<span class="arr">›</span>{/if}<span class="st" class:key={i === 0}>{st}</span>{/each}</div>
-      {/if}
-      {#if view.img}
-        <img class="pic" src={view.img} alt="" decoding="async" onerror={(e) => ((e.currentTarget as HTMLElement).hidden = true)} />
-      {/if}
       {#if view.refs.length}
         <div class="refs">{#each view.refs as r (r.num + r.doc)}<span class="ref"><span class="badge">{r.num}</span><span class="doc">{r.doc}</span></span>{/each}</div>
       {/if}
@@ -204,13 +197,6 @@
   .ref { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
   .badge { flex-shrink: 0; padding: 1px 7px; border-radius: 5px; background: rgba(255, 195, 0, 0.25); color: var(--accent-soft); font-weight: 800; font-size: 0.86em; }
   .doc { font-size: 0.82em; color: rgba(255, 255, 255, 0.72); font-weight: 600; }
-  .gps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 0.6em; padding: 0.4em 0.6em; border-radius: 8px; background: rgba(255, 195, 0, 0.1); border: 1px solid rgba(255, 195, 0, 0.3); font-size: 0.82em; }
-  .gps :global(svg) { color: var(--accent); flex-shrink: 0; }
-  .gps b { color: var(--accent-soft); margin-right: 2px; }
-  .gps .st { padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); font-weight: 700; }
-  .gps .st.key { background: var(--accent); color: #111; }
-  .gps .arr { color: rgba(255, 255, 255, 0.5); }
-  .pic { display: block; width: 100%; max-height: 9em; margin-top: 0.6em; border-radius: 8px; object-fit: cover; background: rgba(255, 255, 255, 0.04); }
   .err { display: flex; gap: 8px; align-items: flex-start; font-size: 0.9em; line-height: 1.4; }
   .err :global(svg) { flex-shrink: 0; margin-top: 1px; color: var(--orange); }
   .timer { height: 3px; margin-top: 0.75em; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }

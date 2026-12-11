@@ -481,13 +481,6 @@ class AppState {
     }
   }
 
-  /** Открыть страницу вики (ссылка в ответе ИИ-помощника): в Центре — раздел «Вики», в игре — окно вики (его ловит GameMenu) */
-  wikiTarget = $state('');
-  openWiki(route: string) {
-    if (this.center) this.view = { kind: 'wiki', article: route || undefined };
-    else this.wikiTarget = route || ' ';
-  }
-
   open(docId: string, focus?: string) {
     if (this.view.kind !== 'doc' || this.view.docId !== docId) this.filter = 'all';
     const d = this.doc(docId);

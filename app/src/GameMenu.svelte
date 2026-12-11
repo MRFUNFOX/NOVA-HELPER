@@ -58,12 +58,6 @@
 
   /** Открытая статья в окне «Вики» */
   let wikiArticle = $state('');
-  // Ссылка на вики из ответа помощника — открыть окно вики на этой странице
-  $effect(() => {
-    const r = app.wikiTarget;
-    if (!r) return;
-    untrack(() => { wikiArticle = r.trim(); app.wikiTarget = ''; if (!isOpen('wiki')) gm.toggle('wiki'); });
-  });
 
   // ── Кнопки меню ──
   /** Пункт выпадающего списка. soon — показан для примера, ещё не сделан */
@@ -209,7 +203,7 @@
   function closeUpdateNews(wiki: boolean) {
     markNewsSeen(); newsUnseen = false;
     track('news', { id: NEWS_ID, wiki: wiki ? 1 : 0, where: 'game' });
-    if (wiki) { ai.setScope('wiki'); if (app.aiEnabled && !isOpen('ai')) gm.toggle('ai'); }
+    if (wiki && !isOpen('wiki')) gm.toggle('wiki');
   }
 </script>
 
