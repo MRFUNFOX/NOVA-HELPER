@@ -94,6 +94,11 @@
 <section class="gw" bind:this={sec} {style} aria-label={title} onpointerdown={() => (gm.top = id)}>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <header onpointerdown={dragStart} onpointermove={dragMove} onpointerup={dragEnd} onpointercancel={dragEnd} ondblclick={home}>
+    <!-- Узор из значка окна, как фоновые узоры на плитках вики: еле заметный, тает к заголовку -->
+    <svg class="pat" aria-hidden="true">
+      <defs><pattern id="gwp-{id}" width="34" height="34" patternUnits="userSpaceOnUse" patternTransform="rotate(-14)"><g transform="translate(8 8)"><Icon name={icon} size={18} /></g></pattern></defs>
+      <rect width="100%" height="100%" fill="url(#gwp-{id})" />
+    </svg>
     <Icon name={icon} size={17} />
     <h2>{title}</h2>
     {#if badge}<span class="xb" title="Функция в разработке: может меняться">{badge}</span><span class="fill"></span>{/if}
@@ -120,7 +125,11 @@
 <style>
   .gw { pointer-events: auto; display: flex; flex-direction: column; box-sizing: border-box; max-height: 100%; border-radius: var(--radius-lg); background: var(--bg); border: 1px solid var(--border); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5); overflow: hidden; color: var(--text); }
   header { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--border); flex-shrink: 0; cursor: grab; user-select: none; touch-action: none; }
-  header > :global(svg) { color: var(--accent); flex-shrink: 0; }
+  header { position: relative; }
+  header > :global(svg:not(.pat)) { color: var(--accent); flex-shrink: 0; position: relative; }
+  header > :global(:not(.pat)) { position: relative; }
+  .pat { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; color: #fff; opacity: 0.09;
+    -webkit-mask-image: linear-gradient(90deg, transparent 18%, rgb(0 0 0 / 0.5) 45%, #000 80%); mask-image: linear-gradient(90deg, transparent 18%, rgb(0 0 0 / 0.5) 45%, #000 80%); }
   .xb { padding: 3px 7px; border-radius: 6px; font-size: 11px; font-weight: 800; background: var(--accent); color: var(--on-accent); white-space: nowrap; flex-shrink: 0; }
   .fill { flex: 1; }
   h2:has(+ .xb) { flex: 0 1 auto; }
