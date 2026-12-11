@@ -319,6 +319,21 @@ pub fn run() {
             let minimized = std::env::args().any(|a| a == "--minimized");
             if minimized && s.first_run_done {
                 overlay::show_hint(&handle);
+            } else if game::running_window().is_some() {
+                // Игра уже открыта (обновились во время игры, поставили программу поверх игры): игру не трогаем —
+                // Центр ждёт за ней, а сверху короткая строка, что программа работает
+                overlay::show_main_quiet(&handle);
+                overlay::show_hint(&handle);
+                let h = handle.clone();
+                let (text, first) = if s.first_run_done {
+                    (format!("NOVA HELPER запущен · меню в игре — {}", s.hotkey), false)
+                } else {
+                    ("NOVA HELPER установлен · сверните игру, чтобы его настроить".to_string(), true)
+                };
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(3));
+                    notice::show(&h, &text, None, "check", if first { 12 } else { 8 });
+                });
             } else {
                 overlay::show_main(&handle);
             }

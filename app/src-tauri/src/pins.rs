@@ -119,6 +119,11 @@ pub fn raise_window(w: &WebviewWindow) {
 /// Игра при возврате фокуса может встать выше них (особенно если её окно само «поверх всех») —
 /// так закреплённые окна пропадали после закрытия меню и были видны только в редакторе (10.12.2026).
 pub fn raise_overlays(app: &AppHandle) {
+    // Игра на весь экран (эксклюзивный режим): окна поверх неё не видны, а «поднятие» окна поверх
+    // такой игры может выбить её из полноэкранного режима
+    if crate::game::fullscreen() {
+        return;
+    }
     for label in [LABEL, "hint"] {
         if let Some(w) = app.get_webview_window(label).filter(|w| w.is_visible().unwrap_or(false)) {
             win::raise(hwnd_of(&w));

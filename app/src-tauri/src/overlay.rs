@@ -25,6 +25,14 @@ mod win {
         unsafe { GetForegroundWindow().0 as isize }
     }
 
+    /// Показать окно, не забирая фокус (игра остаётся активной)
+    pub fn show_no_activate(h: isize) {
+        use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
+        unsafe {
+            let _ = ShowWindow(HWND(h as *mut core::ffi::c_void), SW_SHOWNOACTIVATE);
+        }
+    }
+
     pub fn activate(h: isize) {
         if h == 0 {
             return;
@@ -44,6 +52,7 @@ mod win {
         0
     }
     pub fn activate(_h: isize) {}
+    pub fn show_no_activate(_h: isize) {}
 }
 
 fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
@@ -120,6 +129,16 @@ pub fn show_main(app: &AppHandle) {
     } else {
         hide_hint(app);
     }
+}
+
+/// Программа запустилась сама, пока игрок в игре (после обновления, первый запуск из установщика):
+/// Центр открываем ЗА игрой — без захвата фокуса и не поверх всех. Иначе `set_focus` у tao, когда Windows
+/// не отдаёт фокус, жмёт за игрока Alt (SendInput) и выдёргивает игру — она зависала или вылетала.
+pub fn show_main_quiet(app: &AppHandle) {
+    let Some(win) = main_window(app) else { return };
+    let _ = win.set_always_on_top(false);
+    win::show_no_activate(win.hwnd_raw());
+    let _ = win.emit("overlay-shown", ());
 }
 
 pub fn hide_main(app: &AppHandle) {

@@ -228,7 +228,9 @@ pub fn watch(app: AppHandle) {
 /// Игрок вошёл в игру или вышел из неё: поверх ли программа, видны ли окна и подсказка
 fn apply(app: &AppHandle) {
     let game = in_game();
-    if let Some(m) = app.get_webview_window("main") {
+    // Открытый Центр не выталкиваем поверх игры, когда игрок в неё вернулся: «поверх всех» он станет,
+    // когда игрок сам его откроет (show_main). Иначе окно, открытое за игрой, вылезало бы на неё
+    if let Some(m) = app.get_webview_window("main").filter(|m| !(game && m.is_visible().unwrap_or(false))) {
         let _ = m.set_always_on_top(game || !aware(app));
     }
     // Ушли из игры — меню поверх игры прячем; закреплённое вернётся, когда игрок вернётся
