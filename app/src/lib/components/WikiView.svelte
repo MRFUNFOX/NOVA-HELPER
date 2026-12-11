@@ -6,6 +6,10 @@
   import { wiki, wikiId, type Article, type Block, type Run } from '../wiki.svelte';
   import { backend } from '../backend';
   import { used } from '../stats';
+  import { catalog, searchCatalog } from '../catalog.svelte';
+  import WikiCatalog from './wiki/WikiCatalog.svelte';
+  import WikiEntry from './wiki/WikiEntry.svelte';
+  import WikiChanges from './wiki/WikiChanges.svelte';
 
   let { id = $bindable('') }: { id?: string } = $props();
 
@@ -16,8 +20,26 @@
 
   $effect(() => { wiki.start(); used('Вики'); });
 
-  const art = $derived(wiki.article(id));
+  // Адрес внутри вики, как на сайте: «jobs/lesorub» — статья, «items», «items/10», «vehicles/1»,
+  // «catalog/armor», «catalog/armor/1270», «changelog» — справочник
+  const parts = $derived(id.split('/'));
+  const ref = $derived(['items', 'vehicles', 'catalog', 'changelog'].includes(parts[0] ?? '') ? parts : null);
+  /** Список справочника: items | vehicles | вид каталога; пусто — не список */
+  const listKind = $derived(!ref ? '' : ref[0] === 'catalog' ? (ref.length === 2 ? ref[1]! : '') : ref[0] !== 'changelog' && ref.length === 1 ? ref[0]! : '');
+  const entry = $derived(!!ref && ((ref[0] === 'catalog' && ref.length === 3) || ((ref[0] === 'items' || ref[0] === 'vehicles') && ref.length === 2)));
+  const refTitle = (k: string) => (k === 'items' ? 'Предметы' : k === 'vehicles' ? 'Транспорт' : k === 'changelog' ? 'Изменения' : catalog.data?.catalogs[k]?.name ?? 'Справочник');
+  const refName = $derived.by(() => {
+    if (!ref || !entry) return '';
+    if (ref[0] === 'items') return catalog.item(Number(ref[1]))?.n ?? '';
+    if (ref[0] === 'vehicles') return catalog.vehicle(Number(ref[1]))?.n ?? '';
+    return String(catalog.entry(ref[1]!, ref[2]!)?.name ?? '');
+  });
+  const art = $derived(ref ? undefined : wiki.article(id));
   const hits = $derived(query.trim().length > 1 ? wiki.search(query) : []);
+  const refHits = $derived(query.trim().length > 1 ? searchCatalog(query) : []);
+  /** Ссылка с главной вики на справочник сайта → своя страница, если такая есть */
+  const internal = (url: string) => { const p = new URL(url).pathname.replace(/^\/|\/$/g, ''); return ['items', 'vehicles', 'changelog'].includes(p) || /^catalog\/[a-z]+$/.test(p) ? p : ''; };
+  const openLink = (url: string) => { const r = internal(url); if (r && catalog.data) go(r); else backend.openUrl(url); };
   const searching = $derived(query.trim().length > 1);
   const sec = $derived(wiki.sections.find((s) => s.id === (art?.section ?? section)));
   const siblings = $derived(art ? wiki.sections.find((s) => s.id === art.section)?.articles ?? [] : []);
@@ -29,6 +51,7 @@
   /** Открыт раздел (список его статей), а не статья */
   const inSection = $derived(!id && !!section && !!wiki.sections.find((s) => s.id === section));
   const atHome = $derived(!id && !inSection);
+  const lastRelease = $derived(catalog.data?.changelog[0]);
   const popular = $derived((home?.popular ?? []).filter((p) => wiki.article(p.id)));
   const HERO_BG = 'https://wiki.nova-rp.com/img/wiki/home/hero-bg.webp';
   const TILE_BG = 'https://wiki.nova-rp.com/img/wiki/resources/bg.png';
@@ -61,6 +84,7 @@
   /** «Назад»: из статьи — в её раздел, из раздела — на главную */
   function back() {
     if (searching) query = '';
+    else if (ref && entry) go(ref[0] === 'catalog' ? `catalog/${ref[1]}` : ref[0]!);
     else if (art) open(art.section);
     else open();
   }
@@ -146,12 +170,23 @@
 {#snippet arrow()}<span class="arr" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8 8 4M4.5 4H8v3.5" /></svg></span>{/snippet}
 
 {#snippet results()}
-  <p class="count">{hits.length ? `Нашлось ${hits.length} ${plural(hits.length, 'статья', 'статьи', 'статей')}` : `Ничего не нашлось по «${query.trim()}». Попробуйте другое слово.`}</p>
-  <div class="list">
-    {#each hits as h (h.a.id)}
-      <button class="sib" onclick={() => go(h.a.id)}><small>{h.a.sectionName}</small><b>{h.a.title}</b><span>{h.snippet}</span></button>
-    {/each}
-  </div>
+  {#if !hits.length && !refHits.length}<p class="count">Ничего не нашлось по «{query.trim()}». Попробуйте другое слово.</p>{/if}
+  {#if refHits.length}
+    <p class="count">В справочнике</p>
+    <div class="rhits">
+      {#each refHits as h (h.route)}
+        <button class="rh" onclick={() => go(h.route)}><span class="rhi">{#if h.image}<img src={h.image} alt="" loading="lazy" />{/if}</span><span><b>{h.name}</b><small>{h.sub}</small></span></button>
+      {/each}
+    </div>
+  {/if}
+  {#if hits.length}
+    <p class="count">{`Нашлось ${hits.length} ${plural(hits.length, 'статья', 'статьи', 'статей')}`}</p>
+    <div class="list">
+      {#each hits as h (h.a.id)}
+        <button class="sib" onclick={() => go(h.a.id)}><small>{h.a.sectionName}</small><b>{h.a.title}</b><span>{h.snippet}</span></button>
+      {/each}
+    </div>
+  {/if}
 {/snippet}
 
 <div class="nw">
@@ -162,7 +197,8 @@
       </button>
       <nav class="crumbs" aria-label="Где вы">
         <button onclick={() => open()}>Вики</button>
-        {#if sec}<i>/</i>{#if art}<button onclick={() => open(sec.id)}>{sec.name}</button><i>/</i><span>{art.title}</span>{:else}<span>{sec.name}</span>{/if}{/if}
+        {#if ref}<i>/</i>{#if entry}<button onclick={() => go(ref[0] === 'catalog' ? `catalog/${ref[1]}` : ref[0]!)}>{refTitle(ref[0] === 'catalog' ? ref[1]! : ref[0]!)}</button><i>/</i><span>{refName}</span>{:else}<span>{refTitle(ref[0] === 'catalog' ? ref[1] ?? '' : ref[0]!)}</span>{/if}
+        {:else if sec}<i>/</i>{#if art}<button onclick={() => open(sec.id)}>{sec.name}</button><i>/</i><span>{art.title}</span>{:else}<span>{sec.name}</span>{/if}{/if}
       </nav>
       <label class="search">
         <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13.2 13.2 3.8 3.8" /></svg>
@@ -203,7 +239,7 @@
         {#if home?.resources.length}
           <div class="res">
             {#each home.resources as r (r.url)}
-              <button class="rt" onclick={() => backend.openUrl(r.url)} title="Откроется на сайте">
+              <button class="rt" onclick={() => openLink(r.url)} title={internal(r.url) ? '' : 'Откроется на сайте'}>
                 <img class="rt-bg" src={TILE_BG} alt="" loading="lazy" decoding="async" />
                 {#if r.chip}<span class="chip">{r.chip}</span>{/if}
                 {#if r.art}<img class="rt-art" src={r.art} alt="" loading="lazy" decoding="async" />{/if}
@@ -216,13 +252,16 @@
         {#if home?.catalogs.length}
           <div class="cat">
             {#each home.catalogs as c (c.url)}
-              <button class="ct" onclick={() => backend.openUrl(c.url)} title="Откроется на сайте">
+              <button class="ct" onclick={() => openLink(c.url)}>
                 {#if c.bg}<img class="ct-bg" src={c.bg} alt="" loading="lazy" decoding="async" />{/if}
                 {#if c.icon}<img class="ct-ic" src={c.icon} alt="" loading="lazy" decoding="async" />{/if}
                 <b>{c.title}</b><small>{c.text}</small>
               </button>
             {/each}
           </div>
+        {/if}
+        {#if lastRelease}
+          <button class="sib news" onclick={() => go('changelog')}><small>Изменения проекта</small><b>Последнее обновление — {new Date(lastRelease.at).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</b><span>{lastRelease.entries.length} изменений: что добавили, исправили и поменяли</span></button>
         {/if}
         <header class="hd"><h2>Категории и статьи</h2><p>{wiki.sections.length} {plural(wiki.sections.length, 'раздел', 'раздела', 'разделов')} · {total} {plural(total, 'статья', 'статьи', 'статей')}</p></header>
         <div class="show">
@@ -239,10 +278,18 @@
             </button>
           {/each}
         </div>
-        <p class="foot">Статьи с wiki.nova-rp.com. Программа сверяет их с сайтом раз в сутки. Карта, предметы и каталоги открываются на сайте.{#if wiki.status === 'loading'}{' '}Сейчас проверяем…{/if}</p>
+        <p class="foot">Статьи с wiki.nova-rp.com. Программа сверяет их с сайтом раз в сутки. Карта и сервера открываются на сайте.{#if wiki.status === 'loading'}{' '}Сейчас проверяем…{/if}</p>
       {/if}
     {:else if searching}
       {@render results()}
+    {:else if ref && !catalog.data}
+      <div class="state"><div class="spin" aria-hidden="true"></div><h2>Скачиваем справочник…</h2><p>Предметы, транспорт и каталоги появятся через несколько секунд.</p></div>
+    {:else if ref?.[0] === 'changelog'}
+      <WikiChanges />
+    {:else if listKind}
+      <WikiCatalog kind={listKind} {go} />
+    {:else if entry}
+      <WikiEntry route={id} {go} />
     {:else if art}
       {@render hero(art)}
       {#if siblings.length > 1}
@@ -400,6 +447,14 @@
   .sib b { font-size: 15px; font-weight: 600; }
   .sib span { color: var(--w-mf); font-size: 13px; line-height: 1.5; }
   .list .sib small { color: var(--w-y); font-weight: 600; }
+  .rhits { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+  .rh { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; border: 0; border-radius: 16px; background: #1a1a1a; text-align: left; }
+  .rh:hover { background: #222; }
+  .rhi { width: 44px; height: 44px; flex-shrink: 0; border-radius: 10px; background: #222; overflow: hidden; display: grid; place-items: center; }
+  .rhi img { width: 100%; height: 100%; object-fit: contain; padding: 3px; }
+  .rh b { display: block; font-size: 13px; font-weight: 600; }
+  .rh small { color: var(--w-mf); font-size: 11.5px; }
+  .news { flex-shrink: 0; }
   .count { margin: 4px 4px 0; color: var(--w-mf); font-size: 13px; }
 
   /* Главная — как на wiki.nova-rp.com */

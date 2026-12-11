@@ -226,6 +226,7 @@ pub fn run() {
             sync::db_update,
             wiki::wiki_load,
             wiki::wiki_sync,
+            wiki::wiki_catalog_load,
             get_settings,
             save_settings,
             set_hotkey,

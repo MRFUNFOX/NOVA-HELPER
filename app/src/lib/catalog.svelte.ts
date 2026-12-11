@@ -1,0 +1,73 @@
+// Справочник вики NOVA: предметы, транспорт, 8 каталогов и изменения (решение владельца 11.12.2026:
+// «весь справочник — карточки всех предметов, машин, одежды; нажал, посмотрел подробнее, поменял цвета»).
+// Файл собирает GitHub раз в сутки из полного слепка вики, программа скачивает его вместе со статьями.
+import { backend } from './backend';
+
+export const CDN = 'https://ww-cdn.grandrp.site/images/';
+/** Ссылка на картинку: хвосты адресов ww-cdn в файле сокращены */
+export const img = (u: string | undefined | null) => (!u ? '' : u.startsWith('https://') ? u : CDN + u);
+
+export interface CRef { i: number | string; n: string; img?: string; r?: string; st?: string }
+export interface CItem { i: number; n: string; d?: string; c: string; r: string; w: number; g?: 'м' | 'ж'; img?: string; v?: string[]; mk?: CRef[]; us?: CRef[] }
+export interface CVehicle { i: number; m: string; n: string; img?: string; t?: string; cl?: string; p?: number; rent?: number; tank?: number; cons?: number; trunk?: number; kg?: number; show?: 1; el?: 1; td?: 1; src: string; wheels?: number }
+export type Row = Record<string, any>; // строки каталогов: у каждого каталога свои поля (см. KINDS)
+export interface CCatalog { name: string; cats: Record<string, string>; rows: Row[] }
+export interface CRelease { slug: string; at: string; summary?: string; entries: { t: string; s: string }[] }
+export interface WikiCatalog { items: CItem[]; vehicles: CVehicle[]; catalogs: Record<string, CCatalog>; changelog: CRelease[] }
+
+/** Порядок каталогов как в «Справочниках» сайта */
+export const KINDS = ['armor', 'tuning', 'backpacks', 'pets', 'crafts', 'skills', 'tattoos', 'achievements'] as const;
+
+/** Цвета редкости (полоска сверху карточки и точка в плашке) */
+export const RARITY: Record<string, string> = { Обычный: '#8a8a8a', Редкий: '#3b82f6', Эпический: '#a855f7', Элитный: '#e5484d', Гоночный: '#b5e61d', Легендарный: '#ffc300' };
+const RAR_CODE: Record<string, string> = { common: 'Обычный', rare: 'Редкий', epic: 'Эпический', legendary: 'Легендарный', elite: 'Элитный' };
+/** Редкость из строки каталога (там английские коды: common, rare, legendary…) */
+export const rar = (code: unknown) => (typeof code === 'string' ? RAR_CODE[code] ?? (RARITY[code] ? code : '') : '');
+
+export const money = (n: number | undefined | null) => (n == null ? '' : '$' + Math.round(n).toLocaleString('ru-RU').replace(/,/g, ' '));
+export const kg = (n: number) => `${String(n).replace('.', ',')} кг`;
+export const priceText = (p: Row | null | undefined) => {
+  if (!p || p.amount == null) return '';
+  const v = p.currency === 'donate' ? `${Number(p.amount).toLocaleString('ru-RU')} NC` : money(p.amount);
+  return v;
+};
+
+class Catalog {
+  data = $state<WikiCatalog | null>(null);
+  #loaded = false;
+
+  /** Загрузить с диска (после того как вики проверила обновления) */
+  async load(force = false) {
+    if (this.#loaded && !force) return;
+    this.#loaded = true;
+    try {
+      const json = await backend.wikiCatalogLoad();
+      if (json) this.data = JSON.parse(json) as WikiCatalog;
+    } catch { /* файла ещё нет — появится после сверки */ }
+  }
+
+  item(id: number) { return this.data?.items.find((x) => x.i === id); }
+  vehicle(id: number) { return this.data?.vehicles.find((x) => x.i === id); }
+  entry(kind: string, id: string) { return this.data?.catalogs[kind]?.rows.find((r) => String(r.id) === id); }
+}
+
+export const catalog = new Catalog();
+
+const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е');
+/** Поиск по названиям предметов, машин и записей каталогов — для общего поиска вики */
+export function searchCatalog(q: string, limit = 24): { route: string; name: string; sub: string; image: string }[] {
+  const d = catalog.data;
+  const words = norm(q).split(/\s+/).filter((w) => w.length > 1);
+  if (!d || !words.length) return [];
+  const hit = (s: string) => { const n = norm(s); return words.every((w) => n.includes(w)); };
+  const out: { route: string; name: string; sub: string; image: string }[] = [];
+  const seen = new Set<string>();
+  for (const v of d.vehicles) if (out.length < limit && (hit(v.n) || hit(v.m))) out.push({ route: `vehicles/${v.i}`, name: v.n, sub: `Транспорт · ${v.t ?? v.m}`, image: img(v.img) });
+  for (const k of KINDS) for (const r of d.catalogs[k]?.rows ?? []) if (out.length < limit && hit(String(r.name ?? ''))) out.push({ route: `catalog/${k}/${r.id}`, name: r.name, sub: d.catalogs[k]!.name, image: img(r.image) });
+  for (const i of d.items) {
+    if (out.length >= limit) break;
+    // Одинаковые названия одежды («Мужская верхняя одежда» ×1000) показываем один раз
+    if (hit(i.n) && !seen.has(i.n + i.c)) { seen.add(i.n + i.c); out.push({ route: `items/${i.i}`, name: i.n, sub: `Предметы · ${i.c}`, image: img(i.img) }); }
+  }
+  return out;
+}

@@ -21,6 +21,15 @@ struct WikiManifest {
     path: String,
     sha256: String,
     count: u32,
+    /// Справочник (предметы, транспорт, каталоги) — отдельный файл, есть в манифестах с 11.12.2026
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    catalog: Option<FilePart>,
+}
+
+#[derive(Deserialize, Serialize, Clone, PartialEq)]
+struct FilePart {
+    path: String,
+    sha256: String,
 }
 
 #[derive(Serialize)]
@@ -67,18 +76,47 @@ pub async fn wiki_sync(app: AppHandle) -> Result<WikiSync, String> {
     let remote: WikiManifest = serde_json::from_str(&signed.manifest).map_err(|e| e.to_string())?;
     let done = |status: &str| WikiSync { status: status.into(), version: remote.version.clone(), count: remote.count };
 
-    if local(&d).is_some_and(|l| l.sha256 == remote.sha256) && d.join("wiki.json").exists() {
+    let old = local(&d);
+    let wiki_ok = old.as_ref().is_some_and(|l| l.sha256 == remote.sha256) && d.join("wiki.json").exists();
+    let cat_ok = remote.catalog.is_none() || (old.as_ref().and_then(|l| l.catalog.as_ref()) == remote.catalog.as_ref() && d.join("catalog.json").exists());
+    if wiki_ok && cat_ok {
         return Ok(done("upToDate"));
     }
-    let (body, _) = fetch(&remote.path, mirror).await?;
-    if sha(&body) != remote.sha256 {
-        return Err("Файл вики пришёл повреждённым. Попробуйте позже.".into());
-    }
     fs::create_dir_all(&d).map_err(|e| e.to_string())?;
-    // Сначала файл во временное имя, потом замена — оборванная запись не испортит рабочий файл
-    let tmp = d.join("wiki.json.tmp");
-    fs::write(&tmp, &body).map_err(|e| e.to_string())?;
-    fs::rename(&tmp, d.join("wiki.json")).map_err(|e| e.to_string())?;
+    if !wiki_ok {
+        save(&d, "wiki.json", &remote.path, &remote.sha256, mirror).await?;
+        // Статьи уже новые; справочник пока прежний — если он не скачается, статьи всё равно откроются
+        let mid = WikiManifest { catalog: old.as_ref().and_then(|l| l.catalog.clone()), ..remote.clone() };
+        fs::write(d.join("current.json"), serde_json::to_vec(&mid).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    }
+    if let (false, Some(c)) = (cat_ok, &remote.catalog) {
+        save(&d, "catalog.json", &c.path, &c.sha256, mirror).await?;
+    }
     fs::write(d.join("current.json"), serde_json::to_vec(&remote).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     Ok(done("updated"))
+}
+
+/// Скачать файл, проверить SHA-256 из подписанного манифеста и записать (через временное имя —
+/// оборванная запись не испортит рабочий файл)
+async fn save(d: &std::path::Path, name: &str, path: &str, want: &str, mirror: usize) -> Result<(), String> {
+    let (body, _) = fetch(path, mirror).await?;
+    if sha(&body) != want {
+        return Err("Файл вики пришёл повреждённым. Попробуйте позже.".into());
+    }
+    let tmp = d.join(format!("{name}.tmp"));
+    fs::write(&tmp, &body).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, d.join(name)).map_err(|e| e.to_string())
+}
+
+/// Справочник с диска (JSON как есть). Пусто, если ещё не скачан или файл испорчен.
+#[tauri::command]
+pub fn wiki_catalog_load(app: AppHandle) -> Result<Option<String>, String> {
+    let d = dir(&app)?;
+    let Some(c) = local(&d).and_then(|m| m.catalog) else { return Ok(None) };
+    let Ok(bytes) = fs::read(d.join("catalog.json")) else { return Ok(None) };
+    if sha(&bytes) != c.sha256 {
+        let _ = fs::remove_file(d.join("catalog.json"));
+        return Ok(None);
+    }
+    Ok(String::from_utf8(bytes).ok())
 }

@@ -1,6 +1,7 @@
 // Вики NOVA в программе (решение владельца 10.12.2026: «брать всё, даже картинки, сверять раз в сутки»).
 // Статьи собирает GitHub раз в сутки, программа скачивает их (подпись + SHA-256) и сверяет раз в сутки.
 import { backend } from './backend';
+import { catalog } from './catalog.svelte';
 
 export interface Run { t: string; b?: 1; i?: 1; href?: string }
 export type Block =
@@ -116,14 +117,17 @@ class Wiki {
     if (this.#started && !force) return;
     this.#started = true;
     try { if (!this.db) this.#set(await backend.wikiLoad()); } catch { /* испорченный файл — скачаем заново */ }
+    await catalog.load();
     let last = 0;
     try { last = Number(localStorage.getItem(CHECKED)) || 0; } catch { /* нет хранилища */ }
-    if (!force && this.db && Date.now() - last < DAY) return;
+    // Справочника нет (появился 11.12.2026 или файл испорчен) — сверяем сразу, не дожидаясь суток
+    if (!force && this.db && catalog.data && Date.now() - last < DAY) return;
     this.status = 'loading';
     this.error = '';
     try {
       const r = await backend.wikiSync();
       if (r.status === 'updated' || !this.db) this.#set(await backend.wikiLoad());
+      if (r.status === 'updated' || !catalog.data) await catalog.load(true);
       try { localStorage.setItem(CHECKED, String(Date.now())); } catch { /* нет хранилища */ }
       this.status = 'idle';
     } catch (e) {

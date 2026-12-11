@@ -85,3 +85,18 @@ describe('вики: полный слепок', () => {
     expect(Object.keys(p.data).some((k) => k.startsWith('wiki-article-page'))).toBe(true);
   });
 });
+
+describe('вики: справочник', () => {
+  it('категории, редкость, предмет с расцветками, машина', async () => {
+    const { itemCategory, rarity, toItem, toVehicle } = await import('../src/wiki-catalog.js');
+    expect(itemCategory('clothes', 1)).toBe('Верхняя одежда');
+    expect(itemCategory('character', 4)).toBe('Оружие');
+    expect(itemCategory('summer2026_gold_juice', null)).toBe('Еда и напитки');
+    expect(itemCategory('None', null)).toBe('Прочее');
+    expect([rarity(null), rarity('b-rare'), rarity('legend'), rarity('b-elite'), rarity('b-race')]).toEqual(['Обычный', 'Редкий', 'Легендарный', 'Элитный', 'Гоночный']);
+    const it = toItem({ id: 10, name: 'Мужская верхняя одежда', description: 'Верхняя одежда', rarity: null, weight: 0.3, use_type: 'clothes', slot: 1, gender: 0, image: 'https://ww-cdn.grandrp.site/images/male/11/9_0.png', variants: [{ index: 0, url: 'https://ww-cdn.grandrp.site/images/male/11/9_0.png' }, { index: 1, url: 'https://ww-cdn.grandrp.site/images/male/11/9_1.png' }], crafts: { made_by: [], used_in: [] } });
+    expect(it).toEqual({ i: 10, n: 'Мужская верхняя одежда', d: 'Верхняя одежда', c: 'Верхняя одежда', r: 'Обычный', w: 0.3, g: 'м', img: 'male/11/9_0.png', v: ['male/11/9_0.png', 'male/11/9_1.png'] });
+    const v = toVehicle({ id: 1, model: 'issi4', name: 'Apocalypse Issi', image: 'https://ww-cdn.grandrp.site/images/allveh/issi4.png', type: 'car', class: 'medium', price: 6000, showroom_price: 6000, sharing_price: 990, tank_size: 70, consumption: 1, truck_size: 5, weight_limit: 30, in_showroom: true, source: 'gta', tuning: { wheels: 89, wheels_blocked: false } });
+    expect(v).toMatchObject({ t: 'Легковые', cl: 'Средний класс', p: 6000, rent: 990, show: 1, wheels: 89, src: 'GTA' });
+  });
+});

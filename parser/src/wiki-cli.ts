@@ -8,11 +8,14 @@ import { createHash, createPrivateKey, sign } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { appendFileSync } from 'node:fs';
+import { buildCatalog } from './wiki-catalog.js';
 import { articleText, articleUrls, parseArticle, parseHome, WIKI, type WikiArticle, type WikiHome } from './wiki.js';
 
 interface Stored extends WikiArticle { lastmod: string }
 export interface WikiDb { schema: 1; version: string; generatedAt: string; home?: WikiHome; articles: Stored[] }
-export interface WikiManifest { schema: 1; version: string; generatedAt: string; path: string; sha256: string; size: number; count: number }
+export interface WikiManifest { schema: 1; version: string; generatedAt: string; path: string; sha256: string; size: number; count: number;
+  /** Справочник: предметы, транспорт, каталоги, изменения (из полного слепка wiki-raw/) */
+  catalog?: { path: string; sha256: string; size: number } }
 
 const UA = 'NovaHelperWiki/1.0 (+https://github.com/MRFUNFOX/NOVA-HELPER)';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -79,7 +82,20 @@ async function main() {
     throw new Error(`Статей стало сильно меньше (${prevCount} → ${articles.length}). Не публикую. Если так и надо — запустите с accept_shrink.`);
   }
 
-  const changed = !prevDb || fresh.size > 0 || articles.length !== prevCount || JSON.stringify(home) !== JSON.stringify(prevDb.home);
+  // Справочник собирается из полного слепка (его кладёт wiki-raw.yml в ту же ветку data)
+  let catalog = prevManifest?.catalog;
+  const rawDir = join(out, 'wiki-raw');
+  if (existsSync(join(rawDir, 'index.json'))) {
+    const body = JSON.stringify(buildCatalog(rawDir));
+    const sha = createHash('sha256').update(body).digest('hex');
+    if (sha !== catalog?.sha256) {
+      catalog = { path: `wiki/catalog.${sha.slice(0, 12)}.json`, sha256: sha, size: Buffer.byteLength(body) };
+      writeFileSync(join(out, catalog.path), body);
+      console.log(`Справочник: ${(catalog.size / 1048576).toFixed(1)} МБ`);
+    }
+  }
+
+  const changed = !prevDb || fresh.size > 0 || articles.length !== prevCount || JSON.stringify(home) !== JSON.stringify(prevDb.home) || catalog?.sha256 !== prevManifest?.catalog?.sha256;
   if (!changed) { console.log('Изменений нет'); output('changed', 'false'); return; }
 
   const now = new Date();
@@ -89,7 +105,7 @@ async function main() {
   const sha256 = createHash('sha256').update(body).digest('hex');
   const path = `wiki/wiki.${sha256.slice(0, 12)}.json`;
   writeFileSync(join(out, path), body);
-  const manifest: WikiManifest = { schema: 1, version, generatedAt: db.generatedAt, path, sha256, size: Buffer.byteLength(body), count: articles.length };
+  const manifest: WikiManifest = { schema: 1, version, generatedAt: db.generatedAt, path, sha256, size: Buffer.byteLength(body), count: articles.length, catalog };
   const manifestJson = JSON.stringify(manifest, null, 1);
   writeFileSync(join(dir, 'manifest.json'), manifestJson);
   const key = process.env.NOVA_SIGNING_KEY;
@@ -97,8 +113,8 @@ async function main() {
   const signature = sign(null, Buffer.from(manifestJson), createPrivateKey(key)).toString('base64');
   writeFileSync(join(dir, 'manifest.signed.json'), JSON.stringify({ manifest: manifestJson, signature }));
   // Старые файлы: держим текущий и прошлый (клиент мог начать скачивание минуту назад)
-  const keep = new Set([path, prevManifest?.path].filter(Boolean).map((p) => p!.split('/').pop()));
-  for (const f of readdirSync(dir)) if (f.startsWith('wiki.') && !keep.has(f)) rmSync(join(dir, f));
+  const keep = new Set([path, prevManifest?.path, catalog?.path, prevManifest?.catalog?.path].filter(Boolean).map((p) => p!.split('/').pop()));
+  for (const f of readdirSync(dir)) if ((f.startsWith('wiki.') || f.startsWith('catalog.')) && !keep.has(f)) rmSync(join(dir, f));
   console.log(`Опубликовано: ${path}, ${(manifest.size / 1024).toFixed(0)} КБ`);
   output('changed', 'true');
 }

@@ -98,6 +98,8 @@ export const backend = {
   },
   /** Вики NOVA: статьи с диска (JSON) или null, если ещё не скачаны */
   wikiLoad: () => invoke<string | null>('wiki_load'),
+  /** Справочник вики (предметы, транспорт, каталоги): JSON или null */
+  wikiCatalogLoad: () => invoke<string | null>('wiki_catalog_load'),
   wikiSync: () => invoke<{ status: 'upToDate' | 'updated'; version: string; count: number }>('wiki_sync'),
   getSettings: () => invoke<Settings>('get_settings'),
   saveSettings: (s: Settings) => invoke<Settings>('save_settings', { new: s }),
@@ -324,6 +326,9 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
       // Для разработки: образцы статей из app/public/wiki-mock.json (файл не попадает в репозиторий)
       if (params.has('nowiki') && !mockState.wikiLoaded) return null;
       return fetch('/wiki-mock.json').then((r) => (r.ok ? r.text() : null)).catch(() => null);
+    case 'wiki_catalog_load':
+      // Для разработки: app/public/catalog-mock.json (не попадает в репозиторий)
+      return fetch('/catalog-mock.json').then((r) => (r.ok ? r.text() : null)).catch(() => null);
     case 'wiki_sync':
       if (params.has('wikierr')) throw new Error('Не удалось связаться с сервером базы правил (HTTP 503). Проверьте интернет.');
       mockState.wikiLoaded = true;
