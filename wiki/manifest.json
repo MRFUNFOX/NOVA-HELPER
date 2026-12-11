@@ -1,10 +1,10 @@
 {
  "schema": 1,
- "version": "20261211-1335",
- "generatedAt": "2026-12-11T13:35:47.268Z",
- "path": "wiki/wiki.06b8f47d081d.json",
- "sha256": "06b8f47d081d30d55d9ba6aa6b1b065d98604e6cb4bf291a7bf4bc50778ddfc0",
- "size": 963731,
+ "version": "20261211-1340",
+ "generatedAt": "2026-12-11T13:40:40.968Z",
+ "path": "wiki/wiki.20d8efe963a1.json",
+ "sha256": "20d8efe963a15c64e0df0ae497a11bd0a701ed05b0f428a959459f689e04bdb1",
+ "size": 992400,
  "count": 173,
  "catalog": {
   "path": "wiki/catalog.49de2ec6d621.json",
