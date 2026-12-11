@@ -10,6 +10,12 @@ export const crop = (bb?: number[]) => (bb ? `inset(${bb[0]}% ${bb[1]}% ${bb[2]}
 /** Картинки, которых нет на сервере NOVA (у части тюнинга сайт ссылается на несуществующий файл) — вместо пустой рамки рисуем значок */
 export const missing: Record<string, true> = $state({});
 export const lost = (src: string | undefined) => { if (src) missing[src] = true; };
+/** Заглушки сайта для вещей без картинки (те же файлы, что показывает wiki.nova-rp.com) */
+const PH_BASE = 'https://wiki.nova-rp.com/img/wiki/placeholders/';
+export const PH = { item: `${PH_BASE}item.webp`, tuning: `${PH_BASE}tuning.webp`, car: `${PH_BASE}car.webp`, moto: `${PH_BASE}motorcycle.webp`, clothes: `${PH_BASE}clothes-missing.webp` };
+const CLOTHES = new Set(['Головные уборы', 'Верхняя одежда', 'Майки', 'Аксессуары', 'Штаны', 'Обувь', 'Рюкзаки', 'Очки', 'Часы', 'Маски', 'Серьги', 'Перчатки', 'На плечо']);
+export const phItem = (category: string) => (CLOTHES.has(category) ? PH.clothes : PH.item);
+export const phVehicle = (type: string | undefined) => (type === 'Мотоциклы' ? PH.moto : PH.car);
 export const img = (u: string | undefined | null) => (!u ? '' : u.startsWith('https://') ? u : CDN + u);
 
 export interface CRef { i: number | string; n: string; img?: string; r?: string; st?: string }
@@ -24,7 +30,8 @@ export interface WikiCatalog { items: CItem[]; vehicles: CVehicle[]; catalogs: R
 export const KINDS = ['armor', 'tuning', 'backpacks', 'pets', 'crafts', 'skills', 'tattoos', 'achievements'] as const;
 
 /** Цвета редкости (полоска сверху карточки и точка в плашке) */
-export const RARITY: Record<string, string> = { Обычный: '#8a8a8a', Редкий: '#3b82f6', Эпический: '#a855f7', Элитный: '#e5484d', Гоночный: '#b5e61d', Легендарный: '#ffc300' };
+// Цвета редкости — как на wiki.nova-rp.com
+export const RARITY: Record<string, string> = { Обычный: '#6b7280', Редкий: '#3b82f6', Эпический: '#a855f7', Элитный: '#a855f7', Гоночный: '#f97316', Легендарный: '#ffc300' };
 const RAR_CODE: Record<string, string> = { common: 'Обычный', rare: 'Редкий', epic: 'Эпический', legendary: 'Легендарный', elite: 'Элитный' };
 /** Редкость из строки каталога (там английские коды: common, rare, legendary…) */
 export const rar = (code: unknown) => (typeof code === 'string' ? RAR_CODE[code] ?? (RARITY[code] ? code : '') : '');

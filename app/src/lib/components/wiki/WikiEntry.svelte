@@ -3,7 +3,7 @@
   // листаются стрелками и кружками), справа название, плашки и строки характеристик. Ниже — крафт,
   // тюнинг, награды и «Ещё в разделе».
   import { skillIcon } from './skillIcons';
-  import { catalog, crop, img, lost, missing, kg, money, priceText, rar, RARITY, type CRef, type Row } from '../../catalog.svelte';
+  import { catalog, crop, img, lost, missing, PH, phItem, phVehicle, kg, money, priceText, rar, RARITY, type CRef, type Row } from '../../catalog.svelte';
   import { backend } from '../../backend';
 
   let { route, go }: { route: string; go: (route: string) => void } = $props();
@@ -11,7 +11,7 @@
   type Stat = { k: string; v: string; icon: string };
   type Chip = { t: string; dot?: string; y?: boolean };
   interface View {
-    name: string; desc?: string; images: string[]; box?: string; cover?: boolean; chips: Chip[]; stats: Stat[];
+    name: string; desc?: string; images: string[]; ph?: string; box?: string; cover?: boolean; chips: Chip[]; stats: Stat[];
     lists: { title: string; refs: { route?: string; name: string; image?: string; sub?: string; count?: string }[] }[];
     notes: { title: string; items: string[] }[];
     alt?: { label: string; images: string[] }[];
@@ -37,7 +37,7 @@
       const near = [...same.filter((x) => x.i > i.i), ...same.filter((x) => x.i < i.i)].slice(0, 8);
       const craft = (r: CRef) => ({ route: `catalog/crafts/${r.i}`, name: r.n, image: img(r.img), sub: [r.st, r.r].filter(Boolean).join(' · ') });
       return {
-        name: i.n, desc: i.d, images: i.v ? i.v.map(img) : [img(i.img)],
+        name: i.n, desc: i.d, ph: phItem(i.c), images: i.v ? i.v.map(img) : [img(i.img)],
         chips: [{ t: i.r, dot: RARITY[i.r] }, { t: i.c }, ...(i.g ? [{ t: i.g === 'м' ? 'Мужское' : 'Женское' }] : [])],
         stats: [
           { k: 'Вес', v: kg(i.w), icon: 'weight' },
@@ -74,7 +74,7 @@
         wide: all.length > 1 ? all.slice(0, 4) : [],
         // Как на сайте: без цены — «Не продаётся», без данных — «Пока информации нет»
         ...(all.length > 1 ? {} : { desc: 'Пока информации нет.' }),
-        name: c.n, images: [img(c.img)], box: crop(c.bb),
+        name: c.n, ph: phVehicle(c.t), images: [img(c.img)], box: crop(c.bb),
         chips: [{ t: c.m }, ...(c.cl ? [{ t: c.cl, dot: c.cl === 'Премиум' ? RARITY.Легендарный : c.cl === 'Спорт' ? RARITY.Гоночный : '#3b82f6' }] : []), ...(c.t ? [{ t: c.t }] : []), ...(c.show ? [{ t: 'В автосалоне', y: true }] : []), ...(c.p ? [] : [{ t: 'Не продаётся' }]), ...(c.el ? [{ t: 'Электро' }] : []), ...(c.td ? [{ t: 'Только тест-драйв' }] : [])],
         stats: all.slice(4),
         lists: [
@@ -153,7 +153,7 @@
     if (typeof r.id === 'number') stats.push({ k: 'ID', v: String(r.id), icon: 'hash' });
     const same = rows.filter((x) => x.category === r.category && x.id !== r.id).slice(0, 8);
     return {
-      name: r.name, desc: r.description, images: images.filter(Boolean), chips, stats, lists, notes, alt: altImages,
+      name: r.name, desc: r.description, ph: kind === 'tuning' ? PH.tuning : kind === 'crafts' ? PH.item : undefined, images: images.filter(Boolean), chips, stats, lists, notes, alt: altImages,
       more: { title: `Ещё в разделе «${names[r.category] ?? title}»`, route: `catalog/${kind}`, cards: same.map((x) => ({ route: `catalog/${kind}/${x.id}`, name: x.name, image: img(x.image ?? x.images?.male), sub: names[x.category] ?? '' })) },
       site: `https://wiki.nova-rp.com/catalog/${kind}/${r.id}`,
     };
@@ -177,7 +177,7 @@
   {#if v.wide}
   <section class="vh">
     <div class="vimg">
-      {#if cur && !missing[cur]}<img src={cur} alt={v.name} decoding="async" style:object-view-box={v.box} onerror={() => lost(cur)} />{/if}
+      {#if cur && !missing[cur]}<img src={cur} alt={v.name} decoding="async" style:object-view-box={v.box} onerror={() => lost(cur)} />{:else if v.ph}<img src={v.ph} alt="Картинки нет" decoding="async" />{/if}
       <div class="vtop">
         <h1>{v.name}</h1>
         <p class="chips">{#each v.chips as c, i (i)}<span class:y={c.y}>{#if c.dot}<i style:background={c.dot}></i>{/if}{c.t}</span>{/each}</p>
@@ -203,6 +203,7 @@
       <div class="big">
         {#if pics.length > 1}<span class="flag">Стиль {style + 1} из {pics.length}</span>{/if}
         {#if cur && !missing[cur]}<img src={cur} alt={v.name} decoding="async" onerror={() => lost(cur)} />
+        {:else if v.ph}<img src={v.ph} alt="Картинки нет" decoding="async" />
         {:else if parts[1] === 'skills' && skillIcon(parts[2])}<svg class="noimg sk" viewBox="0 0 24 24" aria-hidden="true">{@html skillIcon(parts[2])}</svg>
         {:else}<svg class="noimg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={parts[1] === 'achievements' ? 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8' : 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z'} /></svg>{/if}
         {#if pics.length > 1}

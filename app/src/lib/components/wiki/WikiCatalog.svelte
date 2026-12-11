@@ -2,11 +2,11 @@
   // Список справочника как на wiki.nova-rp.com: фильтры слева, сетка карточек справа.
   // Один компонент на предметы, транспорт и 8 каталогов — у каждого свои фильтры и плашки на карточке.
   import { skillIcon } from './skillIcons';
-  import { catalog, crop, img, lost, missing, kg, money, priceText, rar, RARITY, type Row } from '../../catalog.svelte';
+  import { catalog, crop, img, lost, missing, PH, phItem, phVehicle, kg, money, priceText, rar, RARITY, type Row } from '../../catalog.svelte';
 
   let { kind, go }: { kind: string; go: (route: string) => void } = $props();
 
-  interface Card { route: string; name: string; sub: string; image: string; box?: string; cover?: boolean; accent?: string; flag?: string; pills: { t: string; dot?: string; y?: boolean }[]; icon?: string; svg?: string }
+  interface Card { route: string; name: string; sub: string; image: string; box?: string; cover?: boolean; accent?: string; flag?: string; pills: { t: string; dot?: string; y?: boolean }[]; icon?: string; svg?: string; ph?: string }
 
   let q = $state('');
   let cat = $state('');
@@ -59,7 +59,7 @@
       if (sort === 'name') list = [...list].sort((a, b) => a.n.localeCompare(b.n, 'ru'));
       if (sort === 'weight') list = [...list].sort((a, b) => b.w - a.w);
       return list.map((i) => ({
-        route: `items/${i.i}`, name: i.n, sub: i.c, image: img(i.img), accent: i.r !== 'Обычный' ? RARITY[i.r] : undefined,
+        route: `items/${i.i}`, name: i.n, sub: i.c, image: img(i.img), ph: phItem(i.c), accent: i.r !== 'Обычный' ? RARITY[i.r] : undefined,
         flag: i.v ? `${i.v.length} ${i.v.length < 5 ? 'стиля' : 'стилей'}` : undefined,
         pills: [{ t: i.r, dot: RARITY[i.r] }, { t: kg(i.w) }],
       }));
@@ -70,7 +70,7 @@
       if (sort === 'expensive') list = [...list].sort((a, b) => (b.p ?? 0) - (a.p ?? 0));
       if (sort === 'name') list = [...list].sort((a, b) => a.n.localeCompare(b.n, 'ru'));
       return list.map((v) => ({
-        route: `vehicles/${v.i}`, name: v.n, sub: v.m, image: img(v.img), box: crop(v.bb), cover: false, flag: v.show ? 'В автосалоне' : undefined,
+        route: `vehicles/${v.i}`, name: v.n, sub: v.m, image: img(v.img), ph: phVehicle(v.t), box: crop(v.bb), cover: false, flag: v.show ? 'В автосалоне' : undefined,
         accent: v.cl === 'Премиум' ? RARITY.Легендарный : v.cl === 'Спорт' ? RARITY.Гоночный : undefined,
         pills: v.p ? [{ t: money(v.p), y: true }] : [{ t: 'Не продаётся' }],
       }));
@@ -87,9 +87,9 @@
     switch (k) {
       case 'armor': return { ...base, flag: tag, pills: [{ t: `Броня: ${r.armor}` }, { t: `Вес: ${kg(r.weight)}` }] };
       case 'backpacks': return { ...base, flag: r.level ? `${r.level} уровень` : undefined, pills: [r.slots ? { t: `${r.slots} слотов` } : null, r.capacity_kg ? { t: `${r.capacity_kg} кг` } : null].filter(Boolean) as Card['pills'] };
-      case 'crafts': return { ...base, flag: r.station, pills: r0 ? [{ t: r0, dot: RARITY[r0] }] : [] };
+      case 'crafts': return { ...base, ph: PH.item, flag: r.station, pills: r0 ? [{ t: r0, dot: RARITY[r0] }] : [] };
       case 'tattoos': return { ...base, sub: `${names[r.category] ?? ''} · ${r.collection ?? ''}`, pills: r.price ? [{ t: priceText(r.price), y: true }] : [] };
-      case 'tuning': return { ...base, sub: `${r.part ?? ''} · ${r.vehicle?.name ?? (r.vehicle_classes ?? [])[0] ?? ''}`, flag: tag, pills: r.price ? [{ t: priceText(r.price), y: true }] : [] };
+      case 'tuning': return { ...base, ph: PH.tuning, sub: `${r.part ?? ''} · ${r.vehicle?.name ?? (r.vehicle_classes ?? [])[0] ?? ''}`, flag: tag, pills: r.price ? [{ t: priceText(r.price), y: true }] : [] };
       case 'pets': return { ...base, pills: r0 ? [{ t: r0, dot: RARITY[r0] }] : [] };
       case 'skills': return { ...base, icon: 'skill', svg: skillIcon(r.id), sub: names[r.category] ?? '', pills: [{ t: `До ${r.max_level} уровня` }] };
       case 'achievements': return { ...base, icon: 'cup', sub: names[r.category] ?? '', pills: [r.goal ? { t: `Цель: ${Number(r.goal).toLocaleString('ru-RU')}` } : null, ...(r.rewards ?? []).slice(0, 1).map((w: Row) => ({ t: w.name, y: true }))].filter(Boolean) as Card['pills'] };
@@ -190,6 +190,7 @@
         {#if c.accent}<span class="acc" style:background={c.accent}></span>{/if}
         {#if c.flag}<span class="flag">{c.flag}</span>{/if}
         {#if c.image && !missing[c.image]}<img src={c.image} alt="" loading="lazy" decoding="async" class:box={c.box} style:object-view-box={c.box} onerror={() => lost(c.image)} />
+        {:else if c.ph}<img src={c.ph} alt="Картинки нет" loading="lazy" decoding="async" />
         {:else if c.image}<svg class="ph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Картинки нет на сайте"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M3 15l5-5 5 5 3-3 5 5M3 3l18 18" /></svg>
         {:else if c.svg}<svg class="ph sk" viewBox="0 0 24 24" aria-hidden="true">{@html c.svg}</svg>
         {:else if c.icon === 'cup'}<svg class="ph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8" /></svg>
