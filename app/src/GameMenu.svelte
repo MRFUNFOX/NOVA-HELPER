@@ -58,6 +58,12 @@
 
   /** Открытая статья в окне «Вики» */
   let wikiArticle = $state('');
+  // Ссылка на вики из ответа помощника — открыть окно вики на этой странице
+  $effect(() => {
+    const r = app.wikiTarget;
+    if (!r) return;
+    untrack(() => { wikiArticle = r.trim(); app.wikiTarget = ''; if (!isOpen('wiki')) gm.toggle('wiki'); });
+  });
 
   // ── Кнопки меню ──
   /** Пункт выпадающего списка. soon — показан для примера, ещё не сделан */

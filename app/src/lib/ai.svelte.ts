@@ -12,7 +12,10 @@ import { errorKind, track } from './stats';
 import { learn, type Note } from './learn.svelte';
 import { WORLD, WORLD_SHORT } from './world';
 import { EXAM, JUDGE, citesRef, examScore, staleRules, type ExamItem, type ExamResult, type Match } from './exam';
-import { HISTORY_KEY, nickFormat, nickIn, people, pushHistory, sanitizeHistory, type HistItem, type NickCheck, type Rating } from './aiExtras';
+import { HISTORY_KEY, nickFormat, nickIn, people, pushHistory, sanitizeHistory, type HistItem, type NickCheck, type Rating, type Scope } from './aiExtras';
+import { wikiChunks, type WikiChunk } from './wikiAi';
+import { wiki } from './wiki.svelte';
+import { catalog } from './catalog.svelte';
 
 export interface Source { n: number; entry: Entry }
 /** Принятое разъяснение в ответе: ссылка [N1] */
@@ -24,8 +27,10 @@ export interface Turn {
   sources: Source[];
   pending: boolean;
   error?: string;
-  /** Где искать ответ; пока не выбрано — игрок видит выбор «Правила / Законы» */
-  scope?: Section;
+  /** Где искать ответ: правила, законы или вики */
+  scope?: Scope;
+  /** Ответ по вики: кусочки вики, на которые ссылаются метки [S#] */
+  wiki?: WikiChunk[];
   /** Что выбрала нейросеть перед поиском — показываем в режиме разработчика */
   plan?: { docs: string[]; keywords: string };
   /** Сколько заняли шаги, в секундах — для режима разработчика */
@@ -360,9 +365,10 @@ export function docMentioned(title: string, q: string) {
 const META = /(ты|помощник)\s+(же\s+)?(должен|долж[её]н|обязан|не\s+(дал|уточнил|спросил|объяснил|написал|ответил))|разв[её]рнут|подробн|полн(ый|ее|остью)\s+ответ|оба\s+вариант|все\s+вариант|не\s+уточнил|не\s+тот\s+(пункт|документ)|другой\s+(пункт|документ)|почему\s+(же\s+|тогда\s+|ты\s+|и\s+|это\s+|об\s+этом\s+|так\s+)*не\s+(вписал|написал|указал|упомянул|уч[её]л|сказал|назвал|добавил)|(ты\s+)?(забыл|упустил|пропустил)\s+(про|о|об|это|главное)/i;
 export const looksLikeMeta = (q: string) => META.test(q.trim());
 
-export const SCOPES: Record<Section, { label: string; hint: string }> = {
+export const SCOPES: Record<Scope, { label: string; hint: string }> = {
   project: { label: 'Правила проекта', hint: 'Накажет ли администрация: JAIL, WARN, BAN' },
   laws: { label: 'Законы штата', hint: 'Что грозит в игре: статья, срок, штраф' },
+  wiki: { label: 'Вики NOVA', hint: 'Как играть: работы, предметы, транспорт, цены' },
 };
 
 class Assistant {
@@ -445,13 +451,17 @@ class Assistant {
     this.saveHistory(pushHistory(this.history, {
       id: t.id, at: t.at ?? Date.now(), q: t.q, a: answerText(t.a), scope: t.scope ?? 'project',
       refs: t.sources.filter((s) => used.has(s.n)).map((s) => ({ n: s.n, node: s.entry.node.id })),
+      ...(t.wiki ? { wiki: t.wiki.flatMap((c, i) => (used.has(i + 1) ? [{ n: i + 1, title: c.title, where: c.where, route: c.route }] : [])) } : {}),
       ...(t.rating ? { rating: t.rating } : {}), ...(t.nick ? { nick: $state.snapshot(t.nick) } : {}),
     }));
   }
   /** Открыть вопрос из истории — без нейросети, со ссылками на пункты */
   restore(h: HistItem) {
     const sources = h.refs.flatMap((r) => { const entry = app.index.byId.get(r.node); return entry ? [{ n: r.n, entry }] : []; });
-    this.turns = [{ id: h.id, q: h.q, a: h.a, sources, pending: false, scope: h.scope, at: h.at, rating: h.rating, nick: h.nick, fromHistory: true }];
+    // Ответ по вики: восстанавливаем ссылки по номерам (текст кусочков не храним — только куда открыть)
+    const w: WikiChunk[] | undefined = h.wiki ? [] : undefined;
+    for (const r of h.wiki ?? []) w![r.n - 1] = { title: r.title, where: r.where, route: r.route, text: '' };
+    this.turns = [{ id: h.id, q: h.q, a: h.a, sources, pending: false, scope: h.scope, at: h.at, rating: h.rating, nick: h.nick, fromHistory: true, ...(w ? { wiki: w } : {}) }];
   }
   forget(id: string) { this.saveHistory(this.history.filter((h) => h.id !== id)); }
   forgetAll() { this.saveHistory([]); }
@@ -478,20 +488,20 @@ class Assistant {
   }
 
   /** По чему отвечает помощник — свой переключатель в панели помощника, не зависит от меню слева (в игровом меню его не видно) */
-  scope = $state<Section>(readScope());
-  setScope(s: Section) {
+  scope = $state<Scope>(readScope());
+  setScope(s: Scope) {
     this.scope = s;
     try { localStorage.setItem(SCOPE_KEY, s); } catch { /* без памяти */ }
     track('ai_scope', { scope: s });
   }
 
   /** Вопрос игрока по выбранному в помощнике разделу. other — тот же вопрос по другому разделу («Ответить по законам») */
-  ask(question: string, as?: Section): Promise<Turn | undefined> {
+  ask(question: string, as?: Scope): Promise<Turn | undefined> {
     const q = question.trim();
     if (!q || this.busy) return Promise.resolve(undefined);
     if (as && as !== this.scope) this.setScope(as);
     const nick = nickIn(q);
-    const scope: Section = nick ? 'project' : app.hasLaws ? this.scope : 'project';
+    const scope: Scope = nick ? 'project' : this.scope === 'wiki' ? 'wiki' : app.hasLaws ? this.scope : 'project';
     // Открытый из истории вопрос — начало нового разговора
     if (this.turns.some((x) => x.fromHistory)) this.turns = [];
     this.turns.push({ id: `${Date.now()}`, q, a: '', sources: [], pending: true, scope, at: Date.now(), ...(nick ? { nick: { nick, format: nickFormat(nick), verdict: null, issues: [] } } : {}) });
@@ -543,9 +553,51 @@ class Assistant {
     }
   }
 
+  /** Вопрос по вики: ищем кусочки статей и справочника, нейросеть отвечает только по ним (без разбора ситуации) */
+  private async answerWiki(t: Turn) {
+    this.busy = true;
+    try {
+      const i = this.turns.indexOf(t);
+      const before = i < 0 ? [] : this.turns.slice(0, i).filter((x) => x.scope === 'wiki' && x.a && !x.error);
+      const last = before.at(-1);
+      const detail = !!t.detail && !!last;
+      const t0 = performance.now();
+      const sec = () => Math.round((performance.now() - t0) / 100) / 10;
+      t.time = { start: t0 };
+      t.stage = 'answer';
+      // Окно, где вики ещё не открывали, — подгрузить статьи и справочник с диска
+      await wiki.start();
+      const fast = this.provider === 'zai';
+      const q = detail ? last!.q : t.q;
+      // Уточнение «а сколько у неё бак?» — ищем и по прошлому вопросу
+      const chunks = detail && last?.wiki?.length ? last.wiki : wikiChunks(last && !detail ? `${q} ${last.q}` : q, wiki.db?.articles ?? [], catalog.data, fast ? 5000 : 7000);
+      t.wiki = chunks;
+      const context = chunks.length ? chunks.map((c, n) => `[S${n + 1}] ${c.where} › ${c.title}\n${c.text}`).join('\n\n') : '(в вики ничего подходящего не нашлось)';
+      const history: ChatMsg[] = before.slice(-2).flatMap((x) => [
+        { role: 'user' as const, content: x.q },
+        { role: 'assistant' as const, content: answerText(x.a).replace(/\s*[[(](?:[SN]\d+(?:\s*[,;]\s*)?)+[\])]/g, '') },
+      ]);
+      await backend.aiChat(t.id, detail, [
+        { role: 'system', content: wikiSystem(detail) },
+        ...history,
+        { role: 'user', content: `Фрагменты вики NOVA:\n\n${context}\n\n${detail ? `Прошлый вопрос игрока: ${q}\nИгрок просит рассказать подробнее.` : `Вопрос игрока: ${q}`}` },
+      ]).then((r) => { if (!t.a) t.a = r.text; if (!t.think && r.reasoning) t.think = r.reasoning; t.model = r.model; });
+      t.time.total = sec();
+      if (!t.exam) track('ai_answer', { provider: this.provider, scope: 'wiki', model: t.model ?? '', first: t.time.first ?? t.time.total, total: t.time.total, sources: chunks.length, debate: 0, agree: -1, notes: 0, topics: -1, fixed: -1 });
+    } catch (e) {
+      t.error = String(e);
+      if (!t.exam) track('ai_error', { provider: this.provider, scope: 'wiki', kind: errorKind(t.error) });
+    } finally {
+      t.stage = undefined;
+      t.pending = false;
+      this.busy = false;
+    }
+  }
+
   private async answer(t: Turn) {
+    if (t.scope === 'wiki') return this.answerWiki(t);
     const q = t.q;
-    const scope = t.scope!;
+    const scope = t.scope as Section;
     this.busy = true;
     try {
       const i = this.turns.indexOf(t);
@@ -806,7 +858,7 @@ class Assistant {
       } catch { verdict = { ok: false, refs: v.refs, reason: 'Повторная проверка не удалась' }; }
     }
     t.learnState = await learn.submit({
-      scope: t.scope!, q: last.q, before: plainAnswer(last), arg: t.q, answer: plainAnswer(t), verdict,
+      scope: t.scope as Section, q: last.q, before: plainAnswer(last), arg: t.q, answer: plainAnswer(t), verdict,
       note: { text: v.note, keywords: v.keywords }, app: app.version,
     });
     track('ai_dispute', { scope: t.scope!, agree: v.agree ? 1 : 0, confirmed: verdict.ok ? 1 : 0, sent: t.learnState });
@@ -974,17 +1026,37 @@ async function sleep(ms: number, stop: () => boolean) {
 }
 
 const SCOPE_KEY = 'nova.aiScope';
-function readScope(): Section {
-  try { return localStorage.getItem(SCOPE_KEY) === 'laws' ? 'laws' : 'project'; } catch { return 'project'; }
+function readScope(): Scope {
+  try { const v = localStorage.getItem(SCOPE_KEY); return v === 'laws' || v === 'wiki' ? v : 'project'; } catch { return 'project'; }
+}
+
+/** Задание для ответа по вики */
+function wikiSystem(detail: boolean) {
+  return `Ты — помощник игрока NOVA RP (сервер GTA 5 RP). Отвечаешь на вопросы об игре: работы, бизнес, квесты, предметы, транспорт, тюнинг, навыки, цены и т. п.
+Правила:
+- Отвечай только по фрагментам вики NOVA ниже. Ничего не выдумывай: цены, места, уровни и цифры — только из фрагментов, как там написано ($, NC, кг, л).
+- Сначала прямой ответ на вопрос (цифра, место, что сделать), потом нужные подробности. Пошаговое — коротким нумерованным списком до 6 шагов.
+- ${detail ? 'Игрок просит подробнее: до 140 слов.' : 'Коротко: до 60 слов (список шагов — до 90).'}
+- После утверждения ставь ссылку на фрагмент в квадратных скобках: [S2]. Только номера из списка фрагментов.
+- Если во фрагментах ответа нет — так и скажи: «В вики NOVA об этом не нашлось», и подскажи, как спросить иначе. Не отвечай по памяти.
+- Вопросы про наказания и правила (DM, NonRP, бан, деморган) — не по вики: посоветуй переключить помощника на «Правила проекта» или «Законы».
+- Пиши по-русски, просто, без канцелярита.`;
 }
 
 /** Похоже, вопрос про другой раздел: в «Правилах» спросили про УК и суд, в «Законах» — про DM и деморган.
  *  Тогда под ответом предлагаем ответить по другому разделу. «Штраф» и «задержание» есть и там и там — их не считаем. */
 const LAWISH = /(^|[^а-яё])(ук|ак|дк|упк)([^а-яё]|$)|уголовн|административн\S* кодекс|дорожн\S* кодекс|кодекс|стать[яиеюй]|лишени\S* свобод|срок\S* (тюрьм|заключ)|([^а-яё]|^)суд(е|а|у|ом|ах|ов|ья|ьи|ье|ьёй|ей)?([^а-яё]|$)|адвокат|прокурор|лицензи|розыск|конституци/i;
 const RULEISH = /(^|[^a-zа-яё])(dm|дм|nonrp|нонрп|pg|пг|mg|мг|rk|рк|nlr|db|дб|tk|ооc|оос|ooc|ic)([^a-zа-яё]|$)|деморган|jail|джейл|варн|warn|([^а-яё]|^)бан([^а-яё]|$)|([^а-яё]|^)(мут|мьют)([^а-яё]|$)|администрац|админ|репорт|никнейм|([^а-яё]|^)ник([^а-яё]|$)|зелён\S* зон|зелен\S* зон/i;
-export function otherScope(q: string, scope: Section): Section | null {
+/** Похоже на вопрос об игре, а не о наказании: цены, где купить, как устроиться, что даёт */
+const WIKIISH = /сколько\s+(стоит|стоят|стоить|денег|платят|получа|зарабат)|где\s+(купить|взять|найти|наход|продать|устроит)|как\s+(устроит|заработ|скрафт|прокача|пройти|купить|начать)|цен[аыу]\s|квест|навык|скупщик|крафт|рецепт|тюнинг|рюкзак|питом|татуир|достижени/i;
+
+export function otherScope(q: string, scope: Scope): Scope | null {
   const law = LAWISH.test(q);
   const rule = RULEISH.test(q);
+  // Наказания — это всегда правила или законы, даже если рядом «как получить»
+  const game = WIKIISH.test(q) && !/штраф|наказ|бан\b|варн|деморган|jail|срок|статья/i.test(q);
+  if (scope === 'wiki') return rule && !game ? 'project' : law && !game ? 'laws' : null;
+  if (game && !rule && !law) return 'wiki';
   if (scope === 'project' && law && !rule) return 'laws';
   if (scope === 'laws' && rule && !law) return 'project';
   return null;

@@ -5,7 +5,7 @@ export const HISTORY_MAX = 200;
 export const HISTORY_KEY = 'nova.aiHistory';
 
 export type Rating = 'up' | 'down';
-export type Scope = 'project' | 'laws';
+export type Scope = 'project' | 'laws' | 'wiki';
 
 /** Проверка ника: что видно сразу (формат) и что решила нейросеть (смысл) */
 export interface NickCheck {
@@ -29,6 +29,8 @@ export interface HistItem {
   scope: Scope;
   /** Ссылки ответа: номер [S n] → пункт */
   refs: { n: number; node: string }[];
+  /** Ответ по вики: на какие кусочки вики ссылался ответ */
+  wiki?: { n: number; title: string; where: string; route: string }[];
   rating?: Rating;
   nick?: NickCheck;
 }
@@ -43,8 +45,9 @@ export function sanitizeHistory(raw: unknown): HistItem[] {
     if (typeof h.id !== 'string' || typeof h.q !== 'string' || typeof h.a !== 'string' || typeof h.at !== 'number') continue;
     out.push({
       id: h.id, at: h.at, q: h.q, a: h.a,
-      scope: h.scope === 'laws' ? 'laws' : 'project',
+      scope: h.scope === 'laws' || h.scope === 'wiki' ? h.scope : 'project',
       refs: Array.isArray(h.refs) ? h.refs.filter((r) => r && typeof r.n === 'number' && typeof r.node === 'string') : [],
+      ...(Array.isArray(h.wiki) ? { wiki: h.wiki.filter((r) => r && typeof r.n === 'number' && typeof r.route === 'string' && typeof r.title === 'string').map((r) => ({ n: r.n, title: r.title, where: String(r.where ?? ''), route: r.route })) } : {}),
       ...(h.rating === 'up' || h.rating === 'down' ? { rating: h.rating } : {}),
       ...(h.nick && typeof h.nick.nick === 'string' ? { nick: h.nick } : {}),
     });

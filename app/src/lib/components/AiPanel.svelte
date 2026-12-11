@@ -5,6 +5,8 @@
   import { app } from '../state.svelte';
   import { backend } from '../backend';
   import { ai, answerText, otherScope, pieces, sourceLabel, SCOPES, type NoteSource, type Source, type Turn } from '../ai.svelte';
+  import type { Scope } from '../aiExtras';
+  import type { WikiChunk } from '../wikiAi';
   import type { Section } from '../state.svelte';
   import ModelPicker from './ModelPicker.svelte';
   import { ease, ms } from '../motion';
@@ -16,6 +18,8 @@
   function thoughts(t: Turn) {
     return (t.think ?? '').trim().replace(/\[\s*([SN])(\d+)\s*\]/g, (m, k: string, n: string) => {
       if (k === 'N') return '(разъяснение)';
+      const w = t.wiki?.[Number(n) - 1];
+      if (w) return `(вики: ${w.title})`;
       const src = t.sources.find((x) => x.n === Number(n));
       return src ? `(${sourceLabel(src).num} ${sourceLabel(src).doc})` : '';
     });
@@ -62,8 +66,13 @@
   const mb = (b: number) => Math.round(b / 1e6);
   let list: HTMLElement | undefined = $state();
   let field: HTMLTextAreaElement | undefined = $state();
-  const scope = $derived<Section>(app.hasLaws ? ai.scope : 'project');
-  const examples = $derived(scope === 'laws' ? [
+  const scope = $derived<Scope>(ai.scope === 'wiki' ? 'wiki' : app.hasLaws ? ai.scope : 'project');
+  const examples = $derived(scope === 'wiki' ? [
+    'Сколько стоит Sultan Classic?',
+    'Как пройти квест новичка?',
+    'Где устроиться лесорубом и сколько платят?',
+    'Что даёт навык «Выносливость»?',
+  ] : scope === 'laws' ? [
     'Что грозит за убийство полицейского?',
     'Сколько дают за угон машины?',
     'Можно ли носить оружие без лицензии?',
@@ -96,7 +105,7 @@
   });
 
 
-  function send(text = input, sure = false, as?: Section) {
+  function send(text = input, sure = false, as?: Scope) {
     if (!text.trim() || ai.busy) return;
     if (ai.confirmSend && !sure && text === input) { confirming = true; return; }
     confirming = false;
@@ -111,6 +120,14 @@
     else if (confirming) confirming = false;
   }
 
+  function openW(w: WikiChunk) { app.openWiki(w.route); }
+  /** Кусочки вики, на которые сослался ответ */
+  function citedWiki(t: Turn): { n: number; w: WikiChunk }[] {
+    if (!t.wiki) return [];
+    const used = new Set(pieces(t.a).flatMap((p) => (p.t === 'ref' && p.kind === 's' ? [p.n] : [])));
+    const seen = new Set<string>();
+    return t.wiki.flatMap((w, i) => (w && used.has(i + 1) && !seen.has(w.route + w.title) && seen.add(w.route + w.title) ? [{ n: i + 1, w }] : []));
+  }
   function open(s: Source) {
     app.query = '';
     app.open(s.entry.doc.id, s.entry.node.id);
@@ -167,7 +184,7 @@
               <button class="hopen" onclick={() => openHist(h)}>
                 <span class="hq">{#if h.nick}<Icon name="idcheck" size={14} />{/if}{h.q}</span>
                 <span class="ha">{h.nick ? (h.nick.verdict === 'ok' ? 'Ник подходит' : h.nick.verdict === 'bad' ? 'Ник не подходит' : 'Ник спорный') : gist(h)}</span>
-                <span class="hmeta">{hhmm(h.at)} · {h.nick ? 'проверка ника' : h.scope === 'laws' ? 'законы' : 'правила'}{#if h.rating}<span class="hrate" class:down={h.rating === 'down'}><Icon name={h.rating === 'up' ? 'thumbup' : 'thumbdown'} size={12} /></span>{/if}</span>
+                <span class="hmeta">{hhmm(h.at)} · {h.nick ? 'проверка ника' : h.scope === 'laws' ? 'законы' : h.scope === 'wiki' ? 'вики' : 'правила'}{#if h.rating}<span class="hrate" class:down={h.rating === 'down'}><Icon name={h.rating === 'up' ? 'thumbup' : 'thumbdown'} size={12} /></span>{/if}</span>
               </button>
               <button class="hdel" title="Убрать из истории" aria-label="Убрать из истории" onclick={() => ai.forget(h.id)}><Icon name="close" size={13} /></button>
             </div>
@@ -178,7 +195,7 @@
   {:else}
     <div class="body" bind:this={list}>
       {#if !ai.turns.length}
-        <p class="lead">{scope === 'laws' ? 'Спросите своими словами — помощник ответит по законам штата и покажет статьи, на которые опирается.' : 'Спросите своими словами — помощник ответит по правилам проекта и покажет пункты, на которые опирается.'}</p>
+        <p class="lead">{scope === 'wiki' ? 'Спросите своими словами — помощник ответит по вики NOVA: работы, квесты, предметы, транспорт, цены — и покажет, откуда взял.' : scope === 'laws' ? 'Спросите своими словами — помощник ответит по законам штата и покажет статьи, на которые опирается.' : 'Спросите своими словами — помощник ответит по правилам проекта и покажет пункты, на которые опирается.'}</p>
         <div class="examples">
           {#each examples as q (q)}<button onclick={() => send(q, true)}>{q}</button>{/each}
         </div>
@@ -237,7 +254,7 @@
             {/if}
           {:else if !t.a}
             {@const left = t.waitUntil ? Math.max(1, Math.ceil((t.waitUntil - now) / 1000)) : 0}
-            <p class="thinking"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>{left ? `Жду бесплатный лимит ${ai.status?.provider ?? 'Groq'}… ${left} с` : t.stage === 'plan' ? 'Разбираю ситуацию…' : t.think ? 'Обдумываю ответ…' : t.sources.length ? `Читаю ${t.sources.length} пунктов…` : `Ищу в разделе «${SCOPES[t.scope ?? 'project'].label}»…`}{#if slow && waited >= 2}<span class="secs">{waited} с</span>{/if}</p>
+            <p class="thinking"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>{left ? `Жду бесплатный лимит ${ai.status?.provider ?? 'Groq'}… ${left} с` : t.stage === 'plan' ? 'Разбираю ситуацию…' : t.think ? 'Обдумываю ответ…' : t.wiki?.length ? `Читаю вики: ${t.wiki.length} фрагментов…` : t.sources.length ? `Читаю ${t.sources.length} пунктов…` : `Ищу в разделе «${SCOPES[t.scope ?? 'project'].label}»…`}{#if slow && waited >= 2}<span class="secs">{waited} с</span>{/if}</p>
             {#if slow && waited >= 3}
               <p class="wait-note">Бесплатные серверы Z.ai загружены — ответ может занять до минуты. Быстрее отвечает Groq, но он не работает в России и СНГ.</p>
             {/if}
@@ -249,13 +266,24 @@
                 {:else if p.t === 'ref' && p.kind === 'n'}
                   {@const ns = t.notes?.find((x) => x.n === p.n)}
                   {#if ns}<span class="ref note" title={ns.note.text}>Разъяснение</span>{/if}
+                {:else if p.t === 'ref' && t.wiki}
+                  {@const w = t.wiki[p.n - 1]}
+                  {#if w}<button class="ref" onclick={() => openW(w)} title="Вики: {w.where} › {w.title}">{w.title.length > 24 ? `${w.title.slice(0, 22)}…` : w.title}</button>{/if}
                 {:else if p.t === 'ref'}
                   {@const s = t.sources.find((x) => x.n === p.n)}
                   {#if s}<button class="ref" onclick={() => open(s)} title="{sourceLabel(s).doc}, {sourceLabel(s).num}">{sourceLabel(s).num}</button>{/if}
                 {:else}{p.v}{/if}
               {/each}
             </p>
-            {#if !t.pending && (cited(t).length || citedNotes(t).length)}
+            {#if !t.pending && citedWiki(t).length}
+              <div class="sources">
+                {#each citedWiki(t) as c (c.n)}
+                  <button class="src" onclick={() => openW(c.w)}>
+                    <span class="num">Вики</span><span class="doc">{c.w.where} › {c.w.title}</span><Icon name="chevron" size={13} />
+                  </button>
+                {/each}
+              </div>
+            {:else if !t.pending && (cited(t).length || citedNotes(t).length)}
               <div class="sources">
                 {#each citedNotes(t) as s (`n${s.n}`)}
                   <p class="src note" title={s.note.text}><span class="num">Разъяснение</span><span class="doc">{short(s.note.text)}</span></p>
@@ -295,9 +323,10 @@
                   <button class="act icon down" class:on={t.rating === 'down'} onclick={() => ai.rate(t, 'down')} title="Ответ не помог" aria-label="Ответ не помог" aria-pressed={t.rating === 'down'}><Icon name="thumbdown" size={15} /></button>
                 </span>
               </div>
-              {@const other = app.hasLaws && !t.nick && t.scope && t === ai.turns.at(-1) ? otherScope(t.q, t.scope) : null}
+              {@const o = !t.nick && t.scope && t === ai.turns.at(-1) ? otherScope(t.q, t.scope) : null}
+              {@const other = o === 'laws' && !app.hasLaws ? null : o}
               {#if other}
-                <p class="other"><Icon name={other === 'laws' ? 'scale' : 'scroll'} size={14} /><span>Похоже, это вопрос о {other === 'laws' ? 'законах штата' : 'правилах проекта'}.</span><button class="link" onclick={() => send(t.q, true, other)} disabled={ai.busy}>Ответить по {other === 'laws' ? 'законам' : 'правилам'}</button></p>
+                <p class="other"><Icon name={other === 'laws' ? 'scale' : other === 'wiki' ? 'book' : 'scroll'} size={14} /><span>Похоже, это вопрос {other === 'laws' ? 'о законах штата' : other === 'wiki' ? 'об игре — ответ есть в вики' : 'о правилах проекта'}.</span><button class="link" onclick={() => send(t.q, true, other)} disabled={ai.busy}>Ответить по {other === 'laws' ? 'законам' : other === 'wiki' ? 'вики' : 'правилам'}</button></p>
               {/if}
               {#if t.rating === 'down'}<p class="thanks">Спасибо — так мы видим, где помощник ошибается. Если хотите поспорить с ответом, просто напишите свой довод.</p>{/if}
             {/if}
@@ -311,7 +340,7 @@
             {#if app.devMode && !t.pending}
               <!-- Только в режиме разработчика: что выбрала нейросеть и что нашёл поиск -->
               <details class="debug">
-                <summary>Поиск: {t.sources.length} пунктов</summary>
+                <summary>Поиск: {t.wiki?.length ? `${t.wiki.length} фрагментов вики` : `${t.sources.length} пунктов`}</summary>
                 {#if t.analysis}
                   {#if t.analysis.who.length}<p><b>Участники:</b> {t.analysis.who.join('; ')}</p>{/if}
                   {#if t.analysis.ask}<p><b>Хочет узнать:</b> {t.analysis.ask}</p>{/if}
@@ -338,12 +367,11 @@
     </div>
 
     <footer>
-      {#if app.hasLaws}
-        <div class="scopes" role="radiogroup" aria-label="По чему отвечать">
-          <button role="radio" aria-checked={scope === 'project'} class:on={scope === 'project'} onclick={() => ai.setScope('project')} disabled={ai.busy} title="Правила проекта: DM, NonRP, деморган, варны, баны — то, за что наказывает администрация"><Icon name="scroll" size={14} />Правила проекта</button>
-          <button role="radio" aria-checked={scope === 'laws'} class:on={scope === 'laws'} onclick={() => ai.setScope('laws')} disabled={ai.busy} title="Законы штата: Уголовный, Административный, Дорожный кодекс — то, за что персонажа судят в игре"><Icon name="scale" size={14} />Законы {app.serverName}</button>
-        </div>
-      {/if}
+      <div class="scopes" role="radiogroup" aria-label="По чему отвечать">
+        <button role="radio" aria-checked={scope === 'project'} class:on={scope === 'project'} onclick={() => ai.setScope('project')} disabled={ai.busy} title="Правила проекта: DM, NonRP, деморган, варны, баны — то, за что наказывает администрация"><Icon name="scroll" size={14} />Правила</button>
+        {#if app.hasLaws}<button role="radio" aria-checked={scope === 'laws'} class:on={scope === 'laws'} onclick={() => ai.setScope('laws')} disabled={ai.busy} title="Законы штата: Уголовный, Административный, Дорожный кодекс — то, за что персонажа судят в игре"><Icon name="scale" size={14} />Законы</button>{/if}
+        <button role="radio" aria-checked={scope === 'wiki'} class:on={scope === 'wiki'} onclick={() => ai.setScope('wiki')} disabled={ai.busy} title="Вики NOVA: работы, квесты, предметы, транспорт, тюнинг, навыки, цены"><Icon name="book" size={14} />Вики</button>
+      </div>
       {#if confirming}
         <p class="confirm"><Icon name="chat" size={14} /><span>Отправить вопрос? <b>Enter</b> — да, <b>Esc</b> — нет</span></p>
       {/if}
@@ -371,7 +399,7 @@
         {:else if mic.stage === 'think'}
           <div class="live" aria-live="polite"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Распознаю речь…</span></div>
         {:else}
-          <textarea bind:this={field} bind:value={input} onkeydown={onKey} rows="1" placeholder={scope === 'laws' ? 'Вопрос по законам штата…' : 'Вопрос по правилам проекта…'} maxlength="600" disabled={ai.busy}></textarea>
+          <textarea bind:this={field} bind:value={input} onkeydown={onKey} rows="1" placeholder={scope === 'wiki' ? 'Вопрос об игре: работы, предметы, машины…' : scope === 'laws' ? 'Вопрос по законам штата…' : 'Вопрос по правилам проекта…'} maxlength="600" disabled={ai.busy}></textarea>
         {/if}
         <button class="mic" class:rec={mic.stage === 'listen'} onclick={() => mic.press()} disabled={ai.busy || mic.stage === 'think' || mic.stage === 'install'} title={mic.stage === 'listen' ? 'Остановить запись' : 'Сказать голосом'} aria-label={mic.stage === 'listen' ? 'Остановить запись' : 'Сказать голосом'}>
           {#if mic.stage === 'listen'}<svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" rx="2.5" fill="currentColor" /></svg>{:else}<Icon name="mic" size={17} />{/if}
@@ -379,7 +407,7 @@
         <button class="send" onclick={() => send(input, true)} disabled={ai.busy || !input.trim()} aria-label="Спросить"><Icon name="chevron" size={18} /></button>
       </div>
       <div class="foot">
-        <p class="note">Подсказка. Окончательно решает администрация.</p>
+        <p class="note">{scope === 'wiki' ? 'Ответ по вики NOVA. Проверяйте по ссылкам.' : 'Подсказка. Окончательно решает администрация.'}</p>
         <ModelPicker />
       </div>
     </footer>
