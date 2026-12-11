@@ -1,0 +1,310 @@
+<script lang="ts">
+  // Панель «Запись и откат» слева поверх игры (макет v6 утверждён 12.12.2026, образец — панель NVIDIA App).
+  // Всё делается и клавишами, и строками панели. Шестерёнка открывает настройки в этой же панели.
+  // Окно «rec» во всю высоту монитора игры, ширина ~26% экрана. Вёрстка рассчитана на 507 px и
+  // масштабируется под ширину окна, поэтому на любом мониторе выглядит одинаково.
+  import { backend, type RecState, type RecSettings } from './lib/backend';
+
+  let st = $state<RecState | null>(null);
+  let view = $state<'main' | 'set'>('main');
+  let zoom = $state(1);
+  let since = $state(Date.now());
+  let now = $state(Date.now());
+  let thumbs = $state<Record<string, string | null>>({});
+  let first = $state(0);
+  let err = $state('');
+  let progress = $state(0);
+
+  const SHOW = 4;
+  const RES: RecSettings['res'][] = ['720p', '1080p', '1440p', 'native'];
+  const RES_NAME: Record<string, string> = { '720p': '720p', '1080p': '1080p', '1440p': '1440p', native: 'Как в игре' };
+  const MIN = [5, 10, 15, 20];
+  const FPS = [30, 60];
+
+  function set(s: RecState) {
+    st = s;
+    since = Date.now();
+    if (first > Math.max(0, s.clips.length - SHOW)) first = Math.max(0, s.clips.length - SHOW);
+    for (const c of s.clips.slice(0, 20)) {
+      if (!(c.name in thumbs)) {
+        thumbs[c.name] = null;
+        void backend.recThumb(c.name).then((u) => (thumbs[c.name] = u)).catch(() => {});
+      }
+    }
+  }
+
+  $effect(() => {
+    const fit = () => (zoom = Math.max(0.6, window.innerWidth / 507));
+    fit();
+    window.addEventListener('resize', fit);
+    void backend.recState().then(set);
+    const offs: Promise<() => void>[] = [
+      backend.on('rec-state', (p) => set(p as RecState)),
+      backend.on('rec-panel-shown', () => { view = 'main'; err = ''; void backend.recState().then(set); }),
+      backend.on('rec-install', (p) => { const [d, t] = p as [number, number]; progress = t ? d / t : 0; }),
+    ];
+    const tick = setInterval(() => (now = Date.now()), 500);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (view === 'set') view = 'main';
+      else void backend.recAction('hide');
+    };
+    window.addEventListener('keydown', esc);
+    return () => {
+      window.removeEventListener('resize', fit);
+      window.removeEventListener('keydown', esc);
+      clearInterval(tick);
+      offs.forEach((o) => void o.then((f) => f()));
+    };
+  });
+
+  const secs = $derived(st?.recording ? st.recSecs + Math.max(0, Math.floor((now - since) / 1000)) : 0);
+  const clock = (s: number) => {
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+    const p = (n: number) => String(n).padStart(2, '0');
+    return h ? `${h}:${p(m)}:${p(x)}` : `${p(m)}:${p(x)}`;
+  };
+  function plural(n: number, one: string, few: string, many: string) {
+    const a = n % 10, b = n % 100;
+    return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
+  }
+  const clipsText = $derived(!st || st.clips.length === 0 ? 'Пока нет — сохраните откат или запись' : `${st.clips.length} ${plural(st.clips.length, 'сохранённый', 'сохранённых', 'сохранённых')}`);
+  const gb = $derived(st ? (st.sizeMb / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) : '');
+
+  async function act(a: 'record' | 'save' | 'replay' | 'hide') {
+    err = '';
+    try { set(await backend.recAction(a)); } catch (e) { err = String(e); }
+  }
+  async function change<K extends keyof RecSettings>(key: K, list: RecSettings[K][], dir: number) {
+    if (!st) return;
+    const i = list.indexOf(st.settings[key]);
+    const next = list[(Math.max(0, i) + dir + list.length) % list.length];
+    try { set(await backend.recSaveSettings({ ...st.settings, [key]: next })); } catch (e) { err = String(e); }
+  }
+  async function install() {
+    err = '';
+    progress = 0;
+    try { set(await backend.recInstall()); } catch (e) { err = String(e); void backend.recState().then(set); }
+  }
+  const open = (clip?: string) => void backend.recOpen(clip).catch((e) => (err = String(e)));
+  const dur = (s: number) => (s ? clock(s) : '');
+</script>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="ch" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+  <symbol id="lf" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></symbol>
+  <symbol id="st" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" /></g></symbol>
+  <symbol id="gl" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="m4 16 5-5 4 4 3-3 4 4" /></g></symbol>
+  <symbol id="rc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3.2" fill="currentColor" /></g></symbol>
+  <symbol id="rp" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7" /><path d="M4 4v4h4" /><path d="M12 8v4l3 2" /></g></symbol>
+  <symbol id="sv" viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+  <symbol id="pl" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor" /></symbol>
+  <symbol id="sp" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" /></symbol>
+  <symbol id="mc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></g></symbol>
+  <symbol id="sk" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h4l5 4v-13l-5 4H4Z" /><path d="M16.5 9a4.5 4.5 0 0 1 0 6" /></g></symbol>
+  <symbol id="vd" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="11.5" rx="2" /><path d="M9 20h6M12 16.5V20" /></g></symbol>
+  <symbol id="ky" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="6.5" width="18" height="11" rx="2" /><path d="M7.5 14h9" /></g></symbol>
+  <symbol id="fd" viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7Z" fill="none" stroke="currentColor" stroke-width="2" /></symbol>
+  <symbol id="tm" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="7.5" /><path d="M12 9v4l2.5 1.5M9.5 3h5" /></g></symbol>
+</defs></svg>
+
+<div class="p" style="zoom: {zoom}; height: {100 / zoom}vh">
+  <header class="hd">
+    {#if view === 'set'}
+      <button class="ib back" aria-label="Назад" onclick={() => (view = 'main')}><svg width="22" height="22"><use href="#lf" /></svg></button>
+      <span>Настройки</span>
+    {:else}
+      <span>Запись и откат</span>
+    {/if}
+    <span class="g"></span>
+    {#if st?.recording}<span class="live" aria-label="Идёт запись">{clock(secs)}</span>{/if}
+    {#if view === 'main' && st?.installed}
+      <button class="ib" aria-label="Настройки" onclick={() => (view = 'set')}><svg width="26" height="26"><use href="#st" /></svg></button>
+    {/if}
+    <button class="ib" aria-label="Закрыть" title="Закрыть (Esc)" onclick={() => act('hide')}><svg width="26" height="26"><use href="#x" /></svg></button>
+  </header>
+
+  {#if !st}
+    <div class="empty"></div>
+  {:else if !st.installed}
+    <div class="setup">
+      <b>Плагин не установлен</b>
+      <span>Нужен кодировщик видео ffmpeg — около 58 МБ. Он скачается один раз.</span>
+      {#if st.installing}
+        <div class="bar"><i style="width: {Math.round(progress * 100)}%"></i></div>
+        <span>Скачиваю… {Math.round(progress * 100)}%</span>
+      {:else}
+        <button class="btn" onclick={install}>Установить</button>
+      {/if}
+    </div>
+  {:else if view === 'main'}
+    <button class="r" onclick={() => open()} disabled={!st.clips.length}>
+      <svg width="28" height="28"><use href="#gl" /></svg>
+      <span class="t"><b>Ролики</b><span>{clipsText}</span></span>
+    </button>
+    {#if st.clips.length}
+      <div class="car">
+        <button class="ib sm" aria-label="Раньше" disabled={first === 0} onclick={() => (first = Math.max(0, first - SHOW))}><svg width="16" height="16"><use href="#lf" /></svg></button>
+        {#each st.clips.slice(first, first + SHOW) as c, i (c.name)}
+          <button class="th t{(first + i) % 4}" title={c.name.replace(/\.mp4$/i, '')} onclick={() => open(c.name)}>
+            {#if thumbs[c.name]}<img src={thumbs[c.name]} alt="" />{/if}
+            {#if c.secs}<i>{dur(c.secs)}</i>{/if}
+          </button>
+        {/each}
+        <button class="ib sm" aria-label="Дальше" disabled={first + SHOW >= st.clips.length} onclick={() => (first = Math.min(st!.clips.length - SHOW, first + SHOW))}><svg width="16" height="16"><use href="#ch" /></svg></button>
+      </div>
+    {/if}
+    <div class="sep" style="margin-top: {st.clips.length ? 22 : 12}px"></div>
+
+    {#if st.recording}
+      <button class="r rec" onclick={() => act('record')}>
+        <svg width="28" height="28"><use href="#rc" /></svg>
+        <span class="t"><b>Остановить запись</b><span>{st.keys[0]} - Остановить</span></span>
+        <svg class="stop" width="22" height="22"><use href="#sp" /></svg>
+      </button>
+    {:else}
+      <button class="r" onclick={() => act('record')} disabled={st.saving}>
+        <svg width="28" height="28"><use href="#rc" /></svg>
+        <span class="t"><b>Запись</b><span>{st.saving ? 'Сохраняю ролик…' : `${st.keys[0]} - Начать`}</span></span>
+        <svg class="go" width="22" height="22"><use href="#pl" /></svg>
+      </button>
+    {/if}
+    <button class="r" onclick={() => act('save')} disabled={!st.replayOn || st.saving}>
+      <svg width="28" height="28"><use href="#sv" /></svg>
+      <span class="t"><b>Сохранить откат</b><span>{st.replayOn ? `${st.keys[1]} - Сохранить последние ${st.settings.minutes} минут` : 'Сначала включите откат'}</span></span>
+      <svg class="save" width="24" height="24"><use href="#sv" /></svg>
+    </button>
+    <button class="r" onclick={() => act('replay')}>
+      <svg width="28" height="28"><use href="#rp" /></svg>
+      <span class="t"><b>Откат</b><span>{st.keys[2]} - Включить и выключить</span></span>
+      <span class="sel" class:on={st.replayOn}><svg width="18" height="18"><use href="#lf" /></svg><i>{st.replayOn ? 'Вкл' : 'Выкл'}</i><svg width="18" height="18"><use href="#ch" /></svg></span>
+    </button>
+    <div class="sep"></div>
+    <div class="r off">
+      <svg width="28" height="28"><use href="#mc" /></svg>
+      <span class="t"><b>Микрофон</b><span>Звук — в следующем обновлении</span></span>
+      <span class="sel"><i>Скоро</i></span>
+    </div>
+    {#if st.broken}<p class="note warn">Запись выключилась из-за ошибки. Включите откат или запись ещё раз.</p>{/if}
+    {#if err}<p class="note warn">{err}</p>{/if}
+    <div class="bot">
+      <div class="sep"></div>
+      <button class="r" onclick={() => open()}>
+        <svg width="28" height="28"><use href="#fd" /></svg>
+        <span class="t"><b>Папка с роликами</b><span>Открыть</span></span>
+        <svg class="go" width="22" height="22"><use href="#ch" /></svg>
+      </button>
+    </div>
+  {:else}
+    <div class="r">
+      <svg width="28" height="28"><use href="#tm" /></svg>
+      <span class="t"><b>Длина отката</b><span>Займёт около {gb} ГБ на диске</span></span>
+      <span class="sel">
+        <button class="ib sm" aria-label="Меньше" onclick={() => change('minutes', MIN, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
+        <i>{st.settings.minutes} мин</i>
+        <button class="ib sm" aria-label="Больше" onclick={() => change('minutes', MIN, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
+      </span>
+    </div>
+    <div class="r">
+      <svg width="28" height="28"><use href="#vd" /></svg>
+      <span class="t"><b>Разрешение</b><span>Размер картинки в ролике</span></span>
+      <span class="sel">
+        <button class="ib sm" aria-label="Меньше" onclick={() => change('res', RES, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
+        <i>{RES_NAME[st.settings.res]}</i>
+        <button class="ib sm" aria-label="Больше" onclick={() => change('res', RES, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
+      </span>
+    </div>
+    <div class="r">
+      <svg width="28" height="28"><use href="#vd" /></svg>
+      <span class="t"><b>Кадры в секунду</b><span>Плавность видео</span></span>
+      <span class="sel">
+        <button class="ib sm" aria-label="Меньше" onclick={() => change('fps', FPS, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
+        <i>{st.settings.fps}</i>
+        <button class="ib sm" aria-label="Больше" onclick={() => change('fps', FPS, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
+      </span>
+    </div>
+    <div class="sep"></div>
+    <div class="r off">
+      <svg width="28" height="28"><use href="#mc" /></svg>
+      <span class="t"><b>Микрофон</b><span>Ваш голос</span></span>
+      <span class="sel"><i>Скоро</i></span>
+    </div>
+    <div class="r off">
+      <svg width="28" height="28"><use href="#sk" /></svg>
+      <span class="t"><b>Звук компьютера</b><span>Игра, Discord, музыка</span></span>
+      <span class="sel"><i>Скоро</i></span>
+    </div>
+    <p class="note">Звук появится в следующем обновлении — одной дорожкой. Сейчас ролики без звука.</p>
+    <div class="sep"></div>
+    <button class="r" onclick={() => open()}>
+      <svg width="28" height="28"><use href="#fd" /></svg>
+      <span class="t"><b>Папка с роликами</b><span title={st.folder}>{st.folder}</span></span>
+      <svg class="go" width="22" height="22"><use href="#ch" /></svg>
+    </button>
+    <div class="r">
+      <svg width="28" height="28"><use href="#ky" /></svg>
+      <span class="t"><b>Клавиши</b><span>{st.keys.join(' · ')}</span></span>
+    </div>
+    {#if err}<p class="note warn">{err}</p>{/if}
+  {/if}
+</div>
+
+<style>
+  @font-face { font-family: 'Mont'; src: url('./assets/fonts/montserrat-cyrillic-wght-normal.woff2') format('woff2'); font-weight: 100 900; unicode-range: U+0400-04FF; }
+  @font-face { font-family: 'Mont'; src: url('./assets/fonts/montserrat-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; unicode-range: U+0000-00FF, U+2010-2027; }
+  :global(html), :global(body) { margin: 0; background: #151515; overflow: hidden; user-select: none; }
+  svg { flex: none; }
+  .p { width: 507px; background: #151515; display: flex; flex-direction: column; font-family: 'Mont', system-ui, sans-serif; color: #eee; overflow: hidden; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+  button:disabled { cursor: default; }
+  button:focus-visible { outline: 2px solid #ffc300; outline-offset: -2px; }
+  .hd { height: 56px; flex: none; background: #3a3a3a; display: flex; align-items: center; padding: 0 16px; font-size: 18px; font-weight: 600; }
+  .hd .g { flex: 1; }
+  .ib { display: grid; place-items: center; color: #ddd; border-radius: 6px; }
+  .hd .ib { margin-left: 18px; width: 34px; height: 34px; }
+  .hd .back { margin: 0 8px 0 -6px; }
+  .ib:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); color: #fff; }
+  .ib.sm { width: 26px; height: 26px; }
+  .ib:disabled { opacity: 0.3; }
+  .live { color: #ff6b6f; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 7px; font-variant-numeric: tabular-nums; }
+  .live::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #ff5a5f; animation: blink 1.2s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0.25; } }
+  .r { display: flex; align-items: center; gap: 18px; padding: 0 16px; min-height: 72px; width: 100%; box-sizing: border-box; }
+  button.r:hover:not(:disabled) { background: rgba(255, 255, 255, 0.05); }
+  .r > svg:first-child { color: #d8d8d8; }
+  .r .t { flex: 1; min-width: 0; line-height: 1.35; }
+  .r .t b { display: block; font-weight: 500; font-size: 16px; color: #f2f2f2; }
+  .r .t span { display: block; font-size: 13.5px; color: #b9b9b9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .r:disabled .t b, .r.off .t b { color: #8d8d8d; }
+  .r:disabled > svg, .r.off > svg { opacity: 0.5; }
+  .r.rec .t b { color: #ff6b6f; }
+  .go { color: #d8d8d8; }
+  .stop { color: #ff6b6f; }
+  .save { color: #ffc300; }
+  .r:disabled .save { color: #6b6b6b; opacity: 1; }
+  .sep { height: 1px; background: #2c2c2c; margin: 12px 16px; flex: none; }
+  .sel { display: flex; align-items: center; gap: 12px; color: #ddd; font-size: 15px; }
+  .sel i { font-style: normal; min-width: 56px; text-align: center; }
+  .sel.on i { color: #ffc300; }
+  .r.off .sel i { color: #7a7a7a; font-size: 13.5px; }
+  .car { display: flex; align-items: center; gap: 12px; margin: 10px 0 0 28px; }
+  .th { width: 92px; height: 92px; border-radius: 2px; position: relative; overflow: hidden; flex: none; }
+  .th:hover { outline: 2px solid #ffc300; outline-offset: 1px; }
+  .th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .t0 { background: linear-gradient(135deg, #3b4a6b, #7a4b3a); }
+  .t1 { background: linear-gradient(135deg, #2f4b45, #5a5a3a); }
+  .t2 { background: linear-gradient(135deg, #4a3b5c, #2b3a55); }
+  .t3 { background: linear-gradient(135deg, #4a4f3a, #35484f); }
+  .th i { position: absolute; left: 5px; bottom: 5px; font-style: normal; font-size: 11px; font-weight: 600; background: rgba(0, 0, 0, 0.6); padding: 1px 5px; border-radius: 3px; }
+  .bot { margin-top: auto; padding-bottom: 12px; }
+  .note { margin: 4px 16px 4px 62px; font-size: 13px; line-height: 1.4; color: #9a9a9a; }
+  .note.warn { color: #ff8a8d; }
+  .setup { display: flex; flex-direction: column; gap: 10px; padding: 24px 16px; font-size: 14px; color: #b9b9b9; line-height: 1.4; }
+  .setup b { color: #f2f2f2; font-size: 16px; font-weight: 600; }
+  .btn { align-self: flex-start; margin-top: 6px; padding: 10px 18px; border-radius: 6px; background: #ffc300; color: #141414; font-weight: 700; }
+  .btn:hover { background: #ffd23d; }
+  .bar { height: 4px; background: #2c2c2c; border-radius: 2px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #ffc300; transition: width 0.2s; }
+  @media (prefers-reduced-motion: reduce) { .live::before { animation: none; } }
+</style>

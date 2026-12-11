@@ -8,7 +8,8 @@
     "pins",
     "game",
     "ask",
-    "notice"
+    "notice",
+    "rec"
   ],
   "permissions": [
     "core:default",

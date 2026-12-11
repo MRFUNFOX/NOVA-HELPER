@@ -1,0 +1,936 @@
+//! Плагин «Запись и откат» (дизайн утверждён 12.12.2026, спецификация — claude/recorder-spec.md).
+//!
+//! Экран пишет ffmpeg (сборка LGPL) отдельным процессом: его сбой не роняет ни хелпер, ни игру.
+//! ffmpeg ставится по желанию из карточки «Плагины» (скачивание ~58 МБ из релиза rec-tools,
+//! проверка SHA-256). Процесс привязан к объекту задания Windows: закрылся хелпер (даже аварийно) —
+//! ffmpeg закрывается вместе с ним и не пишет экран «сиротой».
+//!
+//! Один процесс ffmpeg пишет куски по 2 секунды во временную папку. Откат — последние N минут кусков,
+//! ручная запись — куски от нажатия до остановки. Сохранение склеивает куски без пережатия.
+//! Сторож раз в секунду: перезапускает упавший или зависший ffmpeg, удаляет старые куски.
+//! Этап 1: без звука (звук одной дорожкой — этап 2).
+
+use crate::rec_core::{self as core, RecSettings, Source};
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_opener::OpenerExt;
+
+/// Закреплённая копия ffmpeg в нашем релизе (BtbN N-129876-gaf226e2171-20261211, win64 LGPL, только ffmpeg.exe + LICENSE.txt)
+const TOOLS_URL: &str = "https://github.com/MRFUNFOX/NOVA-HELPER/releases/download/rec-tools/ffmpeg-win64-lgpl.zip";
+const TOOLS_SHA256: &str = "67e32dbcdfbd69acd34da09fc962c3442a70aef05321ec31c1271c37946146bf";
+const TOOLS_SIZE: u64 = 58_411_934;
+/// Метка установленной версии: сменилась — ffmpeg скачивается заново
+const TOOLS_VERSION: &str = "N-129876-20261211";
+
+const PANEL: &str = "rec";
+/// Клавиши (этап 1 — постоянные; настройка — этап 3)
+pub const KEY_RECORD: &str = "Alt+F9";
+pub const KEY_SAVE: &str = "Alt+F10";
+pub const KEY_REPLAY: &str = "Alt+Shift+F10";
+pub const KEY_PANEL: &str = "Alt+X";
+
+struct Inner {
+    child: Option<Child>,
+    /// Когда запущен текущий ffmpeg
+    started: Option<Instant>,
+    /// Подряд неудачных запусков (ffmpeg закрылся быстрее 6 секунд)
+    fails: u32,
+    source: Source,
+    encoder: Option<String>,
+    /// Ручная запись: с какого куска и когда нажали
+    record_from: Option<u64>,
+    record_started: Option<Instant>,
+    /// Для поиска зависания: последний кусок и когда он сменился
+    last_newest: Option<u64>,
+    last_progress: Instant,
+    /// Запись не получается — сторож больше не пробует, пока игрок снова не включит
+    broken: bool,
+}
+
+static REC: LazyLock<Mutex<Inner>> = LazyLock::new(|| {
+    Mutex::new(Inner {
+        child: None,
+        started: None,
+        fails: 0,
+        source: Source::Ddagrab,
+        encoder: None,
+        record_from: None,
+        record_started: None,
+        last_newest: None,
+        last_progress: Instant::now(),
+        broken: false,
+    })
+});
+/// Идёт склейка ролика — старые куски не удаляем
+static SAVING: AtomicBool = AtomicBool::new(false);
+static INSTALLING: AtomicBool = AtomicBool::new(false);
+static WATCHING: AtomicBool = AtomicBool::new(false);
+static KEYS_ON: AtomicBool = AtomicBool::new(false);
+/// Окно, активное до открытия панели (игра), — вернём ему фокус
+static PREVIOUS: AtomicIsize = AtomicIsize::new(0);
+
+fn lock() -> std::sync::MutexGuard<'static, Inner> {
+    REC.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+// ---------- пути и настройки ----------
+
+fn data_dir(app: &AppHandle) -> PathBuf {
+    app.path().app_local_data_dir().unwrap_or_else(|_| std::env::temp_dir().join("nova-helper"))
+}
+fn tools_dir(app: &AppHandle) -> PathBuf {
+    data_dir(app).join("rec-tools")
+}
+fn ffmpeg(app: &AppHandle) -> PathBuf {
+    tools_dir(app).join("ffmpeg.exe")
+}
+fn seg_dir(app: &AppHandle) -> PathBuf {
+    data_dir(app).join("rec-temp")
+}
+fn thumbs_dir(app: &AppHandle) -> PathBuf {
+    data_dir(app).join("rec-thumbs")
+}
+fn settings_path(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_config_dir().ok().map(|d| d.join("rec.json"))
+}
+
+pub fn installed(app: &AppHandle) -> bool {
+    ffmpeg(app).is_file() && fs::read_to_string(tools_dir(app).join("version.txt")).is_ok_and(|v| v.trim() == TOOLS_VERSION)
+}
+
+pub fn load(app: &AppHandle) -> RecSettings {
+    settings_path(app)
+        .and_then(|p| fs::read_to_string(p).ok())
+        .and_then(|t| serde_json::from_str::<RecSettings>(&t).ok())
+        .unwrap_or_default()
+        .sanitized()
+}
+
+fn store(app: &AppHandle, s: &RecSettings) -> Result<(), String> {
+    let p = settings_path(app).ok_or("Нет папки настроек")?;
+    if let Some(d) = p.parent() {
+        let _ = fs::create_dir_all(d);
+    }
+    fs::write(p, serde_json::to_string_pretty(s).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+}
+
+fn clips_dir(app: &AppHandle, s: &RecSettings) -> PathBuf {
+    if !s.folder.trim().is_empty() {
+        return PathBuf::from(s.folder.trim());
+    }
+    app.path()
+        .video_dir()
+        .or_else(|_| app.path().document_dir())
+        .unwrap_or_else(|_| data_dir(app))
+        .join("NOVA HELPER")
+}
+
+// ---------- состояние для интерфейса ----------
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Clip {
+    pub name: String,
+    /// Длина, секунды (0 — неизвестна)
+    pub secs: u64,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct RecState {
+    pub installed: bool,
+    pub installing: bool,
+    pub replay_on: bool,
+    /// ffmpeg сейчас пишет
+    pub running: bool,
+    pub recording: bool,
+    pub rec_secs: u64,
+    pub saving: bool,
+    pub settings: RecSettings,
+    pub folder: String,
+    /// Сколько места займёт откат, МБ
+    pub size_mb: u32,
+    pub clips: Vec<Clip>,
+    pub keys: [&'static str; 4],
+    pub broken: bool,
+}
+
+fn state(app: &AppHandle) -> RecState {
+    let s = load(app);
+    let folder = clips_dir(app, &s);
+    let (running, recording, rec_secs, broken) = {
+        let mut g = lock();
+        let running = g.child.as_mut().is_some_and(|c| matches!(c.try_wait(), Ok(None)));
+        (running, g.record_from.is_some(), g.record_started.map_or(0, |t| t.elapsed().as_secs()), g.broken)
+    };
+    RecState {
+        installed: installed(app),
+        installing: INSTALLING.load(Ordering::Relaxed),
+        replay_on: s.replay_on,
+        running,
+        recording,
+        rec_secs,
+        saving: SAVING.load(Ordering::Relaxed),
+        size_mb: core::replay_size_mb(&s.res, s.fps, s.minutes),
+        folder: folder.display().to_string(),
+        clips: clips(app, &folder),
+        keys: [KEY_RECORD, KEY_SAVE, KEY_REPLAY, KEY_PANEL],
+        broken,
+        settings: s,
+    }
+}
+
+fn changed(app: &AppHandle) {
+    let _ = app.emit("rec-state", state(app));
+}
+
+fn clips(app: &AppHandle, folder: &Path) -> Vec<Clip> {
+    let lens: serde_json::Value = fs::read_to_string(thumbs_dir(app).join("lengths.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    let mut v: Vec<(std::time::SystemTime, String)> = fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().to_string();
+            if !name.to_lowercase().ends_with(".mp4") {
+                return None;
+            }
+            Some((e.metadata().and_then(|m| m.modified()).ok()?, name))
+        })
+        .collect();
+    v.sort_by(|a, b| b.0.cmp(&a.0));
+    v.into_iter().take(20).map(|(_, name)| Clip { secs: lens[&name].as_u64().unwrap_or(0), name }).collect()
+}
+
+// ---------- запуск ffmpeg ----------
+
+fn command(app: &AppHandle, args: &[String]) -> Command {
+    let mut c = Command::new(ffmpeg(app));
+    c.args(args);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // Без чёрного окна консоли
+        c.creation_flags(0x0800_0000);
+    }
+    c
+}
+
+/// Сегменты во временной папке: номера по возрастанию
+fn segments(app: &AppHandle) -> Vec<u64> {
+    let mut v: Vec<u64> = fs::read_dir(seg_dir(app))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| core::seg_index(&e.file_name().to_string_lossy()))
+        .collect();
+    v.sort_unstable();
+    v
+}
+
+/// Монитор игры: номер (для ddagrab), положение и размер (для gdigrab)
+fn monitor(app: &AppHandle) -> (u32, (i32, i32), (u32, u32)) {
+    let Some(w) = app.get_webview_window("main").or_else(|| app.webview_windows().into_values().next()) else {
+        return (0, (0, 0), (1920, 1080));
+    };
+    let Some(m) = crate::pins::game_monitor(&w) else { return (0, (0, 0), (1920, 1080)) };
+    let (p, s) = (*m.position(), *m.size());
+    let idx = w
+        .available_monitors()
+        .ok()
+        .and_then(|all| all.iter().position(|x| *x.position() == p))
+        .unwrap_or(0) as u32;
+    (idx, (p.x, p.y), (s.width, s.height))
+}
+
+/// Первый кодер, который работает на этом компьютере (видеокарта → Windows)
+fn pick_encoder(app: &AppHandle) -> Option<String> {
+    for enc in core::ENCODERS {
+        let ok = command(app, &core::probe_args(enc))
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success());
+        if ok {
+            return Some(enc.to_string());
+        }
+    }
+    None
+}
+
+fn spawn(app: &AppHandle, g: &mut Inner) -> Result<(), String> {
+    let s = load(app);
+    let dir = seg_dir(app);
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let next = segments(app).last().map_or(0, |n| n + 1);
+    let (idx, origin, size) = monitor(app);
+    let enc = g.encoder.clone().unwrap_or_else(|| "h264_mf".into());
+    let args = core::capture_args(g.source, &enc, &s, idx, origin, size, &dir.display().to_string(), next);
+    let log = fs::File::create(dir.join("ffmpeg.log")).map_err(|e| e.to_string())?;
+    let child = command(app, &args).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(log).spawn().map_err(|e| e.to_string())?;
+    job::attach(&child);
+    g.child = Some(child);
+    g.started = Some(Instant::now());
+    g.last_newest = None;
+    g.last_progress = Instant::now();
+    Ok(())
+}
+
+/// Остановить ffmpeg бережно («q»), чтобы он дописал последний кусок
+fn stop_child(mut c: Child) {
+    if let Some(mut i) = c.stdin.take() {
+        let _ = i.write_all(b"q");
+    }
+    for _ in 0..40 {
+        if matches!(c.try_wait(), Ok(Some(_))) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let _ = c.kill();
+    let _ = c.wait();
+}
+
+fn clear_segments(app: &AppHandle) {
+    for i in segments(app) {
+        let _ = fs::remove_file(seg_dir(app).join(core::seg_name(i)));
+    }
+}
+
+// ---------- сторож ----------
+
+pub fn start(app: &AppHandle) {
+    if !installed(app) {
+        return;
+    }
+    keys(app, true);
+    if WATCHING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    // Куски от прошлого запуска хелпера не нужны
+    if !SAVING.load(Ordering::Relaxed) {
+        clear_segments(app);
+    }
+    let app = app.clone();
+    std::thread::spawn(move || loop {
+        if !WATCHING.load(Ordering::SeqCst) {
+            break;
+        }
+        tick(&app);
+        std::thread::sleep(Duration::from_secs(1));
+    });
+}
+
+fn tick(app: &AppHandle) {
+    let s = load(app);
+    let need_encoder = lock().encoder.is_none();
+    if need_encoder && (s.replay_on || lock().record_from.is_some()) {
+        // Проверка кодеров — до секунды на каждый, без блокировки
+        let enc = pick_encoder(app);
+        let mut g = lock();
+        match enc {
+            Some(e) => g.encoder = Some(e),
+            None => {
+                g.broken = true;
+                drop(g);
+                give_up(app, "Не нашёл способ сжимать видео на этом компьютере");
+                return;
+            }
+        }
+    }
+    let mut g = lock();
+    let want = (s.replay_on || g.record_from.is_some()) && !g.broken;
+    if !want {
+        if let Some(c) = g.child.take() {
+            drop(g);
+            stop_child(c);
+            if !SAVING.load(Ordering::Relaxed) {
+                clear_segments(app);
+            }
+            changed(app);
+        }
+        return;
+    }
+    let exited = match g.child.as_mut() {
+        None => true,
+        Some(c) => !matches!(c.try_wait(), Ok(None)),
+    };
+    if exited {
+        let had = g.child.take().is_some();
+        let ran = g.started.map_or(Duration::ZERO, |t| t.elapsed());
+        if had {
+            if ran < Duration::from_secs(6) {
+                g.fails += 1;
+            } else {
+                g.fails = 0;
+                crate::notice::show(app, "Откат остановился — перезапускаю", None, "warn", 6);
+            }
+        }
+        if g.fails >= 2 && g.source == Source::Ddagrab {
+            // Быстрый захват не работает на этом компьютере — запасной
+            g.source = Source::Gdigrab;
+            g.fails = 0;
+        } else if g.fails >= 2 && g.encoder.as_deref() != Some("h264_mf") {
+            // Кодер видеокарты сбоит — программный Windows
+            g.encoder = Some("h264_mf".into());
+            g.fails = 0;
+        } else if g.fails >= 3 {
+            g.broken = true;
+            drop(g);
+            give_up(app, "Не получается записывать экран");
+            return;
+        }
+        if let Err(e) = spawn(app, &mut g) {
+            g.broken = true;
+            drop(g);
+            give_up(app, &format!("Запись не запускается: {e}"));
+            return;
+        }
+        drop(g);
+        changed(app);
+        return;
+    }
+    // Зависание: новый кусок не появлялся 12 секунд — перезапуск
+    let segs = segments(app);
+    let newest = segs.last().copied();
+    if newest != g.last_newest {
+        g.last_newest = newest;
+        g.last_progress = Instant::now();
+    } else if g.last_progress.elapsed() > Duration::from_secs(12) {
+        if let Some(mut c) = g.child.take() {
+            let _ = c.kill();
+            let _ = c.wait();
+        }
+        g.started = Some(Instant::now());
+        drop(g);
+        crate::notice::show(app, "Откат завис — перезапускаю", None, "warn", 6);
+        return;
+    }
+    let record_from = g.record_from;
+    let recording = g.record_from.is_some();
+    drop(g);
+    if !SAVING.load(Ordering::Relaxed) {
+        if let Some(n) = newest {
+            for i in core::stale(&segs, n, s.minutes, record_from) {
+                let _ = fs::remove_file(seg_dir(app).join(core::seg_name(i)));
+            }
+        }
+    }
+    if recording {
+        changed(app);
+    }
+}
+
+fn give_up(app: &AppHandle, why: &str) {
+    if let Some(c) = lock().child.take() {
+        stop_child(c);
+    }
+    {
+        let mut g = lock();
+        g.record_from = None;
+        g.record_started = None;
+    }
+    let mut s = load(app);
+    s.replay_on = false;
+    let _ = store(app, &s);
+    crate::notice::show(app, &format!("{why} · запись выключена"), None, "warn", 10);
+    changed(app);
+}
+
+// ---------- действия ----------
+
+fn local_now() -> (i32, u32, u32, u32, u32, u32) {
+    #[cfg(windows)]
+    {
+        let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+        (t.wYear as i32, t.wMonth as u32, t.wDay as u32, t.wHour as u32, t.wMinute as u32, t.wSecond as u32)
+    }
+    #[cfg(not(windows))]
+    {
+        let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let (d, r) = (secs / 86400, secs % 86400);
+        // Дни от 1970 → дата (алгоритм Хиннанта)
+        let z = d as i64 + 719_468;
+        let era = z.div_euclid(146_097);
+        let doe = z - era * 146_097;
+        let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        let mp = (5 * doy + 2) / 153;
+        let day = (doy - (153 * mp + 2) / 5 + 1) as u32;
+        let month = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+        let year = (yoe + era * 400 + if month <= 2 { 1 } else { 0 }) as i32;
+        (year, month, day, (r / 3600) as u32, (r % 3600 / 60) as u32, (r % 60) as u32)
+    }
+}
+
+/// Склеить куски в ролик; вернуть его длину, секунды
+fn glue(app: &AppHandle, kind: &str, idx: &[u64]) -> Result<(String, u64), String> {
+    if idx.is_empty() {
+        return Err("Записалось слишком мало — подождите пару секунд".into());
+    }
+    let s = load(app);
+    let out_dir = clips_dir(app, &s);
+    fs::create_dir_all(&out_dir).map_err(|_| format!("Не могу создать папку {}", out_dir.display()))?;
+    let (y, mo, d, h, mi, se) = local_now();
+    let name = core::clip_name(kind, y, mo, d, h, mi, se);
+    let out = out_dir.join(&name);
+    let list = seg_dir(app).join("list.txt");
+    fs::write(&list, core::concat_list(&seg_dir(app).display().to_string(), idx)).map_err(|e| e.to_string())?;
+    let ok = command(app, &core::concat_args(&list.display().to_string(), &out.display().to_string()))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|st| st.success());
+    if !ok || !out.is_file() {
+        return Err("Не получилось сохранить ролик".into());
+    }
+    let secs = idx.len() as u64 * core::SEG_SECS as u64;
+    // Превью для ленты «Ролики» и длина
+    let td = thumbs_dir(app);
+    let _ = fs::create_dir_all(&td);
+    let thumb = td.join(format!("{name}.jpg"));
+    let _ = command(app, &["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-ss", "1", "-i"].iter().map(|x| x.to_string()).chain([
+        out.display().to_string(), "-frames:v".into(), "1".into(), "-vf".into(), "scale=184:-2".into(), "-q:v".into(), "5".into(), thumb.display().to_string(),
+    ]).collect::<Vec<_>>())
+    .stdin(Stdio::null())
+    .stdout(Stdio::null())
+    .stderr(Stdio::null())
+    .status();
+    let lp = td.join("lengths.json");
+    let mut lens: serde_json::Map<String, serde_json::Value> = fs::read_to_string(&lp).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    lens.insert(name.clone(), secs.into());
+    let _ = fs::write(&lp, serde_json::Value::Object(lens).to_string());
+    Ok((name, secs))
+}
+
+fn minutes_text(secs: u64) -> String {
+    let m = secs.div_ceil(60);
+    let w = match (m % 10, m % 100) {
+        (1, x) if x != 11 => "минуту",
+        (2..=4, x) if !(12..=14).contains(&x) => "минуты",
+        _ => "минут",
+    };
+    if m <= 1 { "последнюю минуту".into() } else { format!("последние {m} {w}") }
+}
+
+/// Alt+F10: сохранить откат
+pub fn save_replay(app: &AppHandle) {
+    if !installed(app) {
+        return;
+    }
+    if !load(app).replay_on {
+        crate::notice::show(app, &format!("Откат выключен · включить: {KEY_REPLAY}"), None, "warn", 6);
+        return;
+    }
+    if SAVING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    changed(&app);
+    std::thread::spawn(move || {
+        let idx = core::pick_replay(&segments(&app), load(&app).minutes);
+        let r = glue(&app, "Откат", &idx);
+        SAVING.store(false, Ordering::SeqCst);
+        match r {
+            Ok((_, secs)) => crate::notice::show(&app, &format!("Сохранено: {}", minutes_text(secs)), Some(KEY_PANEL), "check", 6),
+            Err(e) => crate::notice::show(&app, &e, None, "warn", 6),
+        }
+        changed(&app);
+    });
+}
+
+/// Alt+F9: начать или остановить запись
+pub fn toggle_record(app: &AppHandle) {
+    if !installed(app) {
+        return;
+    }
+    let mut g = lock();
+    match g.record_from {
+        None => {
+            if g.broken {
+                g.broken = false;
+                g.fails = 0;
+            }
+            let next = segments(app).last().map_or(0, |n| n + 1);
+            g.record_from = Some(next);
+            g.record_started = Some(Instant::now());
+            drop(g);
+            crate::notice::show(app, &format!("Запись идёт · остановить: {KEY_RECORD}"), None, "rec", 5);
+            changed(app);
+        }
+        Some(from) => {
+            g.record_from = None;
+            let secs = g.record_started.take().map_or(0, |t| t.elapsed().as_secs());
+            let replay = load(app).replay_on;
+            // Откат выключен — ffmpeg больше не нужен: останавливаем сами, чтобы он дописал последний кусок
+            let child = if replay { None } else { g.child.take() };
+            let to = segments(app).last().copied();
+            drop(g);
+            SAVING.store(true, Ordering::SeqCst);
+            let app = app.clone();
+            changed(&app);
+            std::thread::spawn(move || {
+                let idx = match child {
+                    Some(c) => {
+                        stop_child(c);
+                        core::pick_record(&segments(&app), from, true)
+                    }
+                    None => {
+                        // Ждём, пока закроется кусок, который писался в момент нажатия
+                        let to = to.unwrap_or(from);
+                        for _ in 0..30 {
+                            if segments(&app).last().is_some_and(|&n| n > to) {
+                                break;
+                            }
+                            std::thread::sleep(Duration::from_millis(200));
+                        }
+                        segments(&app).into_iter().filter(|&i| i >= from && i <= to).collect()
+                    }
+                };
+                let r = glue(&app, "Запись", &idx);
+                SAVING.store(false, Ordering::SeqCst);
+                match r {
+                    Ok(_) => crate::notice::show(&app, &format!("Запись сохранена · {}", core::clock(secs)), Some(KEY_PANEL), "check", 6),
+                    Err(e) => crate::notice::show(&app, &e, None, "warn", 6),
+                }
+                changed(&app);
+            });
+        }
+    }
+}
+
+/// Alt+Shift+F10: включить или выключить откат
+pub fn toggle_replay(app: &AppHandle) {
+    if !installed(app) {
+        return;
+    }
+    let mut s = load(app);
+    s.replay_on = !s.replay_on;
+    let _ = store(app, &s);
+    if s.replay_on {
+        let mut g = lock();
+        g.broken = false;
+        g.fails = 0;
+    }
+    let text = if s.replay_on {
+        format!("Откат включён · сохранить: {KEY_SAVE}")
+    } else {
+        "Откат выключен".to_string()
+    };
+    crate::notice::show(app, &text, None, if s.replay_on { "rec" } else { "info" }, 5);
+    changed(app);
+}
+
+// ---------- клавиши ----------
+
+fn keys(app: &AppHandle, on: bool) {
+    if KEYS_ON.swap(on, Ordering::SeqCst) == on {
+        return;
+    }
+    let gs = app.global_shortcut();
+    let all = [KEY_RECORD, KEY_SAVE, KEY_REPLAY, KEY_PANEL];
+    if !on {
+        for k in all {
+            let _ = gs.unregister(k);
+        }
+        return;
+    }
+    let mut busy = vec![];
+    for k in all {
+        let r = gs.on_shortcut(k, move |app, _s, e| {
+            if e.state != ShortcutState::Pressed {
+                return;
+            }
+            match k {
+                KEY_RECORD => toggle_record(app),
+                KEY_SAVE => save_replay(app),
+                KEY_REPLAY => toggle_replay(app),
+                _ => toggle_panel(app),
+            }
+        });
+        if r.is_err() {
+            busy.push(k);
+        }
+    }
+    if !busy.is_empty() {
+        let app = app.clone();
+        let text = format!("Клавиши заняты другой программой: {}", busy.join(", "));
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(4));
+            crate::notice::show(&app, &text, None, "warn", 10);
+        });
+    }
+}
+
+// ---------- панель слева ----------
+
+fn panel(app: &AppHandle) -> Option<tauri::WebviewWindow> {
+    if let Some(w) = app.get_webview_window(PANEL) {
+        return Some(w);
+    }
+    WebviewWindowBuilder::new(app, PANEL, WebviewUrl::App("rec.html".into()))
+        .title("NOVA HELPER — запись и откат")
+        .decorations(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .shadow(false)
+        .visible(false)
+        .build()
+        .ok()
+}
+
+/// Слева на мониторе игры, на всю высоту, ~26% ширины (как 507 px на 1920)
+fn place(w: &tauri::WebviewWindow) {
+    use tauri::{PhysicalPosition, PhysicalSize, Position, Size};
+    if let Some(m) = crate::pins::game_monitor(w) {
+        let (p, s) = (m.position(), m.size());
+        let width = (s.width as f64 * 507.0 / 1920.0).round().max(380.0) as u32;
+        let _ = w.set_position(Position::Physical(PhysicalPosition::new(p.x, p.y)));
+        // На 1 пиксель ниже экрана — иначе Windows сочтёт окно полноэкранным
+        let _ = w.set_size(Size::Physical(PhysicalSize::new(width, s.height.saturating_sub(1))));
+    }
+}
+
+pub fn toggle_panel(app: &AppHandle) {
+    if app.get_webview_window(PANEL).is_some_and(|w| w.is_visible().unwrap_or(false)) {
+        hide_panel(app);
+        return;
+    }
+    let Some(w) = panel(app) else { return };
+    let fg = crate::gamemenu::win::foreground();
+    if fg != 0 && fg != crate::pins::hwnd_of(&w) {
+        PREVIOUS.store(fg, Ordering::Relaxed);
+    }
+    place(&w);
+    let _ = w.show();
+    crate::pins::raise_window(&w);
+    let _ = w.set_focus();
+    let _ = w.emit("rec-panel-shown", ());
+    changed(app);
+}
+
+pub fn hide_panel(app: &AppHandle) {
+    let Some(w) = app.get_webview_window(PANEL) else { return };
+    if !w.is_visible().unwrap_or(false) {
+        return;
+    }
+    crate::pins::hide_window(&w);
+    crate::gamemenu::win::activate(PREVIOUS.swap(0, Ordering::Relaxed));
+    crate::pins::raise_overlays_soon(app);
+}
+
+// ---------- установка ----------
+
+async fn install(app: &AppHandle) -> Result<(), String> {
+    let net = |e: reqwest::Error| -> String {
+        if e.is_timeout() || e.is_connect() { "Нет связи с GitHub. Проверьте интернет и попробуйте ещё раз.".into() } else { format!("Не удалось скачать: {e}") }
+    };
+    let http = reqwest::Client::builder().timeout(Duration::from_secs(60 * 20)).build().map_err(|e| e.to_string())?;
+    let root = tools_dir(app);
+    fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+    let tmp = root.join("ffmpeg.zip.part");
+    let mut out = fs::File::create(&tmp).map_err(|e| e.to_string())?;
+    let mut resp = http.get(TOOLS_URL).send().await.map_err(net)?.error_for_status().map_err(net)?;
+    let mut hasher = Sha256::new();
+    let (mut got, mut last) = (0u64, Instant::now());
+    while let Some(chunk) = resp.chunk().await.map_err(net)? {
+        out.write_all(&chunk).map_err(|e| e.to_string())?;
+        hasher.update(&chunk);
+        got += chunk.len() as u64;
+        if last.elapsed() > Duration::from_millis(150) {
+            last = Instant::now();
+            let _ = app.emit("rec-install", (got, TOOLS_SIZE));
+        }
+    }
+    drop(out);
+    if got != TOOLS_SIZE || format!("{:x}", hasher.finalize()) != TOOLS_SHA256 {
+        let _ = fs::remove_file(&tmp);
+        return Err("Файл скачался не полностью или повреждён. Попробуйте ещё раз.".into());
+    }
+    let (t2, r2) = (tmp.clone(), root.clone());
+    tokio::task::spawn_blocking(move || -> Result<(), String> {
+        let f = fs::File::open(&t2).map_err(|e| e.to_string())?;
+        let mut z = zip::ZipArchive::new(f).map_err(|e| e.to_string())?;
+        z.extract(&r2).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    let _ = fs::remove_file(&tmp);
+    fs::write(root.join("version.txt"), TOOLS_VERSION).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+// ---------- команды интерфейса ----------
+
+#[tauri::command]
+pub fn rec_state(app: AppHandle) -> RecState {
+    state(&app)
+}
+
+#[tauri::command]
+pub async fn rec_install(app: AppHandle) -> Result<RecState, String> {
+    if INSTALLING.swap(true, Ordering::SeqCst) {
+        return Err("Установка уже идёт".into());
+    }
+    changed(&app);
+    let r = install(&app).await;
+    INSTALLING.store(false, Ordering::SeqCst);
+    if let Err(e) = r {
+        changed(&app);
+        return Err(e);
+    }
+    start(&app);
+    crate::notice::show(&app, &format!("Запись и откат установлены · панель: {KEY_PANEL}"), None, "check", 8);
+    changed(&app);
+    Ok(state(&app))
+}
+
+#[tauri::command]
+pub fn rec_remove(app: AppHandle) -> Result<RecState, String> {
+    WATCHING.store(false, Ordering::SeqCst);
+    keys(&app, false);
+    hide_panel(&app);
+    {
+        let mut g = lock();
+        g.record_from = None;
+        g.record_started = None;
+        if let Some(c) = g.child.take() {
+            stop_child(c);
+        }
+    }
+    let mut s = load(&app);
+    s.replay_on = false;
+    let _ = store(&app, &s);
+    clear_segments(&app);
+    fs::remove_dir_all(tools_dir(&app)).map_err(|e| format!("Не удалось удалить: {e}"))?;
+    changed(&app);
+    Ok(state(&app))
+}
+
+#[tauri::command]
+pub fn rec_save_settings(app: AppHandle, settings: RecSettings) -> Result<RecState, String> {
+    let old = load(&app);
+    let new = RecSettings { replay_on: old.replay_on, ..settings }.sanitized();
+    store(&app, &new)?;
+    // Качество изменилось — ffmpeg перезапускается с новыми настройками (откат начнётся заново)
+    if (old.res.as_str(), old.fps) != (new.res.as_str(), new.fps) {
+        let c = lock().child.take();
+        if let Some(c) = c {
+            stop_child(c);
+        }
+    }
+    changed(&app);
+    Ok(state(&app))
+}
+
+#[tauri::command]
+pub fn rec_action(app: AppHandle, action: String) -> RecState {
+    match action.as_str() {
+        "record" => toggle_record(&app),
+        "save" => save_replay(&app),
+        "replay" => toggle_replay(&app),
+        "hide" => hide_panel(&app),
+        "panel" => toggle_panel(&app),
+        _ => {}
+    }
+    state(&app)
+}
+
+#[tauri::command]
+pub fn rec_open(app: AppHandle, clip: Option<String>) -> Result<(), String> {
+    let folder = clips_dir(&app, &load(&app));
+    let _ = fs::create_dir_all(&folder);
+    match clip {
+        // Только имя файла из папки роликов — никаких путей извне
+        Some(name) if !name.contains(['/', '\\']) && name.to_lowercase().ends_with(".mp4") => {
+            app.opener().open_path(folder.join(name).display().to_string(), None::<&str>).map_err(|e| e.to_string())
+        }
+        Some(_) => Err("Нет такого ролика".into()),
+        None => app.opener().open_path(folder.display().to_string(), None::<&str>).map_err(|e| e.to_string()),
+    }
+}
+
+/// Превью ролика: маленькая картинка как data:URL
+#[tauri::command]
+pub fn rec_thumb(app: AppHandle, clip: String) -> Option<String> {
+    use base64::Engine;
+    if clip.contains(['/', '\\']) {
+        return None;
+    }
+    let bytes = fs::read(thumbs_dir(&app).join(format!("{clip}.jpg"))).ok()?;
+    Some(format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+}
+
+// ---------- ffmpeg закрывается вместе с хелпером ----------
+
+#[cfg(windows)]
+mod job {
+    use std::sync::OnceLock;
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    };
+
+    static JOB: OnceLock<isize> = OnceLock::new();
+
+    fn job() -> isize {
+        *JOB.get_or_init(|| unsafe {
+            let Ok(h) = CreateJobObjectW(None, PCWSTR::null()) else { return 0 };
+            let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            let _ = SetInformationJobObject(
+                h,
+                JobObjectExtendedLimitInformation,
+                &info as *const _ as *const core::ffi::c_void,
+                std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+            );
+            h.0 as isize
+        })
+    }
+
+    pub fn attach(child: &std::process::Child) {
+        use std::os::windows::io::AsRawHandle;
+        let j = job();
+        if j != 0 {
+            unsafe {
+                let _ = AssignProcessToJobObject(HANDLE(j as *mut core::ffi::c_void), HANDLE(child.as_raw_handle()));
+            }
+        }
+    }
+}
+
+#[cfg(not(windows))]
+mod job {
+    pub fn attach(_child: &std::process::Child) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::minutes_text;
+
+    #[test]
+    fn minutes_words() {
+        assert_eq!(minutes_text(30), "последнюю минуту");
+        assert_eq!(minutes_text(120), "последние 2 минуты");
+        assert_eq!(minutes_text(900), "последние 15 минут");
+        assert_eq!(minutes_text(21 * 60), "последние 21 минуту");
+        assert_eq!(minutes_text(11 * 60), "последние 11 минут");
+    }
+}

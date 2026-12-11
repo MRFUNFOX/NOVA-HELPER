@@ -75,6 +75,15 @@ export interface HintInfo extends HintSpot { show: boolean; moved: boolean; hotk
 export interface PinsState { enabled: boolean; pins: Pin[]; editorKey: string; editor: boolean; editorVia?: 'hotkey' | 'button'; hint?: HintInfo | null }
 export interface ChatMsg { role: 'system' | 'user' | 'assistant'; content: string }
 
+/** Плагин «Запись и откат» */
+export interface RecSettings { replayOn: boolean; minutes: number; res: '720p' | '1080p' | '1440p' | 'native'; fps: number; folder: string }
+export interface RecClip { name: string; secs: number }
+export interface RecState {
+  installed: boolean; installing: boolean; replayOn: boolean; running: boolean; recording: boolean; recSecs: number; saving: boolean;
+  settings: RecSettings; folder: string; sizeMb: number; clips: RecClip[]; keys: [string, string, string, string]; broken: boolean;
+}
+export type RecAction = 'record' | 'save' | 'replay' | 'hide' | 'panel';
+
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
 async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
@@ -156,6 +165,13 @@ export const backend = {
   // ── Вопрос голосом: распознавание речи на компьютере игрока ──
   voiceStatus: () => invoke<{ installed: boolean; outdated?: boolean; installing: boolean; sizeMb: number }>('voice_status'),
   voiceInstall: () => invoke<void>('voice_install'),
+  recState: () => invoke<RecState>('rec_state'),
+  recInstall: () => invoke<RecState>('rec_install'),
+  recRemove: () => invoke<RecState>('rec_remove'),
+  recSaveSettings: (settings: RecSettings) => invoke<RecState>('rec_save_settings', { settings }),
+  recAction: (action: RecAction) => invoke<RecState>('rec_action', { action }),
+  recOpen: (clip?: string) => invoke<void>('rec_open', { clip: clip ?? null }),
+  recThumb: (clip: string) => invoke<string | null>('rec_thumb', { clip }),
   voiceRemove: () => invoke<void>('voice_remove'),
   voiceStart: () => invoke<void>('voice_start'),
   voiceStop: () => invoke<void>('voice_stop'),
@@ -297,7 +313,23 @@ const mockState = {
   pins: [] as Pin[],
   editor: false,
   hint: null as HintSpot | null,
+  rec: null as RecState | null,
+  recTimer: 0 as ReturnType<typeof setInterval> | 0,
 };
+
+/** Заглушка плагина записи: ?recoff — не установлен, ?recording — идёт запись, ?noclips — пусто */
+function mockRec(): RecState {
+  if (mockState.rec) return mockState.rec;
+  const p = new URLSearchParams(location.search);
+  mockState.rec = {
+    installed: !p.has('recoff'), installing: false, replayOn: true, running: true, recording: p.has('recording'), recSecs: p.has('recording') ? 134 : 0, saving: false,
+    settings: { replayOn: true, minutes: 15, res: '1080p', fps: 60, folder: '' }, folder: 'C:\\Users\\Игрок\\Videos\\NOVA HELPER', sizeMb: 2306,
+    clips: p.has('noclips') ? [] : [{ name: 'Откат 2026-12-11 22-40-05.mp4', secs: 900 }, { name: 'Запись 2026-12-11 21-12-44.mp4', secs: 277 }, { name: 'Откат 2026-12-10 23-02-19.mp4', secs: 900 }, { name: 'Откат 2026-12-10 20-15-00.mp4', secs: 600 }, { name: 'Запись 2026-12-09 19-30-10.mp4', secs: 75 }],
+    keys: ['Alt+F9', 'Alt+F10', 'Alt+Shift+F10', 'Alt+X'], broken: false,
+  };
+  return mockState.rec;
+}
+function mockRecChanged() { mockEmit('rec-state', { ...mockRec() }); }
 
 /** Пример закреплённых окон для тестовой страницы слоя (pins.html?sample) */
 const SAMPLE_PINS: Pin[] = [
@@ -322,6 +354,37 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
   const params = new URLSearchParams(location.search);
   await new Promise((r) => setTimeout(r, 120));
   switch (cmd) {
+    case 'rec_state':
+      return { ...mockRec() };
+    case 'rec_install': {
+      const r = mockRec(); r.installing = true; mockRecChanged();
+      for (let i = 0; i <= 10; i++) { mockEmit('rec-install', [i * 5.8e6, 58_411_934]); await new Promise((x) => setTimeout(x, 250)); }
+      r.installing = false; r.installed = true; mockRecChanged();
+      return { ...r };
+    }
+    case 'rec_remove': { const r = mockRec(); r.installed = false; r.replayOn = false; mockRecChanged(); return { ...r }; }
+    case 'rec_save_settings': {
+      const r = mockRec(); const s = args?.settings as RecSettings;
+      r.settings = { ...s, replayOn: r.replayOn };
+      r.sizeMb = Math.round(({ '720p': 6000, '1440p': 24000, native: 20000 } as Record<string, number>)[s.res] ?? 14000) * (s.fps >= 60 ? 1.5 : 1) * 60 * s.minutes / 8 / 1000;
+      mockRecChanged(); return { ...r };
+    }
+    case 'rec_action': {
+      const r = mockRec();
+      if (args?.action === 'replay') { r.replayOn = !r.replayOn; r.settings.replayOn = r.replayOn; }
+      if (args?.action === 'record') {
+        r.recording = !r.recording; r.recSecs = 0;
+        if (mockState.recTimer) clearInterval(mockState.recTimer);
+        if (r.recording) mockState.recTimer = setInterval(() => { r.recSecs++; }, 1000);
+        else r.clips.unshift({ name: 'Запись 2026-12-12 00-20-00.mp4', secs: 12 });
+      }
+      if (args?.action === 'save' && r.replayOn) r.clips.unshift({ name: 'Откат 2026-12-12 00-21-00.mp4', secs: r.settings.minutes * 60 });
+      mockRecChanged(); return { ...r };
+    }
+    case 'rec_open':
+      return undefined;
+    case 'rec_thumb':
+      return null;
     case 'wiki_load':
       // Для разработки: образцы статей из app/public/wiki-mock.json (файл не попадает в репозиторий)
       if (params.has('nowiki') && !mockState.wikiLoaded) return null;

@@ -5,6 +5,8 @@ mod gamemenu;
 mod stats;
 mod overlay;
 mod pins;
+mod rec_core;
+mod recorder;
 mod settings;
 mod sync;
 mod update;
@@ -279,6 +281,13 @@ pub fn run() {
             ask::set_ask_hotkey,
             ask::set_ask_on,
             ask::suspend_ask_hotkey,
+            recorder::rec_state,
+            recorder::rec_install,
+            recorder::rec_remove,
+            recorder::rec_save_settings,
+            recorder::rec_action,
+            recorder::rec_open,
+            recorder::rec_thumb,
         ])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -316,6 +325,8 @@ pub fn run() {
             pins::sync(&handle);
             // Следим, в игре ли игрок (тоже пока только в режиме разработчика)
             game::watch(handle.clone());
+            // Плагин «Запись и откат»: клавиши и сторож, если установлен
+            recorder::start(&handle);
             // Меню поверх игры создаётся, когда игрок заходит в GTA (game::watch → gamemenu::game_changed)
             // Автозапуск с Windows — тихо в трей (ждём игру); любой другой запуск — Центр
             let minimized = std::env::args().any(|a| a == "--minimized");

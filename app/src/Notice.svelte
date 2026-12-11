@@ -20,9 +20,15 @@
 {#if n}
   {#key run}
     <div class="n" role="status">
-      <span class="ic" aria-hidden="true">
+      <span class="ic" class:red={n.icon === 'rec' || n.icon === 'warn'} aria-hidden="true">
         {#if n.icon === 'tray'}
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6" /></svg>
+        {:else if n.icon === 'rec'}
+          <svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="#ff5a5f" /></svg>
+        {:else if n.icon === 'warn'}
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 7v6" /><path d="M12 17h.01" /></svg>
+        {:else if n.icon === 'info'}
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 11v6" /><path d="M12 7h.01" /></svg>
         {:else if n.icon === 'check'}
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
         {:else}
@@ -41,6 +47,7 @@
   :global(body) { display: flex; justify-content: center; padding-top: 6px; }
   .n { position: relative; display: inline-flex; align-items: center; gap: 10px; padding: 9px 12px 9px 10px; border-radius: 999px; background: rgba(14, 15, 19, 0.92); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); color: #fff; font-size: 13.5px; white-space: nowrap; overflow: hidden; max-width: calc(100vw - 24px); }
   .ic { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 195, 0, 0.16); color: #ffc300; }
+  .ic.red { background: rgba(255, 90, 95, 0.16); color: #ff6b6f; }
   b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
   .badge { flex: none; padding: 2px 9px; border-radius: 999px; background: #ffc300; color: #141414; font-weight: 800; font-size: 12px; }
   .tm { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: #ffc300; transform-origin: left; animation: shrink linear forwards; }

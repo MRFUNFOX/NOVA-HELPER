@@ -34,7 +34,7 @@ pub fn enabled(app: &AppHandle) -> bool {
 }
 
 #[cfg(windows)]
-mod win {
+pub(crate) mod win {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsWindow, SetForegroundWindow};
     pub fn foreground() -> isize {
@@ -63,7 +63,7 @@ mod win {
 }
 
 #[cfg(not(windows))]
-mod win {
+pub(crate) mod win {
     pub fn foreground() -> isize {
         0
     }
