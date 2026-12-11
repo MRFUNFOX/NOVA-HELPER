@@ -19,6 +19,8 @@
   import { backend } from './lib/backend';
   import { ms } from './lib/motion';
   import { inGameUpdateNotice } from './lib/updateNotice';
+  import UpdateNews from './lib/components/UpdateNews.svelte';
+  import { markNewsSeen, newsSeen } from './lib/updateNews';
 
   app.center = true;
   let started = $state(false);
@@ -81,12 +83,22 @@
 
   const firstRun = $derived(started && app.settings && !app.settings.firstRunDone);
 
+  // Плашка «Что нового» — один раз после обновления (новичкам не показываем: у них всё новое)
+  let newsUnseen = $state(!newsSeen());
+  $effect(() => { if (firstRun) { markNewsSeen(); newsUnseen = false; } });
+  const newsOpen = $derived(started && newsUnseen && !!app.settings?.firstRunDone && !consentOpen && !ai.setupOpen && !app.updateDialog && !app.guideOpen);
+  function closeUpdateNews(wiki: boolean) {
+    markNewsSeen(); newsUnseen = false;
+    track('news', { id: '0.9.18', wiki: wiki ? 1 : 0 });
+    if (wiki) app.view = { kind: 'wiki' };
+  }
+
   function onKeydown(e: KeyboardEvent) {
     if (e.key === 'Escape' && app.guideOpen) app.guideOpen = false;
   }
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window onkeydown={onKeydown} onstorage={() => (newsUnseen = !newsSeen())} />
 
 <div class="shell">
   {#if firstRun}
@@ -116,6 +128,7 @@
       </div>
     </div>
   {/if}
+  {#if newsOpen}<UpdateNews onClose={() => closeUpdateNews(false)} onWiki={() => closeUpdateNews(true)} />{/if}
   {#if app.toast}
     {#key app.toast}
       <div class="toast" class:error={app.toast.tone === 'error'} role="status" in:fly={{ y: 12, duration: ms(220) }} out:fade={{ duration: ms(150) }}>

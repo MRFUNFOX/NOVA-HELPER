@@ -17,6 +17,9 @@
   import AiSetup from './lib/components/AiSetup.svelte';
   import News from './lib/components/News.svelte';
   import UpdateDialog from './lib/components/UpdateDialog.svelte';
+  import UpdateNews from './lib/components/UpdateNews.svelte';
+  import { markNewsSeen, newsSeen } from './lib/updateNews';
+  import { track } from './lib/stats';
   import { app } from './lib/state.svelte';
   import { ai } from './lib/ai.svelte';
   import { learn } from './lib/learn.svelte';
@@ -194,9 +197,17 @@
     gm.layout.glass = Number((e.currentTarget as HTMLInputElement).value);
     gm.save();
   }
+
+  // Плашка «Что нового» — если после обновления игрок сразу пошёл в игру, а не в Центр
+  let newsUnseen = $state(!newsSeen());
+  function closeUpdateNews(wiki: boolean) {
+    markNewsSeen(); newsUnseen = false;
+    track('news', { id: '0.9.18', wiki: wiki ? 1 : 0, where: 'game' });
+    if (wiki && !isOpen('wiki')) gm.toggle('wiki');
+  }
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={onKey} onstorage={() => (newsUnseen = !newsSeen())} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="layer" class:passive={gm.passive} style={glassVars(gm.layout.glass)} onpointerdown={onRoot}>
@@ -321,6 +332,9 @@
     </div>
   {/if}
   <!-- Окно «Вышла новая версия»: кнопка «Проверить» в настройках и «Обновить у себя» в «Выпусках» работают и в игре -->
+  {#if !gm.passive && newsUnseen && app.settings?.firstRunDone && !app.guideOpen && !ai.setupOpen}
+    <UpdateNews inGame onClose={() => closeUpdateNews(false)} onWiki={() => closeUpdateNews(true)} />
+  {/if}
   {#if !gm.passive}<UpdateDialog />{/if}
   {#if app.toast}
     {#key app.toast}
