@@ -54,20 +54,32 @@ class Catalog {
 export const catalog = new Catalog();
 
 const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е');
-/** Поиск по названиям предметов, машин и записей каталогов — для общего поиска вики */
+/** Поиск по названиям предметов, машин и записей каталогов — для общего поиска вики.
+ *  Сначала названия, которые начинаются с запроса, потом остальные; одинаковая одежда — один раз */
 export function searchCatalog(q: string, limit = 24): { route: string; name: string; sub: string; image: string }[] {
   const d = catalog.data;
   const words = norm(q).split(/\s+/).filter((w) => w.length > 1);
   if (!d || !words.length) return [];
-  const hit = (s: string) => { const n = norm(s); return words.every((w) => n.includes(w)); };
-  const out: { route: string; name: string; sub: string; image: string }[] = [];
+  type Hit = { route: string; name: string; sub: string; image: string; score: number };
+  const out: Hit[] = [];
   const seen = new Set<string>();
-  for (const v of d.vehicles) if (out.length < limit && (hit(v.n) || hit(v.m))) out.push({ route: `vehicles/${v.i}`, name: v.n, sub: `Транспорт · ${v.t ?? v.m}`, image: img(v.img) });
-  for (const k of KINDS) for (const r of d.catalogs[k]?.rows ?? []) if (out.length < limit && hit(String(r.name ?? ''))) out.push({ route: `catalog/${k}/${r.id}`, name: r.name, sub: d.catalogs[k]!.name, image: img(r.image) });
+  const score = (...names: string[]) => {
+    let best = -1;
+    for (const n0 of names) {
+      const n = norm(n0);
+      if (!words.every((w) => n.includes(w))) continue;
+      const s = n === words.join(' ') ? 3 : n.startsWith(words[0]!) || n.split(/[\s-]/).some((t) => t.startsWith(words[0]!)) ? 2 : 1;
+      best = Math.max(best, s);
+    }
+    return best;
+  };
   for (const i of d.items) {
-    if (out.length >= limit) break;
-    // Одинаковые названия одежды («Мужская верхняя одежда» ×1000) показываем один раз
-    if (hit(i.n) && !seen.has(i.n + i.c)) { seen.add(i.n + i.c); out.push({ route: `items/${i.i}`, name: i.n, sub: `Предметы · ${i.c}`, image: img(i.img) }); }
+    const s = score(i.n);
+    if (s < 0 || seen.has(i.n + i.c)) continue;
+    seen.add(i.n + i.c);
+    out.push({ route: `items/${i.i}`, name: i.n, sub: `Предметы · ${i.c}`, image: img(i.img), score: s + 0.2 });
   }
-  return out;
+  for (const v of d.vehicles) { const s = score(v.n, v.m); if (s >= 0) out.push({ route: `vehicles/${v.i}`, name: v.n, sub: `Транспорт · ${v.t ?? v.m}`, image: img(v.img), score: s }); }
+  for (const k of KINDS) for (const r of d.catalogs[k]?.rows ?? []) { const s = score(String(r.name ?? '')); if (s >= 0) out.push({ route: `catalog/${k}/${r.id}`, name: r.name, sub: d.catalogs[k]!.name, image: img(r.image), score: s + 0.1 }); }
+  return out.sort((a, b) => b.score - a.score).slice(0, limit).map(({ score: _, ...h }) => h);
 }
