@@ -276,7 +276,7 @@
                 {:else}{p.v}{/if}
               {/each}
             </p>
-            {#if !t.pending && t.scope === 'wiki'}
+            {#if !t.pending && t.scope === 'wiki' && !/^\W*в вики nova об этом не нашлось/i.test(t.a)}
               {@const gps = gpsPath(t.a, ...citedWiki(t).map((c) => c.w.text))}
               {@const shot = citedWiki(t).find((c) => c.w.img)}
               {#if gps}

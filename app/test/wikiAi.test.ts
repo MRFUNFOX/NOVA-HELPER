@@ -34,3 +34,17 @@ describe('путь к метке в телефоне', async () => {
     expect(gpsPath('Найдите на карте')).toBeNull();
   });
 });
+
+describe('раздел для вопроса голосом', async () => {
+  const { voiceScope } = await import('../src/lib/ai.svelte');
+  it('слушает, что сказал игрок, и не залипает на прошлой кнопке', () => {
+    expect(voiceScope('Вопрос по правилам. Что такое ПГО?', true)).toBe('project');
+    expect(voiceScope('Что такое ПГО?', true)).toBe('project');
+    expect(voiceScope('Это DM, если он косо посмотрел?', true)).toBe('project');
+    expect(voiceScope('Где устроиться лесорубом?', true)).toBe('wiki');
+    expect(voiceScope('Сколько стоит Sultan Classic?', true)).toBe('wiki');
+    expect(voiceScope('По вики: что даёт навык выносливость', true)).toBe('wiki');
+    expect(voiceScope('По законам: что будет за угон по уголовному кодексу', true)).toBe('laws');
+    expect(voiceScope('По законам: что будет за угон', false)).toBe('project');
+  });
+});

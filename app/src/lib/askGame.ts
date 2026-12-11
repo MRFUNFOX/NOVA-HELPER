@@ -5,7 +5,7 @@
  * Вопрос попадает и в историю помощника — его можно открыть потом в программе.
  */
 import { backend, type AskState } from './backend';
-import { ai, answerText, otherScope, pieces, sourceLabel, type Turn } from './ai.svelte';
+import { ai, answerText, pieces, voiceScope, sourceLabel, type Turn } from './ai.svelte';
 import type { Scope } from './aiExtras';
 import { gpsPath, type WikiChunk } from './wikiAi';
 import { app } from './state.svelte';
@@ -47,6 +47,8 @@ export function answerState(t: Turn): AskState {
     parts.splice(0, parts.length, { t: 'bold', v: head }, ...(why ? [{ t: 'text' as const, v: ` ${why}` }] : []));
   }
   if (t.scope === 'wiki') {
+    // «Не нашлось» — без картинки, метки и статей: они только путают
+    if (/^\W*в вики nova об этом не нашлось/i.test(answerText(t.a))) return { stage: 'answer', q: t.q, parts, refs: [] };
     const pic = wiki.find((w) => w.img)?.img;
     const gps = gpsPath(t.a, ...wiki.map((w) => w.text));
     return { stage: 'answer', q: t.q, parts, refs: refs.slice(0, 2), ...(pic ? { img: pic } : {}), ...(gps ? { gps } : {}) };
@@ -69,7 +71,7 @@ async function run(q: string) {
   used('Вопрос голосом в игре');
   used('ИИ-помощник');
   // Голосом кнопку раздела не нажать — раздел угадываем по вопросу: «где устроиться» → вики, «это DM?» → правила
-  const scope: Scope = otherScope(q, ai.scope) ?? ai.scope;
+  const scope: Scope = voiceScope(q, app.hasLaws);
   const job = ai.ask(q, scope);
   // Ход ответа: разбирает ситуацию → отвечает → перепроверяет
   let step = 'plan';

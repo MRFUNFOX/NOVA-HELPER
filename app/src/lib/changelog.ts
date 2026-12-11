@@ -17,6 +17,11 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.25',
+    date: '2026-12-11',
+    items: ['Исправление технических ошибок.'],
+  },
+  {
     version: '0.9.24',
     date: '2026-12-11',
     items: [
