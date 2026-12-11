@@ -17,17 +17,16 @@
   $effect(() => { if (kind === 'wiki' && app.view.kind === 'wiki' && (app.view.article ?? '') !== wikiId) app.view = { kind: 'wiki', article: wikiId || undefined }; });
   const earn = $derived(app.view.kind === 'calc' && app.calcEnabled ? 'calc' : 'buyers');
 
-  const TITLE = { rules: 'Правила', laws: 'Законы', earn: 'Заработок', ai: 'ИИ-помощник', wiki: 'Вики NOVA' } as const;
+  const TITLE = { rules: 'Правила', laws: 'Законы', earn: 'Заработок', ai: 'ИИ-помощник', wiki: 'Вики' } as const;
   const LEAD = {
     rules: 'Правила проекта NOVA с форума — поиск понимает сленг: «дм», «пг», номер пункта.',
     laws: 'Законы штата: «ук 12.1», «арест», «штраф за маску».',
     earn: 'Цены скупщиков с целями и учёт дохода и расходов.',
-    wiki: 'Гайды с wiki.nova-rp.com: работы, бизнес, транспорт, фракции. Поиск по всем статьям.',
+    wiki: 'Гайды, предметы, транспорт и каталоги с wiki.nova-rp.com.',
     ai: 'Спросите своими словами — помощник ответит по правилам и законам с номерами пунктов.',
   } as const;
 </script>
 
-{#if kind !== 'wiki'}
 <header class="c-head">
   <h1 class="c-h1">{kind === 'laws' && app.serverName ? `Законы ${app.serverName}` : TITLE[kind]}</h1>
   <p>{LEAD[kind]}</p>
@@ -43,9 +42,8 @@
     </div>
   {/if}
 </header>
-{/if}
 
-<div class="c-card panel" class:top={kind === 'wiki'} class:wide={kind === 'rules' || kind === 'laws' || kind === 'wiki'}>
+<div class="panel" class:c-card={kind !== 'wiki'} class:flat={kind === 'wiki'} class:wide={kind === 'rules' || kind === 'laws' || kind === 'wiki'}>
   {#if kind === 'rules'}<GameDocs section="project" />
   {:else if kind === 'laws'}<GameDocs section="laws" />
   {:else if kind === 'wiki'}<WikiView bind:id={wikiId} />
@@ -58,8 +56,10 @@
 
 <style>
   .panel { flex: 1; min-height: 0; margin: 0 56px 24px; display: flex; flex-direction: column; overflow: hidden; background: var(--c-card); }
-  /* У вики своя шапка «WIKI NOVARP» — заголовок Центра не нужен */
-  .panel.top { margin-top: 16px; }
+  /* Вики — без отдельной рамки, прямо на странице Центра, как остальные разделы */
+  .panel.flat { margin: 0 40px; background: transparent; border: 0; border-radius: 0; }
+  .panel.flat :global(.bar) { padding-top: 0; }
+  .panel.flat :global(.nw) { --w-card: var(--c-card); --w-muted: var(--c-card2); }
   .pad { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 18px 18px; }
   .pad :global(.crumbs), .pad :global(h1) { display: none; }
   .pad :global(.buyers) { max-width: none; padding: 0; }

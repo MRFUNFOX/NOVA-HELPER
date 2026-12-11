@@ -192,11 +192,11 @@
       {#if !atHome}<button class="back" onclick={back} aria-label="Назад">
         <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" /></svg>
       </button>{/if}
-      <nav class="crumbs" aria-label="Где вы">
+      {#if !atHome}<nav class="crumbs" aria-label="Где вы">
         <button onclick={() => open()}>Вики</button>
         {#if ref}<i>/</i>{#if entry}<button onclick={() => go(ref[0] === 'catalog' ? `catalog/${ref[1]}` : ref[0]!)}>{refTitle(ref[0] === 'catalog' ? ref[1]! : ref[0]!)}</button><i>/</i><span>{refName}</span>{:else}<span>{refTitle(ref[0] === 'catalog' ? ref[1] ?? '' : ref[0]!)}</span>{/if}
         {:else if sec}<i>/</i>{#if art}<button onclick={() => open(sec.id)}>{sec.name}</button><i>/</i><span>{art.title}</span>{:else}<span>{sec.name}</span>{/if}{/if}
-      </nav>
+      </nav>{/if}
       <label class="search" class:wide={atHome}>
         <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13.2 13.2 3.8 3.8" /></svg>
         <input type="search" bind:value={query} placeholder={atHome ? 'Найти: AK-47, лесоруб, Issi, семья…' : 'Поиск по вики'} aria-label="Поиск по вики" />
@@ -335,7 +335,7 @@
   .crumbs i { font-style: normal; opacity: 0.5; }
   .crumbs span { color: #fff; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
   .search { flex-shrink: 0; width: 230px; height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 999px; background: var(--w-muted); color: var(--w-mf); }
-  .search.wide { flex: 1; max-width: 520px; margin-left: auto; }
+  .search.wide { flex: 1; width: auto; }
   .search:focus-within { box-shadow: inset 0 0 0 1.5px var(--w-y); }
   .search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: #fff; font: inherit; font-size: 13.5px; }
 
