@@ -185,7 +185,7 @@
 <div class="grid" class:wide={kind === 'vehicles' || kind === 'tuning'}>
   {#each shown as c (c.route)}
     <button class="card" onclick={() => go(c.route)}>
-      <span class="media">
+      <span class="media" class:flagged={c.flag}>
         {#if c.accent}<span class="acc" style:background={c.accent}></span>{/if}
         {#if c.flag}<span class="flag">{c.flag}</span>{/if}
         {#if c.image}<img src={c.image} alt="" loading="lazy" decoding="async" class:box={c.box} style:object-view-box={c.box} />
@@ -248,6 +248,8 @@
   .media { position: relative; display: grid; place-items: center; aspect-ratio: 1; margin-bottom: 6px; border-radius: 13px; overflow: hidden; background: radial-gradient(circle at 50% 40%, #232323, #161616 70%); }
   .wide .media { aspect-ratio: 16 / 10; }
   .media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 8%; transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+  /* Плашка сверху («Частичная защита», «В автосалоне») не должна закрывать картинку */
+  .media.flagged img { padding-top: 19%; }
   .media img.box { padding: 15% 5% 3%; }
   .card:hover .media img { transform: scale(1.05); }
   .ph { width: 34%; height: 34%; color: rgba(255, 255, 255, 0.2); }

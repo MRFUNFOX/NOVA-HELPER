@@ -27,7 +27,7 @@
   } as const;
 </script>
 
-<header class="c-head">
+<header class="c-head" class:small={kind === 'wiki'}>
   <h1 class="c-h1">{kind === 'laws' && app.serverName ? `Законы ${app.serverName}` : TITLE[kind]}</h1>
   <p>{LEAD[kind]}</p>
   {#if kind === 'earn' && app.buyersEnabled && app.calcEnabled}
@@ -60,6 +60,10 @@
   .panel.flat { margin: 0 40px; background: transparent; border: 0; border-radius: 0; }
   .panel.flat :global(.bar) { padding-top: 0; }
   .panel.flat :global(.nw) { --w-card: var(--c-card); --w-muted: var(--c-card2); }
+  /* У вики заголовок маленький — место отдаём плиткам и статьям */
+  :global(.ctr) .c-head.small { height: auto; padding-top: 18px; padding-bottom: 14px; }
+  :global(.ctr) .c-head.small .c-h1 { font-size: 26px; }
+  :global(.ctr) .c-head.small p { margin-top: 4px; font-size: 13px; }
   .pad { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 18px 18px; }
   .pad :global(.crumbs), .pad :global(h1) { display: none; }
   .pad :global(.buyers) { max-width: none; padding: 0; }
