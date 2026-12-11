@@ -52,8 +52,8 @@
   const inSection = $derived(!id && !!section && !!wiki.sections.find((s) => s.id === section));
   const atHome = $derived(!id && !inSection);
   const lastRelease = $derived(catalog.data?.changelog[0]);
-  // Карта мира на сайте у нас не открывается (решение владельца — убрать плитку)
-  const resources = $derived((home?.resources ?? []).filter((r) => !/\/map\/?$/.test(r.url)));
+  // Карта мира и сервера открываются только на сайте — плитки убраны (решение владельца 11.12.2026)
+  const resources = $derived((home?.resources ?? []).filter((r) => !/\/(map|online)\/?$/.test(r.url)));
   const TILE_BG = 'https://wiki.nova-rp.com/img/wiki/resources/bg.png';
 
   // Шаг и картинки сразу после него — один пункт шкалы, как на сайте
@@ -275,7 +275,7 @@
             </button>
           {/each}
         </div>
-        <p class="foot">Статьи с wiki.nova-rp.com. Программа сверяет их с сайтом раз в сутки. Сервера открываются на сайте.{#if wiki.status === 'loading'}{' '}Сейчас проверяем…{/if}</p>
+        <p class="foot">Статьи с wiki.nova-rp.com. Программа сверяет их с сайтом раз в сутки.{#if wiki.status === 'loading'}{' '}Сейчас проверяем…{/if}</p>
       {/if}
     {:else if searching}
       {@render results()}
@@ -497,7 +497,7 @@
   .sc.big .sc-art { right: 18px; top: 18px; height: 180px; max-width: 46%; }
   .sc.big .sc-b { max-width: 54%; padding-top: 60px; }
   @container (min-width: 940px) {
-    .res { grid-template-columns: repeat(3, 1fr); }
+    .res { grid-template-columns: repeat(2, 1fr); }
     .cat { grid-template-columns: repeat(8, 1fr); }
     .show { grid-template-columns: repeat(3, 1fr); }
   }
