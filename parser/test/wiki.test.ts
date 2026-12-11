@@ -100,3 +100,13 @@ describe('вики: справочник', () => {
     expect(v).toMatchObject({ t: 'Легковые', cl: 'Средний класс', p: 6000, rent: 990, show: 1, wheels: 89, src: 'GTA' });
   });
 });
+
+describe('рамка машины на картинке', () => {
+  it('находит непрозрачную область и даёт отступы в процентах с запасом', async () => {
+    const { alphaBox } = await import('../src/wiki-boxes.js');
+    const w = 100, h = 50, data = new Uint8Array(w * h * 4);
+    for (let y = 10; y < 40; y++) for (let x = 20; x < 70; x++) data[(y * w + x) * 4 + 3] = 255;
+    expect(alphaBox({ width: w, height: h, data })).toEqual([18.5, 28.5, 18.5, 18.5]);
+    expect(alphaBox({ width: w, height: h, data: new Uint8Array(w * h * 4) })).toBeNull();
+  });
+});

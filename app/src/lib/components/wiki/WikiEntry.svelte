@@ -2,7 +2,7 @@
   // Карточка записи справочника как на wiki.nova-rp.com: большая картинка слева (у одежды — все стили,
   // листаются стрелками и кружками), справа название, плашки и строки характеристик. Ниже — крафт,
   // тюнинг, награды и «Ещё в разделе».
-  import { catalog, img, kg, money, priceText, rar, RARITY, type CRef, type Row } from '../../catalog.svelte';
+  import { catalog, crop, img, kg, money, priceText, rar, RARITY, type CRef, type Row } from '../../catalog.svelte';
   import { backend } from '../../backend';
 
   let { route, go }: { route: string; go: (route: string) => void } = $props();
@@ -10,7 +10,7 @@
   type Stat = { k: string; v: string; icon: string };
   type Chip = { t: string; dot?: string; y?: boolean };
   interface View {
-    name: string; desc?: string; images: string[]; cover?: boolean; chips: Chip[]; stats: Stat[];
+    name: string; desc?: string; images: string[]; box?: string; cover?: boolean; chips: Chip[]; stats: Stat[];
     lists: { title: string; refs: { route?: string; name: string; image?: string; sub?: string; count?: string }[] }[];
     notes: { title: string; items: string[] }[];
     alt?: { label: string; images: string[] }[];
@@ -70,7 +70,7 @@
         ];
       return {
         wide: all.slice(0, 4),
-        name: c.n, images: [img(c.img)],
+        name: c.n, images: [img(c.img)], box: crop(c.bb),
         chips: [{ t: c.m }, ...(c.cl ? [{ t: c.cl, dot: c.cl === 'Премиум' ? RARITY.Легендарный : c.cl === 'Спорт' ? RARITY.Гоночный : '#3b82f6' }] : []), ...(c.t ? [{ t: c.t }] : []), ...(c.show ? [{ t: 'В автосалоне', y: true }] : []), ...(c.el ? [{ t: 'Электро' }] : []), ...(c.td ? [{ t: 'Только тест-драйв' }] : [])],
         stats: all.slice(4),
         lists: [
@@ -173,7 +173,7 @@
   {#if v.wide}
   <section class="vh">
     <div class="vimg">
-      {#if cur}<img src={cur} alt={v.name} decoding="async" />{/if}
+      {#if cur}<img src={cur} alt={v.name} decoding="async" style:object-view-box={v.box} />{/if}
       <div class="vtop">
         <h1>{v.name}</h1>
         <p class="chips">{#each v.chips as c, i (i)}<span class:y={c.y}>{#if c.dot}<i style:background={c.dot}></i>{/if}{c.t}</span>{/each}</p>
@@ -266,7 +266,7 @@
   .miss { margin: 40px 4px; color: var(--w-mf); }
   .vh { flex-shrink: 0; display: flex; flex-direction: column; gap: 10px; }
   .vimg { position: relative; aspect-ratio: 16 / 9; max-height: 480px; border-radius: 24px; overflow: hidden; background: radial-gradient(120% 90% at 50% 45%, #262626 0%, #141414 55%, #0d0d0d 100%); }
-  .vimg img { position: absolute; inset: 8% 6% 22%; width: 88%; height: 70%; object-fit: contain; filter: drop-shadow(0 24px 30px rgba(0, 0, 0, 0.6)); }
+  .vimg img { position: absolute; inset: 25% 8% 24%; width: 84%; height: 51%; object-fit: contain; filter: drop-shadow(0 24px 30px rgba(0, 0, 0, 0.6)); }
   .vtop { position: absolute; top: 0; left: 0; right: 0; padding: 20px 22px 40px; display: flex; flex-direction: column; gap: 8px; background: linear-gradient(180deg, rgba(10, 10, 10, 0.75), transparent); }
   .vtop h1 { margin: 0; font-size: 28px; font-weight: 800; line-height: 1.1; }
   .vtop .chips span { background: rgba(20, 20, 20, 0.7); }

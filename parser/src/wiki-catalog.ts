@@ -44,7 +44,7 @@ export function rarity(code: unknown): string {
 
 export interface CItem { i: number; n: string; d?: string; c: string; r: string; w: number; g?: 'м' | 'ж'; img?: string; v?: string[]; mk?: CRef[]; us?: CRef[] }
 export interface CRef { i: number | string; n: string; img?: string; r?: string; st?: string }
-export interface CVehicle { i: number; m: string; n: string; img?: string; t?: string; cl?: string; p?: number; rent?: number; tank?: number; cons?: number; trunk?: number; kg?: number; show?: 1; el?: 1; td?: 1; src: string; wheels?: number }
+export interface CVehicle { i: number; m: string; n: string; img?: string; t?: string; cl?: string; p?: number; rent?: number; tank?: number; cons?: number; trunk?: number; kg?: number; show?: 1; el?: 1; td?: 1; src: string; wheels?: number; /** где машина на картинке: отступы в % [верх, право, низ, лево] */ bb?: [number, number, number, number] }
 export interface CCatalog { name: string; cats: Record<string, string>; rows: Record<string, unknown>[] }
 export interface CRelease { slug: string; at: string; summary?: string; entries: { t: string; s: string }[] }
 export interface WikiCatalog { items: CItem[]; vehicles: CVehicle[]; catalogs: Record<string, CCatalog>; changelog: CRelease[] }

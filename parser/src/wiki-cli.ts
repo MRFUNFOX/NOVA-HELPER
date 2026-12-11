@@ -8,7 +8,8 @@ import { createHash, createPrivateKey, sign } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { appendFileSync } from 'node:fs';
-import { buildCatalog } from './wiki-catalog.js';
+import { buildCatalog, CDN } from './wiki-catalog.js';
+import { vehicleBoxes } from './wiki-boxes.js';
 import { articleText, articleUrls, parseArticle, parseHome, WIKI, type WikiArticle, type WikiHome } from './wiki.js';
 
 interface Stored extends WikiArticle { lastmod: string }
@@ -86,7 +87,11 @@ async function main() {
   let catalog = prevManifest?.catalog;
   const rawDir = join(out, 'wiki-raw');
   if (existsSync(join(rawDir, 'index.json'))) {
-    const body = JSON.stringify(buildCatalog(rawDir));
+    const cat = buildCatalog(rawDir);
+    // Рамки машин на картинках — чтобы показывать машину крупно (кеш рядом, качаем только новые)
+    const boxes = await vehicleBoxes(cat.vehicles.flatMap((v) => (v.img ? [v.img] : [])), CDN, join(out, 'wiki', 'vehbox.json'));
+    for (const v of cat.vehicles) { const b = v.img && boxes[v.img]; if (b) v.bb = b; }
+    const body = JSON.stringify(cat);
     const sha = createHash('sha256').update(body).digest('hex');
     if (sha !== catalog?.sha256) {
       catalog = { path: `wiki/catalog.${sha.slice(0, 12)}.json`, sha256: sha, size: Buffer.byteLength(body) };

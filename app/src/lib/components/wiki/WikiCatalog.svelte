@@ -1,11 +1,11 @@
 <script lang="ts">
   // Список справочника как на wiki.nova-rp.com: фильтры слева, сетка карточек справа.
   // Один компонент на предметы, транспорт и 8 каталогов — у каждого свои фильтры и плашки на карточке.
-  import { catalog, img, kg, money, priceText, rar, RARITY, type Row } from '../../catalog.svelte';
+  import { catalog, crop, img, kg, money, priceText, rar, RARITY, type Row } from '../../catalog.svelte';
 
   let { kind, go }: { kind: string; go: (route: string) => void } = $props();
 
-  interface Card { route: string; name: string; sub: string; image: string; cover?: boolean; accent?: string; flag?: string; pills: { t: string; dot?: string; y?: boolean }[]; icon?: string }
+  interface Card { route: string; name: string; sub: string; image: string; box?: string; cover?: boolean; accent?: string; flag?: string; pills: { t: string; dot?: string; y?: boolean }[]; icon?: string }
 
   let q = $state('');
   let cat = $state('');
@@ -69,7 +69,7 @@
       if (sort === 'expensive') list = [...list].sort((a, b) => (b.p ?? 0) - (a.p ?? 0));
       if (sort === 'name') list = [...list].sort((a, b) => a.n.localeCompare(b.n, 'ru'));
       return list.map((v) => ({
-        route: `vehicles/${v.i}`, name: v.n, sub: v.m, image: img(v.img), cover: false, flag: v.show ? 'В автосалоне' : undefined,
+        route: `vehicles/${v.i}`, name: v.n, sub: v.m, image: img(v.img), box: crop(v.bb), cover: false, flag: v.show ? 'В автосалоне' : undefined,
         accent: v.cl === 'Премиум' ? RARITY.Легендарный : v.cl === 'Спорт' ? RARITY.Гоночный : undefined,
         pills: v.p ? [{ t: money(v.p), y: true }] : [],
       }));
@@ -188,7 +188,7 @@
       <span class="media">
         {#if c.accent}<span class="acc" style:background={c.accent}></span>{/if}
         {#if c.flag}<span class="flag">{c.flag}</span>{/if}
-        {#if c.image}<img src={c.image} alt="" loading="lazy" decoding="async" />
+        {#if c.image}<img src={c.image} alt="" loading="lazy" decoding="async" class:box={c.box} style:object-view-box={c.box} />
         {:else if c.icon === 'cup'}<svg class="ph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8" /></svg>
         {:else}<svg class="ph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z" /></svg>{/if}
       </span>
@@ -248,6 +248,7 @@
   .media { position: relative; display: grid; place-items: center; aspect-ratio: 1; margin-bottom: 6px; border-radius: 13px; overflow: hidden; background: radial-gradient(circle at 50% 40%, #232323, #161616 70%); }
   .wide .media { aspect-ratio: 16 / 10; }
   .media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 8%; transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+  .media img.box { padding: 15% 5% 3%; }
   .card:hover .media img { transform: scale(1.05); }
   .ph { width: 34%; height: 34%; color: rgba(255, 255, 255, 0.2); }
   .acc { position: absolute; top: 0; left: 50%; z-index: 1; width: 32%; height: 3px; transform: translateX(-50%); border-radius: 0 0 3px 3px; }
