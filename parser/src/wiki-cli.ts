@@ -12,7 +12,9 @@ import { buildCatalog, CDN } from './wiki-catalog.js';
 import { vehicleBoxes } from './wiki-boxes.js';
 import { articleText, articleUrls, parseArticle, parseHome, WIKI, type WikiArticle, type WikiHome } from './wiki.js';
 
-interface Stored extends WikiArticle { lastmod: string }
+/** Версия разборщика: если поменялся разбор статей, все статьи перечитываются один раз */
+const PV = 2;
+interface Stored extends WikiArticle { lastmod: string; pv?: number }
 export interface WikiDb { schema: 1; version: string; generatedAt: string; home?: WikiHome; articles: Stored[] }
 export interface WikiManifest { schema: 1; version: string; generatedAt: string; path: string; sha256: string; size: number; count: number;
   /** Справочник: предметы, транспорт, каталоги, изменения (из полного слепка wiki-raw/) */
@@ -61,13 +63,13 @@ async function main() {
   let fetched = 0;
   for (const { url, lastmod } of urls) {
     const old = prev.get(url);
-    if (old && old.lastmod === lastmod && lastmod) { order.push(old.id); continue; }
+    if (old && old.lastmod === lastmod && lastmod && old.pv === PV) { order.push(old.id); continue; }
     try {
       await sleep(1000); // вежливо: не чаще раза в секунду
       const a = parseArticle(await get(url), url);
       fetched++;
       if (!a || articleText(a).length < 40) { problems.push(`${url}: статья не разобралась`); if (old) order.push(old.id); continue; }
-      fresh.set(a.id, { ...a, lastmod });
+      fresh.set(a.id, { ...a, lastmod, pv: PV });
       order.push(a.id);
     } catch (e) {
       problems.push(String((e as Error).message));
