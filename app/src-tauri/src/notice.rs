@@ -64,7 +64,7 @@ pub fn show(app: &AppHandle, text: &str, badge: Option<&str>, icon: &str, secs: 
         std::thread::sleep(std::time::Duration::from_secs(secs.clamp(2, 30)));
         if EPOCH.load(Ordering::Relaxed) == epoch {
             if let Some(w) = app.get_webview_window(LABEL) {
-                let _ = w.hide();
+                crate::pins::hide_window(&w);
             }
         }
     });

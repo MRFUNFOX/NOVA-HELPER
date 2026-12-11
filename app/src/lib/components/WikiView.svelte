@@ -52,6 +52,8 @@
   const inSection = $derived(!id && !!section && !!wiki.sections.find((s) => s.id === section));
   const atHome = $derived(!id && !inSection);
   const lastRelease = $derived(catalog.data?.changelog[0]);
+  // Карта мира на сайте у нас не открывается (решение владельца — убрать плитку)
+  const resources = $derived((home?.resources ?? []).filter((r) => !/\/map\/?$/.test(r.url)));
   const TILE_BG = 'https://wiki.nova-rp.com/img/wiki/resources/bg.png';
 
   // Шаг и картинки сразу после него — один пункт шкалы, как на сайте
@@ -231,9 +233,9 @@
       {#if searching}
         {@render results()}
       {:else}
-        {#if home?.resources.length}
+        {#if resources.length}
           <div class="res">
-            {#each home.resources as r (r.url)}
+            {#each resources as r (r.url)}
               <button class="rt" onclick={() => openLink(r.url)} title={internal(r.url) ? '' : 'Откроется на сайте'}>
                 <img class="rt-bg" src={TILE_BG} alt="" loading="lazy" decoding="async" />
                 {#if r.chip}<span class="chip">{r.chip}</span>{/if}
@@ -273,7 +275,7 @@
             </button>
           {/each}
         </div>
-        <p class="foot">Статьи с wiki.nova-rp.com. Программа сверяет их с сайтом раз в сутки. Карта и сервера открываются на сайте.{#if wiki.status === 'loading'}{' '}Сейчас проверяем…{/if}</p>
+        <p class="foot">Статьи с wiki.nova-rp.com. Программа сверяет их с сайтом раз в сутки. Сервера открываются на сайте.{#if wiki.status === 'loading'}{' '}Сейчас проверяем…{/if}</p>
       {/if}
     {:else if searching}
       {@render results()}
@@ -495,7 +497,7 @@
   .sc.big .sc-art { right: 18px; top: 18px; height: 180px; max-width: 46%; }
   .sc.big .sc-b { max-width: 54%; padding-top: 60px; }
   @container (min-width: 940px) {
-    .res { grid-template-columns: repeat(4, 1fr); }
+    .res { grid-template-columns: repeat(3, 1fr); }
     .cat { grid-template-columns: repeat(8, 1fr); }
     .show { grid-template-columns: repeat(3, 1fr); }
   }

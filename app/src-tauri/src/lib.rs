@@ -293,7 +293,9 @@ pub fn run() {
             // Главное окно создаём сами: с прозрачным фоном, когда открыты окна поверх игры
             // (ползунок прозрачности в заголовке программы).
             if let Some(cfg) = app.config().app.windows.iter().find(|w| w.label == "main") {
-                let glass = pins::PUBLIC || s.dev_mode;
+                // Прозрачное окно WebView2 рисуется заметно медленнее (дёрганая прокрутка и наведение в Центре,
+                // 11.12.2026). Ползунок прозрачности остался только в старом окне, в Центре его нет — окно обычное
+                let glass = false;
                 let mut cfg = cfg.clone();
                 cfg.transparent = glass;
                 tauri::WebviewWindowBuilder::from_config(&handle, &cfg)?.build()?;

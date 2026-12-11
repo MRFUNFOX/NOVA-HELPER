@@ -144,7 +144,7 @@ pub fn show_main_quiet(app: &AppHandle) {
 pub fn hide_main(app: &AppHandle) {
     let Some(win) = main_window(app) else { return };
     save_geometry(app, &win);
-    let _ = win.hide();
+    crate::pins::hide_window(&win);
     // Возвращаем фокус в игру — иначе мышь и клавиатура остаются «у нас»
     let prev = app.state::<OverlayState>().previous.swap(0, Ordering::Relaxed);
     win::activate(prev);
@@ -171,7 +171,7 @@ pub fn toggle(app: &AppHandle) {
     if visible && crate::gamemenu::enabled(app) && crate::game::aware(app) {
         if let Some(game) = crate::game::running_window() {
             save_geometry(app, &win);
-            let _ = win.hide();
+            crate::pins::hide_window(&win);
             app.state::<OverlayState>().previous.store(0, Ordering::Relaxed);
             win::activate(game);
             crate::game::enter(app, game);

@@ -187,7 +187,7 @@ pub fn hide(app: &AppHandle) {
         return;
     }
     let was_active = !PASSIVE.load(Ordering::Relaxed);
-    let _ = w.hide();
+    crate::pins::hide_window(&w);
     crate::ask::menu(app, false);
     set_passive(app, &w, false);
     if was_active {
@@ -245,7 +245,7 @@ pub fn toggle(app: &AppHandle) {
     } else {
         // Обычное окно программы поверх игры не нужно, когда открыто меню
         if let Some(m) = app.get_webview_window("main").filter(|m| m.is_visible().unwrap_or(false)) {
-            let _ = m.hide();
+            crate::pins::hide_window(&m);
         }
         show(app);
     }

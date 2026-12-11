@@ -150,7 +150,7 @@ fn clickable(w: &WebviewWindow, on: bool) {
 fn hide(app: &AppHandle) {
     *LAST.lock().unwrap() = None;
     if let Some(w) = app.get_webview_window(LABEL) {
-        let _ = w.hide();
+        crate::pins::hide_window(&w);
         let _ = w.set_ignore_cursor_events(true);
         let _ = w.set_focusable(false);
     }

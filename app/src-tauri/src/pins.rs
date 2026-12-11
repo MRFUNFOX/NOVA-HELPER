@@ -89,6 +89,14 @@ mod win {
         }
     }
 
+    /// Спрятать окно средствами Windows. Нужно для окон, показанных напрямую (ShowWindow/SetWindowPos):
+    /// tao о таком показе не знает и его `hide()` ничего не делает — уведомление «висело» сверху (11.12.2026)
+    pub fn hide(h: isize) {
+        unsafe {
+            let _ = ShowWindow(hwnd(h), SW_HIDE);
+        }
+    }
+
     /// Поднять окно выше всех «поверх всех» окон, не активируя его
     pub fn raise(h: isize) {
         unsafe {
@@ -103,6 +111,7 @@ mod win {
     pub fn activate(_h: isize) {}
     pub fn no_activate(_h: isize) {}
     pub fn raise(_h: isize) {}
+    pub fn hide(_h: isize) {}
 }
 
 /// Поднять окно наверх среди окон «поверх всех», не забирая фокус
@@ -113,6 +122,12 @@ pub fn editor_open() -> bool {
 
 pub fn raise_window(w: &WebviewWindow) {
     win::raise(hwnd_of(w));
+}
+
+/// Спрятать окно наверняка — и то, что показано мимо tao (show_quiet, raise)
+pub fn hide_window(w: &WebviewWindow) {
+    win::hide(hwnd_of(w));
+    let _ = w.hide();
 }
 
 /// Поднять наши окна поверх игры (закреплённые окна и подсказку в углу), не забирая фокус.
@@ -253,7 +268,7 @@ pub fn sync(app: &AppHandle) {
         set_editor_key(app, false);
         if let Some(w) = app.get_webview_window(LABEL) {
             let _ = w.emit("pins-changed", &pins);
-            let _ = w.hide();
+            hide_window(&w);
         }
     } else if let Some(w) = layer(app) {
         set_editor_key(app, true);

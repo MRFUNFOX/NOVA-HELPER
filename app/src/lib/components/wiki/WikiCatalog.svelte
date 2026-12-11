@@ -1,11 +1,12 @@
 <script lang="ts">
   // Список справочника как на wiki.nova-rp.com: фильтры слева, сетка карточек справа.
   // Один компонент на предметы, транспорт и 8 каталогов — у каждого свои фильтры и плашки на карточке.
+  import { skillIcon } from './skillIcons';
   import { catalog, crop, img, kg, money, priceText, rar, RARITY, type Row } from '../../catalog.svelte';
 
   let { kind, go }: { kind: string; go: (route: string) => void } = $props();
 
-  interface Card { route: string; name: string; sub: string; image: string; box?: string; cover?: boolean; accent?: string; flag?: string; pills: { t: string; dot?: string; y?: boolean }[]; icon?: string }
+  interface Card { route: string; name: string; sub: string; image: string; box?: string; cover?: boolean; accent?: string; flag?: string; pills: { t: string; dot?: string; y?: boolean }[]; icon?: string; svg?: string }
 
   let q = $state('');
   let cat = $state('');
@@ -90,7 +91,7 @@
       case 'tattoos': return { ...base, sub: `${names[r.category] ?? ''} · ${r.collection ?? ''}`, pills: r.price ? [{ t: priceText(r.price), y: true }] : [] };
       case 'tuning': return { ...base, sub: `${r.part ?? ''} · ${r.vehicle?.name ?? (r.vehicle_classes ?? [])[0] ?? ''}`, flag: tag, pills: r.price ? [{ t: priceText(r.price), y: true }] : [] };
       case 'pets': return { ...base, pills: r0 ? [{ t: r0, dot: RARITY[r0] }] : [] };
-      case 'skills': return { ...base, icon: 'skill', sub: names[r.category] ?? '', pills: [{ t: `До ${r.max_level} уровня` }] };
+      case 'skills': return { ...base, icon: 'skill', svg: skillIcon(r.id), sub: names[r.category] ?? '', pills: [{ t: `До ${r.max_level} уровня` }] };
       case 'achievements': return { ...base, icon: 'cup', sub: names[r.category] ?? '', pills: [r.goal ? { t: `Цель: ${Number(r.goal).toLocaleString('ru-RU')}` } : null, ...(r.rewards ?? []).slice(0, 1).map((w: Row) => ({ t: w.name, y: true }))].filter(Boolean) as Card['pills'] };
       default: return base;
     }
@@ -189,6 +190,7 @@
         {#if c.accent}<span class="acc" style:background={c.accent}></span>{/if}
         {#if c.flag}<span class="flag">{c.flag}</span>{/if}
         {#if c.image}<img src={c.image} alt="" loading="lazy" decoding="async" class:box={c.box} style:object-view-box={c.box} />
+        {:else if c.svg}<svg class="ph sk" viewBox="0 0 24 24" aria-hidden="true">{@html c.svg}</svg>
         {:else if c.icon === 'cup'}<svg class="ph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8" /></svg>
         {:else}<svg class="ph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z" /></svg>{/if}
       </span>
@@ -244,6 +246,8 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
   .grid.wide { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
   .card { display: flex; flex-direction: column; gap: 3px; padding: 6px 6px 12px; border: 0; border-radius: 18px; background: var(--w-card); text-align: left; transition: background-color 0.16s; }
+  /* Карточки за пределами экрана не рисуются — длинные списки листаются плавнее */
+  .card { content-visibility: auto; contain-intrinsic-size: auto 200px; }
   .card:hover { background: #1c1c1c; }
   .media { position: relative; display: grid; place-items: center; aspect-ratio: 1; margin-bottom: 6px; border-radius: 13px; overflow: hidden; background: radial-gradient(circle at 50% 40%, #232323, #161616 70%); }
   .wide .media { aspect-ratio: 16 / 10; }
@@ -253,6 +257,7 @@
   .media img.box { padding: 15% 5% 3%; }
   .card:hover .media img { transform: scale(1.05); }
   .ph { width: 34%; height: 34%; color: rgba(255, 255, 255, 0.2); }
+  .ph.sk { width: 40%; height: 40%; color: #f2f2f2; background: none; }
   .acc { position: absolute; top: 0; left: 50%; z-index: 1; width: 32%; height: 3px; transform: translateX(-50%); border-radius: 0 0 3px 3px; }
   .flag { position: absolute; top: 8px; left: 8px; z-index: 1; max-width: calc(100% - 16px); overflow: hidden; border-radius: 999px; background: rgba(31, 31, 31, 0.85); padding: 4px 9px; color: rgba(255, 255, 255, 0.8); font-size: 10.5px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .card b { padding: 0 6px; font-size: 13.5px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
