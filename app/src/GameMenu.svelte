@@ -18,7 +18,7 @@
   import News from './lib/components/News.svelte';
   import UpdateDialog from './lib/components/UpdateDialog.svelte';
   import UpdateNews from './lib/components/UpdateNews.svelte';
-  import { markNewsSeen, newsSeen } from './lib/updateNews';
+  import { markNewsSeen, NEWS_ID, newsSeen } from './lib/updateNews';
   import { track } from './lib/stats';
   import { app } from './lib/state.svelte';
   import { ai } from './lib/ai.svelte';
@@ -202,7 +202,7 @@
   let newsUnseen = $state(!newsSeen());
   function closeUpdateNews(wiki: boolean) {
     markNewsSeen(); newsUnseen = false;
-    track('news', { id: '0.9.18', wiki: wiki ? 1 : 0, where: 'game' });
+    track('news', { id: NEWS_ID, wiki: wiki ? 1 : 0, where: 'game' });
     if (wiki && !isOpen('wiki')) gm.toggle('wiki');
   }
 </script>

@@ -20,7 +20,7 @@
   import { ms } from './lib/motion';
   import { inGameUpdateNotice } from './lib/updateNotice';
   import UpdateNews from './lib/components/UpdateNews.svelte';
-  import { markNewsSeen, newsSeen } from './lib/updateNews';
+  import { markNewsSeen, NEWS_ID, newsSeen } from './lib/updateNews';
 
   app.center = true;
   let started = $state(false);
@@ -89,7 +89,7 @@
   const newsOpen = $derived(started && newsUnseen && !!app.settings?.firstRunDone && !consentOpen && !ai.setupOpen && !app.updateDialog && !app.guideOpen);
   function closeUpdateNews(wiki: boolean) {
     markNewsSeen(); newsUnseen = false;
-    track('news', { id: '0.9.18', wiki: wiki ? 1 : 0 });
+    track('news', { id: NEWS_ID, wiki: wiki ? 1 : 0 });
     if (wiki) app.view = { kind: 'wiki' };
   }
 
