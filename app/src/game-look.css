@@ -27,11 +27,3 @@ textarea { border-radius: var(--radius); }
 /* Узор из треугольников с плиток вики (файл с wiki.nova-rp.com) — на карточках-счётчиках правил и законов */
 section.gw .stat:not(.on) { background-image: url('./assets/wiki-pattern.png'); background-size: 260% auto; background-position: 70% 0; background-repeat: no-repeat; }
 
-/* Скупщики: тот же узор вверху таблицы цен и в окнах с ценами поверх игры (поверх своего фона окна, не мешая тексту) */
-section.gw .card.table { position: relative; }
-section.gw .card.table::before, .pin.buyer::before {
-  content: ''; position: absolute; inset: 0 0 auto; height: 120px; pointer-events: none; border-radius: inherit;
-  background: url('./assets/wiki-pattern.png') center top / 900px auto no-repeat; opacity: 0.8;
-}
-.pin.buyer::before { height: 70px; background-size: 420px auto; }
-section.gw .card.table > *, .pin.buyer > * { position: relative; }
