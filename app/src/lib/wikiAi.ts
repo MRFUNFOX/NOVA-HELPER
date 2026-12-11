@@ -143,6 +143,7 @@ const SYN: [RegExp, string][] = [
   [/шмот|одежд|прикид/i, 'одежда'],
   [/хп|здоровь|вылечит/i, 'здоровье аптечка'],
   [/прокач|качать/i, 'навык уровень'],
+  [/где|добрат|доехат|доеду|найти|метк|маршрут|дорог/i, 'gps навигатор'],
 ];
 
 /** Лучшие кусочки вики под вопрос, не больше `budget` знаков */
@@ -190,4 +191,15 @@ export function wikiChunks(q: string, articles: Article[], cat: WikiCatalog | nu
     size += c.text.length;
   }
   return out;
+}
+
+/** Путь к метке в телефоне: «K → GPS → Работы → Лесоруб» → ['K', 'GPS', 'Работы', 'Лесоруб'] */
+export function gpsPath(...texts: string[]): string[] | null {
+  for (const t of texts) {
+    const m = t.match(/(?:^|[^A-Za-zА-Яа-я])[KК]\s*(?:→|->|>)\s*(?:GPS|Навигатор|«Навигатор»)((?:\s*(?:→|->|>)\s*[^→>\n.;,\[\]]{2,40}){1,3})/i);
+    if (!m) continue;
+    const rest = m[1]!.split(/→|->|>/).map((x) => x.replace(/[«»"*]/g, '').trim()).filter(Boolean);
+    if (rest.length) return ['K', 'GPS', ...rest];
+  }
+  return null;
 }

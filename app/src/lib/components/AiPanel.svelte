@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { gpsPath } from '../wikiAi';
   import { untrack } from 'svelte';
   import { fly } from 'svelte/transition';
   import Icon from './Icon.svelte';
@@ -275,6 +276,16 @@
                 {:else}{p.v}{/if}
               {/each}
             </p>
+            {#if !t.pending && t.scope === 'wiki'}
+              {@const gps = gpsPath(t.a, ...citedWiki(t).map((c) => c.w.text))}
+              {#if gps}
+                <!-- Метку хелпер не ставит (это было бы вмешательство в игру) — показываем, где её поставить в телефоне -->
+                <div class="gps" title="Поставьте метку сами: откройте телефон и пройдите по этим пунктам">
+                  <Icon name="route" size={14} /><span class="lbl">Метка в телефоне:</span>
+                  {#each gps as step, i (i)}{#if i}<span class="arr">›</span>{/if}<span class="step" class:key={i === 0}>{step}</span>{/each}
+                </div>
+              {/if}
+            {/if}
             {#if !t.pending && citedWiki(t).length}
               <div class="sources">
                 {#each citedWiki(t) as c (c.n)}
@@ -512,6 +523,12 @@
   @media (prefers-reduced-motion: reduce) { .rec-dot { animation: none; } }
   .send { display: grid; place-items: center; width: 34px; height: 34px; flex-shrink: 0; border: 0; border-radius: var(--radius-sm); background: var(--accent); color: var(--on-accent); }
   .send:disabled { background: var(--surface-3); color: var(--text-muted); }
+  .gps { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 10px 0 0; padding: 8px 10px; border-radius: var(--radius-sm); background: rgba(255, 195, 0, 0.08); border: 1px solid rgba(255, 195, 0, 0.28); color: var(--text); font-size: var(--fs-xs); }
+  .gps :global(svg) { color: var(--accent); flex: none; }
+  .gps .lbl { font-weight: 700; margin-right: 2px; color: var(--accent); }
+  .gps .step { padding: 2px 8px; border-radius: 999px; background: var(--surface-3); font-weight: 600; }
+  .gps .step.key { background: var(--accent); color: var(--on-accent); min-width: 22px; text-align: center; }
+  .gps .arr { color: var(--text-muted); }
   .scopes { display: flex; gap: 2px; margin: 0 0 8px; padding: 3px; border-radius: var(--radius); background: var(--bg); border: 1px solid var(--border-strong); }
   .scopes button { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 8px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-dim); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background 0.15s var(--ease), color 0.15s var(--ease); }
   .scopes button:hover:not(.on):not(:disabled) { background: var(--surface-3); color: var(--text); }

@@ -25,3 +25,12 @@ describe('ответы ИИ по вики', () => {
     expect(fam.some((x) => x.title === 'Как создать семью')).toBe(true);
   });
 });
+
+describe('путь к метке в телефоне', async () => {
+  const { gpsPath } = await import('../src/lib/wikiAi');
+  it('находит путь в тексте', () => {
+    expect(gpsPath('Ферм две, путь проложит телефон: K → GPS → «Работы» → «Фермер (1/2)».')).toEqual(['K', 'GPS', 'Работы', 'Фермер (1/2)']);
+    expect(gpsPath('нет пути', 'K -> GPS -> Работы -> Коллектор')).toEqual(['K', 'GPS', 'Работы', 'Коллектор']);
+    expect(gpsPath('Найдите на карте')).toBeNull();
+  });
+});
