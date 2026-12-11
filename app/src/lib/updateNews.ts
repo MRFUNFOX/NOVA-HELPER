@@ -3,7 +3,7 @@
  * в Центр или сразу в игру (окна делят localStorage, поэтому показ в одном гасит другой).
  * Новичкам не показываем: первый запуск сразу помечает её прочитанной.
  */
-export const NEWS_ID = '0.9.19';
+export const NEWS_ID = '0.9.24';
 const KEY = 'nova.newsSeen';
 
 export function newsSeen(): boolean {

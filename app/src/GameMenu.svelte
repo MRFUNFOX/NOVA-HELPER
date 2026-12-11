@@ -209,7 +209,7 @@
   function closeUpdateNews(wiki: boolean) {
     markNewsSeen(); newsUnseen = false;
     track('news', { id: NEWS_ID, wiki: wiki ? 1 : 0, where: 'game' });
-    if (wiki && !isOpen('wiki')) gm.toggle('wiki');
+    if (wiki) { ai.setScope('wiki'); if (app.aiEnabled && !isOpen('ai')) gm.toggle('ai'); }
   }
 </script>
 

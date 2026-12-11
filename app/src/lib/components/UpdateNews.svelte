@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * Плашка «Что нового» после обновления: всё, что появилось с 0.9.11 (для игроков — с 0.9.10).
+   * Плашка «Что нового» после обновления. Сейчас (0.9.24): ИИ-помощник отвечает по вики — экспериментально.
    * Одна и та же в Центре и в меню в игре. Плагины не упоминаем — это сюрприз на потом.
    */
   import Icon, { type IconName } from './Icon.svelte';
@@ -13,12 +13,12 @@
   let broken = $state<Record<string, boolean>>({});
 
   const more: { icon: IconName; title: string; text: string }[] = [
-    { icon: 'window', title: 'Центр управления', text: 'Состояние хелпера, правки правил «было | стало» и настройки в одном окне.' },
-    { icon: 'pin', title: 'Окна не прячутся', text: 'Закреплённые пункты больше не уходят под игру.' },
-    { icon: 'alert', title: 'Подсказка для полного экрана', text: 'Хелпер подскажет, какой режим экрана выбрать.' },
-    { icon: 'download', title: 'Новая версия — сразу видно', text: 'Короткое уведомление сверху в игре.' },
-    { icon: 'keyboard', title: 'Клавиши и звук', text: 'Все клавиши в одном разделе и громкость скупщика.' },
-    { icon: 'shield', title: 'Чинится само', text: 'Испорченные файлы правил скачиваются заново сами.' },
+    { icon: 'route', title: 'Метка в телефоне', text: 'Спросите «где…» — помощник подскажет путь: K › GPS › Работы › …' },
+    { icon: 'book', title: 'Картинки и ссылки', text: 'Под ответом фото из вики. Нажмите — откроется статья.' },
+    { icon: 'mic', title: 'Голосом в игре', text: 'Сам поймёт, что вопрос про игру, а не про правила.' },
+    { icon: 'shield', title: 'Только по вики', text: 'Цены и места берёт из вики. Не нашёл — так и скажет.' },
+    { icon: 'thumbdown', title: 'Может ошибаться', text: 'Это экспериментально: проверяйте по ссылкам, неверный ответ отметьте пальцем вниз.' },
+    { icon: 'scale', title: 'Правила — как раньше', text: 'Вопросы про DM, деморган и законы — кнопки «Правила» и «Законы».' },
   ];
 
   function onKey(e: KeyboardEvent) {
@@ -36,16 +36,16 @@
     <header>
       <span class="ver"><Icon name="spark" size={14} />Обновление {NEWS_ID}</span>
       <h2 id="nw-title">Что нового в хелпере</h2>
-      <p>Коротко обо всём, что появилось за последние обновления.</p>
+      <p>Коротко о новом в этом обновлении.</p>
     </header>
 
     <section class="hero">
       <div class="txt">
-        <span class="tag">Новое</span>
-        <h3>Вики NOVA прямо в хелпере</h3>
-        <p>Все гайды — от квеста новичка до бизнеса и фракций. Предметы со всеми расцветками, транспорт с ценами, бронежилеты, тюнинг, питомцы, тату и крафт. С картинками и поиском — {inGame ? 'не выходя из игры' : 'и в Центре, и в игре'}.</p>
+        <span class="tag">Новое</span><span class="tag exp">Экспериментально</span>
+        <h3>ИИ-помощник знает всю вики</h3>
+        <p>Спросите своими словами: сколько стоит машина, где устроиться на работу, как пройти квест, что даёт навык. В помощнике новая кнопка «Вики» — ответ придёт по вики NOVA, с картинкой и ссылками{inGame ? ', прямо в игре' : ''}.</p>
         <div class="btns">
-          <button class="go" onclick={onWiki}><Icon name="book" size={16} />Открыть вики</button>
+          <button class="go" onclick={onWiki}><Icon name="chat" size={16} />Спросить помощника</button>
           <button class="ok" onclick={onClose}>Понятно</button>
         </div>
       </div>
@@ -90,6 +90,7 @@
   header p { margin: 0; color: #a4a3a8; font-size: 14.5px; }
 
   .hero { position: relative; margin-top: 18px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 10px; min-height: 0; padding: 20px 24px; border-radius: 20px; overflow: hidden; background: linear-gradient(135deg, #1d1a12 0%, #161618 55%); border: 1px solid rgba(255, 195, 0, 0.22); }
+  .tag.exp { margin-left: 6px; background: rgba(255, 140, 50, 0.16); color: #ffb37a; border: 1px solid rgba(255, 140, 50, 0.4); }
   .tag { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #ffc300; color: #1c1917; font-size: 11.5px; font-weight: 800; }
   h3 { margin: 12px 0 8px; font-family: 'NovaWord', var(--font); font-style: italic; font-weight: 900; font-size: 26px; line-height: 1.1; }
   .txt p { margin: 0 0 16px; color: #d3d2d6; font-size: 14px; line-height: 1.55; }

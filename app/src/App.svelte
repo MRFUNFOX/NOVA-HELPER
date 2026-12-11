@@ -90,7 +90,8 @@
   function closeUpdateNews(wiki: boolean) {
     markNewsSeen(); newsUnseen = false;
     track('news', { id: NEWS_ID, wiki: wiki ? 1 : 0 });
-    if (wiki) app.view = { kind: 'wiki' };
+    // Кнопка плашки 0.9.24 — «Спросить помощника»: сразу ИИ с разделом «Вики»
+    if (wiki) { ai.setScope('wiki'); app.view = { kind: 'ai' }; }
   }
 
   function onKeydown(e: KeyboardEvent) {
