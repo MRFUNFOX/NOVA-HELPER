@@ -45,7 +45,8 @@ export type AskState =
   /** free — «нажал и говори»: клавишу «отпустили» сразу, слушаем до тишины (ask.rs) */
   | { stage: 'listen'; free?: boolean }
   | { stage: 'think'; q: string; step?: 'plan' | 'answer' | 'check' }
-  | { stage: 'answer'; q: string; parts: { t: 'text' | 'bold'; v: string }[]; refs: { num: string; doc: string }[] }
+  /** img и gps — только у ответов по вики: картинка к ответу и путь к метке в телефоне */
+  | { stage: 'answer'; q: string; parts: { t: 'text' | 'bold'; v: string }[]; refs: { num: string; doc: string }[]; img?: string; gps?: string[] }
   | { stage: 'error'; error: string; q?: string };
 export interface AskInfo { layout: AskLayout; show: number; on: boolean; menuKey: string; key: string; menu: boolean; state?: AskState | null }
 

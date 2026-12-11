@@ -278,12 +278,19 @@
             </p>
             {#if !t.pending && t.scope === 'wiki'}
               {@const gps = gpsPath(t.a, ...citedWiki(t).map((c) => c.w.text))}
+              {@const shot = citedWiki(t).find((c) => c.w.img)}
               {#if gps}
                 <!-- Метку хелпер не ставит (это было бы вмешательство в игру) — показываем, где её поставить в телефоне -->
                 <div class="gps" title="Поставьте метку сами: откройте телефон и пройдите по этим пунктам">
                   <Icon name="route" size={14} /><span class="lbl">Метка в телефоне:</span>
                   {#each gps as step, i (i)}{#if i}<span class="arr">›</span>{/if}<span class="step" class:key={i === 0}>{step}</span>{/each}
                 </div>
+              {/if}
+              {#if shot}
+                <!-- Картинка из вики к ответу: фото раздела, обложка статьи или сам предмет/машина -->
+                <button class="wpic" class:item={!shot.w.img!.includes('/wiki/articles/')} onclick={() => openW(shot.w)} title="Открыть в вики: {shot.w.title}">
+                  <img src={shot.w.img} alt={shot.w.title} loading="lazy" decoding="async" onerror={(e) => ((e.currentTarget as HTMLElement).parentElement!.hidden = true)} />
+                </button>
               {/if}
             {/if}
             {#if !t.pending && citedWiki(t).length}
@@ -523,6 +530,10 @@
   @media (prefers-reduced-motion: reduce) { .rec-dot { animation: none; } }
   .send { display: grid; place-items: center; width: 34px; height: 34px; flex-shrink: 0; border: 0; border-radius: var(--radius-sm); background: var(--accent); color: var(--on-accent); }
   .send:disabled { background: var(--surface-3); color: var(--text-muted); }
+  .wpic { display: block; width: 100%; margin: 10px 0 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; background: var(--surface-2); cursor: pointer; }
+  .wpic img { display: block; width: 100%; max-height: 190px; object-fit: cover; }
+  .wpic.item img { object-fit: contain; height: 150px; padding: 10px; }
+  .wpic:hover { border-color: var(--border-strong); }
   .gps { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 10px 0 0; padding: 8px 10px; border-radius: var(--radius-sm); background: rgba(255, 195, 0, 0.08); border: 1px solid rgba(255, 195, 0, 0.28); color: var(--text); font-size: var(--fs-xs); }
   .gps :global(svg) { color: var(--accent); flex: none; }
   .gps .lbl { font-weight: 700; margin-right: 2px; color: var(--accent); }

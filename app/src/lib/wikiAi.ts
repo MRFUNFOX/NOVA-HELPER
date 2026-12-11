@@ -2,11 +2,12 @@
 // отдельная кнопка «Вики» рядом с «Правилами» и «Законами»). Здесь — поиск кусочков вики под вопрос:
 // статьи режутся по заголовкам, справочник (предметы, транспорт, каталоги) — по одной записи.
 import type { Article, Block, Run } from './wiki.svelte';
-import { kg, money, priceText, rar, type CItem, type CVehicle, type Row, type WikiCatalog } from './catalog.svelte';
+import { img, kg, money, priceText, rar, type CItem, type CVehicle, type Row, type WikiCatalog } from './catalog.svelte';
 import { terms } from './search';
 
 /** Кусочек вики для ответа: заголовок, текст и куда открыть в программе */
-export interface WikiChunk { title: string; where: string; route: string; text: string }
+/** img — картинка к ответу: фото из этого раздела статьи, обложка статьи или картинка предмета/машины */
+export interface WikiChunk { title: string; where: string; route: string; text: string; img?: string }
 interface Indexed extends WikiChunk { head: Set<string>; body: Set<string>; name: string }
 
 const runs = (r: Run[]) => r.map((x) => x.t).join('');
@@ -32,18 +33,21 @@ export function articleChunks(a: Article): WikiChunk[] {
   const intro = [a.lead, ...a.facts.map((f) => `${f.k}: ${f.v}`)].filter(Boolean).join('\n');
   let head = '';
   let buf: string[] = intro ? [intro] : [];
+  // Первая картинка раздела; у вступления — обложка статьи
+  let pic: string | undefined = a.cover;
   const flush = () => {
     let text = buf.join('\n').trim();
     buf = [];
     while (text) {
       let cut = text.length <= MAX ? text.length : text.lastIndexOf('\n', MAX);
       if (cut < MAX / 2) cut = Math.min(text.length, MAX);
-      out.push({ title: head ? `${a.title} › ${head}` : a.title, where: a.sectionName || 'Вики', route: a.id, text: text.slice(0, cut).trim() });
+      out.push({ title: head ? `${a.title} › ${head}` : a.title, where: a.sectionName || 'Вики', route: a.id, text: text.slice(0, cut).trim(), ...(pic ? { img: pic } : {}) });
       text = text.slice(cut).trim();
     }
   };
   for (const b of a.blocks) {
-    if (b.k === 'h2' || b.k === 'h3') { flush(); head = b.text; continue; }
+    if (b.k === 'h2' || b.k === 'h3') { flush(); head = b.text; pic = undefined; continue; }
+    if (b.k === 'img' && !pic && b.src.startsWith('https://')) pic = b.src;
     const t = blockText(b).trim();
     if (t) buf.push(t);
   }
@@ -58,7 +62,7 @@ function itemChunk(i: CItem): WikiChunk {
   if (i.d) parts.push(i.d);
   if (i.mk?.length) parts.push(`Создаётся из: ${i.mk.map((x) => x.n).join(', ')}`);
   if (i.us?.length) parts.push(`Нужен для: ${i.us.map((x) => x.n).join(', ')}`);
-  return { title: i.n, where: 'Предметы', route: `items/${i.i}`, text: parts.join('. ') };
+  return { title: i.n, where: 'Предметы', route: `items/${i.i}`, text: parts.join('. '), ...(i.img ? { img: img(i.img) } : {}) };
 }
 
 function vehicleChunk(v: CVehicle): WikiChunk {
@@ -75,7 +79,7 @@ function vehicleChunk(v: CVehicle): WikiChunk {
   if (v.el) parts.push('Электромобиль');
   if (v.td) parts.push('Только тест-драйв');
   parts.push(v.src === 'GTA' ? 'Машина из GTA' : 'Добавлена проектом');
-  return { title: v.n, where: 'Транспорт', route: `vehicles/${v.i}`, text: parts.join('. ') };
+  return { title: v.n, where: 'Транспорт', route: `vehicles/${v.i}`, text: parts.join('. '), ...(v.img ? { img: img(v.img) } : {}) };
 }
 
 /** Строка каталога: название, описание и все понятные поля (у каждого каталога свои) */
@@ -107,7 +111,7 @@ function rowChunk(kind: string, name: string, cats: Record<string, string>, r: R
   if (r.item?.name) add('Выдаётся в предмете', r.item.name);
   if (r.unavailable) parts.push('Сейчас недоступно');
   if (Array.isArray(r.ingredients)) add('Ингредиенты', r.ingredients.map((w: Row) => `${w.name}${w.count ? ` ×${w.count}` : ''}`));
-  return { title: String(r.name), where: name, route: `catalog/${kind}/${r.id}`, text: parts.join('. ').slice(0, MAX) };
+  return { title: String(r.name), where: name, route: `catalog/${kind}/${r.id}`, text: parts.join('. ').slice(0, MAX), ...(typeof r.image === 'string' && r.image ? { img: img(r.image) } : {}) };
 }
 
 let cache: { key: string; list: Indexed[]; df: Map<string, number> } | null = null;
@@ -187,7 +191,7 @@ export function wikiChunks(q: string, articles: Article[], cat: WikiCatalog | nu
     const perArt = out.filter((x) => x.route === art).length;
     if (perArt >= 3) continue;
     if (size + c.text.length > budget && out.length) continue;
-    out.push({ title: c.title, where: c.where, route: c.route, text: c.text });
+    out.push({ title: c.title, where: c.where, route: c.route, text: c.text, ...(c.img ? { img: c.img } : {}) });
     size += c.text.length;
   }
   return out;

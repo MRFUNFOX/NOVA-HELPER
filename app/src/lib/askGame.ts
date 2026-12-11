@@ -5,7 +5,9 @@
  * Вопрос попадает и в историю помощника — его можно открыть потом в программе.
  */
 import { backend, type AskState } from './backend';
-import { ai, answerText, pieces, sourceLabel, type Turn } from './ai.svelte';
+import { ai, answerText, otherScope, pieces, sourceLabel, type Turn } from './ai.svelte';
+import type { Scope } from './aiExtras';
+import { gpsPath, type WikiChunk } from './wikiAi';
 import { app } from './state.svelte';
 import { track, used } from './stats';
 export { autoSeconds } from './askTime';
@@ -15,9 +17,16 @@ export function answerState(t: Turn): AskState {
   if (t.error) return { stage: 'error', error: t.error, q: t.q };
   const parts: { t: 'text' | 'bold'; v: string }[] = [];
   const refs: { num: string; doc: string }[] = [];
+  const wiki: WikiChunk[] = [];
   for (const p of pieces(answerText(t.a))) {
     if (p.t === 'ref') {
       if (p.kind !== 's') continue;
+      if (t.wiki) {
+        const w = t.wiki[p.n - 1];
+        if (w && !wiki.includes(w)) wiki.push(w);
+        if (w && !refs.some((r) => r.doc === w.title)) refs.push({ num: 'Вики', doc: w.title });
+        continue;
+      }
       const s = t.sources.find((x) => x.n === p.n);
       if (!s) continue;
       const l = sourceLabel(s);
@@ -37,6 +46,11 @@ export function answerState(t: Turn): AskState {
     const why = [...n.format.filter((f) => !f.ok).map((f) => f.label), ...n.issues].slice(0, 3).join('; ');
     parts.splice(0, parts.length, { t: 'bold', v: head }, ...(why ? [{ t: 'text' as const, v: ` ${why}` }] : []));
   }
+  if (t.scope === 'wiki') {
+    const pic = wiki.find((w) => w.img)?.img;
+    const gps = gpsPath(t.a, ...wiki.map((w) => w.text));
+    return { stage: 'answer', q: t.q, parts, refs: refs.slice(0, 2), ...(pic ? { img: pic } : {}), ...(gps ? { gps } : {}) };
+  }
   return { stage: 'answer', q: t.q, parts, refs: refs.slice(0, 3) };
 }
 
@@ -54,7 +68,9 @@ async function run(q: string) {
   track('ask_game', {});
   used('Вопрос голосом в игре');
   used('ИИ-помощник');
-  const job = ai.ask(q);
+  // Голосом кнопку раздела не нажать — раздел угадываем по вопросу: «где устроиться» → вики, «это DM?» → правила
+  const scope: Scope = otherScope(q, ai.scope) ?? ai.scope;
+  const job = ai.ask(q, scope);
   // Ход ответа: разбирает ситуацию → отвечает → перепроверяет
   let step = 'plan';
   const watch = setInterval(() => {

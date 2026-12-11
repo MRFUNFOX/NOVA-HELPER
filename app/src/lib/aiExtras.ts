@@ -30,7 +30,7 @@ export interface HistItem {
   /** Ссылки ответа: номер [S n] → пункт */
   refs: { n: number; node: string }[];
   /** Ответ по вики: на какие кусочки вики ссылался ответ */
-  wiki?: { n: number; title: string; where: string; route: string }[];
+  wiki?: { n: number; title: string; where: string; route: string; img?: string }[];
   rating?: Rating;
   nick?: NickCheck;
 }
@@ -47,7 +47,7 @@ export function sanitizeHistory(raw: unknown): HistItem[] {
       id: h.id, at: h.at, q: h.q, a: h.a,
       scope: h.scope === 'laws' || h.scope === 'wiki' ? h.scope : 'project',
       refs: Array.isArray(h.refs) ? h.refs.filter((r) => r && typeof r.n === 'number' && typeof r.node === 'string') : [],
-      ...(Array.isArray(h.wiki) ? { wiki: h.wiki.filter((r) => r && typeof r.n === 'number' && typeof r.route === 'string' && typeof r.title === 'string').map((r) => ({ n: r.n, title: r.title, where: String(r.where ?? ''), route: r.route })) } : {}),
+      ...(Array.isArray(h.wiki) ? { wiki: h.wiki.filter((r) => r && typeof r.n === 'number' && typeof r.route === 'string' && typeof r.title === 'string').map((r) => ({ n: r.n, title: r.title, where: String(r.where ?? ''), route: r.route, ...(typeof r.img === 'string' && r.img.startsWith('https://') ? { img: r.img } : {}) })) } : {}),
       ...(h.rating === 'up' || h.rating === 'down' ? { rating: h.rating } : {}),
       ...(h.nick && typeof h.nick.nick === 'string' ? { nick: h.nick } : {}),
     });

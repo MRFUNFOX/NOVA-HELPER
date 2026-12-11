@@ -451,7 +451,7 @@ class Assistant {
     this.saveHistory(pushHistory(this.history, {
       id: t.id, at: t.at ?? Date.now(), q: t.q, a: answerText(t.a), scope: t.scope ?? 'project',
       refs: t.sources.filter((s) => used.has(s.n)).map((s) => ({ n: s.n, node: s.entry.node.id })),
-      ...(t.wiki ? { wiki: t.wiki.flatMap((c, i) => (used.has(i + 1) ? [{ n: i + 1, title: c.title, where: c.where, route: c.route }] : [])) } : {}),
+      ...(t.wiki ? { wiki: t.wiki.flatMap((c, i) => (used.has(i + 1) ? [{ n: i + 1, title: c.title, where: c.where, route: c.route, ...(c.img ? { img: c.img } : {}) }] : [])) } : {}),
       ...(t.rating ? { rating: t.rating } : {}), ...(t.nick ? { nick: $state.snapshot(t.nick) } : {}),
     }));
   }
@@ -460,7 +460,7 @@ class Assistant {
     const sources = h.refs.flatMap((r) => { const entry = app.index.byId.get(r.node); return entry ? [{ n: r.n, entry }] : []; });
     // Ответ по вики: восстанавливаем ссылки по номерам (текст кусочков не храним — только куда открыть)
     const w: WikiChunk[] | undefined = h.wiki ? [] : undefined;
-    for (const r of h.wiki ?? []) w![r.n - 1] = { title: r.title, where: r.where, route: r.route, text: '' };
+    for (const r of h.wiki ?? []) w![r.n - 1] = { title: r.title, where: r.where, route: r.route, text: '', ...(r.img ? { img: r.img } : {}) };
     this.turns = [{ id: h.id, q: h.q, a: h.a, sources, pending: false, scope: h.scope, at: h.at, rating: h.rating, nick: h.nick, fromHistory: true, ...(w ? { wiki: w } : {}) }];
   }
   forget(id: string) { this.saveHistory(this.history.filter((h) => h.id !== id)); }
