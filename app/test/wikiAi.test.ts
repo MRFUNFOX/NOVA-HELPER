@@ -48,3 +48,31 @@ describe('раздел для вопроса голосом', async () => {
     expect(voiceScope('По законам: что будет за угон', false)).toBe('project');
   });
 });
+
+describe('сленг и неточные слова', async () => {
+  const { slangWords, slangGame } = await import('../src/lib/wikiSlang');
+  const { voiceScope } = await import('../src/lib/ai.svelte');
+  it('переводит сленг в слова вики', () => {
+    expect(slangWords('сколько платят на лесорубке')).toMatch(/лесоруб/);
+    expect(slangWords('где купить броник')).toMatch(/бронежилеты/);
+    expect(slangWords('как поднять бабла')).toMatch(/заработок/);
+    expect(slangWords('какая зп у таксиста')).toMatch(/зарплата/);
+    expect(slangWords('где хату купить')).toMatch(/квартира/);
+    expect(slangWords('сколько стоит мотик')).toMatch(/мотоциклы/);
+    expect(slangWords('как вступить в фаму')).toMatch(/семья/);
+  });
+  it('голосом: игра — в вики, «можно ли» — в правила', () => {
+    expect(slangGame('сколько платят на лесорубке')).toBe(true);
+    expect(voiceScope('сколько платят на лесорубке', true)).toBe('wiki');
+    expect(voiceScope('где купить броник', true)).toBe('wiki');
+    expect(voiceScope('можно ли убить копа', true)).toBe('project');
+    expect(voiceScope('можно ли грабить в зелёной зоне', true)).toBe('project');
+  });
+  it('«лесорубка» находит статью «Лесоруб»', async () => {
+    const { wikiChunks } = await import('../src/lib/wikiAi');
+    const blocks = [{ k: 'h2', text: 'Оплата' }, { k: 'p', runs: [{ t: 'За брус платят $40.' }] }];
+    const arts = [{ id: 'l', title: 'Лесоруб', sectionName: 'Работы', lead: '', facts: [], blocks }, { id: 'e', title: 'Электрик', sectionName: 'Работы', lead: '', facts: [], blocks: [{ k: 'p', runs: [{ t: 'Чинить щитки.' }] }] }] as never;
+    expect(wikiChunks('лесорубка', arts, null, 7000, 12, )[0]?.title).toMatch(/Лесоруб/);
+    expect(wikiChunks('лесорубом устроиться', arts, null)[0]?.title).toMatch(/Лесоруб/);
+  });
+});

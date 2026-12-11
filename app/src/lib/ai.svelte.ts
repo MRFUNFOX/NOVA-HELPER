@@ -13,6 +13,7 @@ import { learn, type Note } from './learn.svelte';
 import { WORLD, WORLD_SHORT } from './world';
 import { EXAM, JUDGE, citesRef, examScore, staleRules, type ExamItem, type ExamResult, type Match } from './exam';
 import { HISTORY_KEY, nickFormat, nickIn, people, pushHistory, sanitizeHistory, type HistItem, type NickCheck, type Rating, type Scope } from './aiExtras';
+import { slangGame } from './wikiSlang';
 import { wikiChunks, type WikiChunk } from './wikiAi';
 import { wiki } from './wiki.svelte';
 import { catalog } from './catalog.svelte';
@@ -1061,7 +1062,8 @@ export function voiceScope(q: string, hasLaws: boolean): Scope {
   if (/по\s+правил|правил[ао]\s+проекта/.test(said)) return 'project';
   const law = LAWISH.test(q);
   const rule = RULEISH.test(q);
-  const game = WIKIISH.test(q) && !/штраф|наказ|бан\b|варн|деморган|jail|срок|статья/i.test(q);
+  const punish = /штраф|наказ|накаж|бан\b|варн|деморган|jail|срок|статья|можно ли|разрешен|запрещ|нарушени|за что|угнал|убил|ограбил|стрел|избил|украл|напал/i.test(q);
+  const game = (WIKIISH.test(q) || slangGame(q)) && !punish;
   if (rule) return 'project';
   if (law && hasLaws && !game) return 'laws';
   if (game) return 'wiki';
@@ -1072,7 +1074,7 @@ export function otherScope(q: string, scope: Scope): Scope | null {
   const law = LAWISH.test(q);
   const rule = RULEISH.test(q);
   // Наказания — это всегда правила или законы, даже если рядом «как получить»
-  const game = WIKIISH.test(q) && !/штраф|наказ|бан\b|варн|деморган|jail|срок|статья/i.test(q);
+  const game = (WIKIISH.test(q) || slangGame(q)) && !/штраф|наказ|накаж|бан\b|варн|деморган|jail|срок|статья|можно ли|разрешен|запрещ|нарушени|за что|угнал|убил|ограбил|стрел|избил|украл|напал/i.test(q);
   if (scope === 'wiki') return rule && !game ? 'project' : law && !game ? 'laws' : null;
   if (game && !rule && !law) return 'wiki';
   if (scope === 'project' && law && !rule) return 'laws';

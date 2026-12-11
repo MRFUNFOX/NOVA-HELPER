@@ -4,6 +4,7 @@
 import type { Article, Block, Run } from './wiki.svelte';
 import { img, kg, money, priceText, rar, type CItem, type CVehicle, type Row, type WikiCatalog } from './catalog.svelte';
 import { terms } from './search';
+import { slangWords } from './wikiSlang';
 
 /** Кусочек вики для ответа: заголовок, текст и куда открыть в программе */
 /** img — картинка к ответу: фото из этого раздела статьи, обложка статьи или картинка предмета/машины */
@@ -114,9 +115,9 @@ function rowChunk(kind: string, name: string, cats: Record<string, string>, r: R
   return { title: String(r.name), where: name, route: `catalog/${kind}/${r.id}`, text: parts.join('. ').slice(0, MAX), ...(typeof r.image === 'string' && r.image ? { img: img(r.image) } : {}) };
 }
 
-let cache: { key: string; list: Indexed[]; df: Map<string, number> } | null = null;
+let cache: { key: string; list: Indexed[]; df: Map<string, number>; vocab: string[] } | null = null;
 
-function build(articles: Article[], cat: WikiCatalog | null): { list: Indexed[]; df: Map<string, number> } {
+function build(articles: Article[], cat: WikiCatalog | null): { list: Indexed[]; df: Map<string, number>; vocab: string[] } {
   const raw: WikiChunk[] = articles.flatMap(articleChunks);
   if (cat) {
     // Одежда повторяется по полу и стилям с одинаковым названием — одна запись на название и раздел
@@ -135,10 +136,24 @@ function build(articles: Article[], cat: WikiCatalog | null): { list: Indexed[];
     // Имя — без подраздела: «Лесоруб › Оплата» тоже считается «Лесорубом»
     return { ...c, head, body, name: c.title.split(' › ')[0]!.toLowerCase().replace(/ё/g, 'е') };
   });
-  return { list, df };
+  // Слова из заголовков — для неточных слов в вопросе («лесорубка» → «лесоруб»)
+  const vocab = [...new Set(list.flatMap((c) => [...c.head]))].filter((t) => t.length >= 4);
+  return { list, df, vocab };
 }
 
-/** Как игроки говорят → как написано в вики */
+/** Похожие слова из заголовков вики: общее начало не короче 5 букв и разница в конце не больше 3 букв */
+function near(w: string, vocab: string[]): string[] {
+  const out: string[] = [];
+  for (const t of vocab) {
+    let i = 0;
+    while (i < w.length && i < t.length && w[i] === t[i]) i++;
+    if (i >= 5 && w.length - i <= 3 && t.length - i <= 3) out.push(t);
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
+/** Как игроки говорят → как написано в вики (основной список — wikiSlang.ts) */
 const SYN: [RegExp, string][] = [
   [/скрафт|крафтит|сделать|изготов/i, 'крафт рецепт ингредиенты'],
   [/тачк|машин|авто(?!бус)/i, 'транспорт'],
@@ -154,9 +169,12 @@ const SYN: [RegExp, string][] = [
 export function wikiChunks(q: string, articles: Article[], cat: WikiCatalog | null, budget = 7000, k = 12): WikiChunk[] {
   const key = `${articles.length}|${cat?.items.length ?? 0}|${cat?.vehicles.length ?? 0}`;
   if (cache?.key !== key) cache = { key, ...build(articles, cat) };
-  const { list, df } = cache;
-  const more = SYN.filter(([re]) => re.test(q)).map(([, w]) => w).join(' ');
-  const words = [...new Set(terms(`${q} ${more}`))].filter((w) => w.length > 1 || /\d/.test(w));
+  const { list, df, vocab } = cache;
+  const more = [...SYN.filter(([re]) => re.test(q)).map(([, w]) => w), slangWords(q)].join(' ');
+  const base = [...new Set(terms(`${q} ${more}`))].filter((w) => w.length > 1 || /\d/.test(w));
+  // Слова, которых в вики нет как есть, — ищем похожие по началу: «лесорубка», «лесорубом» → «лесоруб»
+  const fuzzy = base.filter((w) => w.length >= 5 && !df.has(w)).flatMap((w) => near(w, vocab));
+  const words = [...new Set([...base, ...fuzzy])];
   if (!words.length) return [];
   const n = list.length;
   const idf = (w: string) => Math.log(1 + n / (1 + (df.get(w) ?? 0)));
