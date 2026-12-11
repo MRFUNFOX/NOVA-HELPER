@@ -52,8 +52,6 @@
   const inSection = $derived(!id && !!section && !!wiki.sections.find((s) => s.id === section));
   const atHome = $derived(!id && !inSection);
   const lastRelease = $derived(catalog.data?.changelog[0]);
-  const popular = $derived((home?.popular ?? []).filter((p) => wiki.article(p.id)));
-  const HERO_BG = 'https://wiki.nova-rp.com/img/wiki/home/hero-bg.webp';
   const TILE_BG = 'https://wiki.nova-rp.com/img/wiki/resources/bg.png';
 
   // Шаг и картинки сразу после него — один пункт шкалы, как на сайте
@@ -190,22 +188,20 @@
 {/snippet}
 
 <div class="nw">
-  {#if !atHome || !wiki.db}
-    <header class="bar">
-      <button class="back" onclick={back} aria-label="Назад">
+  <header class="bar">
+      {#if !atHome}<button class="back" onclick={back} aria-label="Назад">
         <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" /></svg>
-      </button>
+      </button>{/if}
       <nav class="crumbs" aria-label="Где вы">
         <button onclick={() => open()}>Вики</button>
         {#if ref}<i>/</i>{#if entry}<button onclick={() => go(ref[0] === 'catalog' ? `catalog/${ref[1]}` : ref[0]!)}>{refTitle(ref[0] === 'catalog' ? ref[1]! : ref[0]!)}</button><i>/</i><span>{refName}</span>{:else}<span>{refTitle(ref[0] === 'catalog' ? ref[1] ?? '' : ref[0]!)}</span>{/if}
         {:else if sec}<i>/</i>{#if art}<button onclick={() => open(sec.id)}>{sec.name}</button><i>/</i><span>{art.title}</span>{:else}<span>{sec.name}</span>{/if}{/if}
       </nav>
-      <label class="search">
+      <label class="search" class:wide={atHome}>
         <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13.2 13.2 3.8 3.8" /></svg>
-        <input type="search" bind:value={query} placeholder="Поиск по вики" aria-label="Поиск по вики" />
+        <input type="search" bind:value={query} placeholder={atHome ? 'Найти: AK-47, лесоруб, Issi, семья…' : 'Поиск по вики'} aria-label="Поиск по вики" />
       </label>
-    </header>
-  {/if}
+  </header>
 
   <div class="scroll" bind:this={scroller}>
     {#if !wiki.db}
@@ -221,18 +217,6 @@
         {/if}
       </div>
     {:else if atHome}
-      <section class="hh">
-        <img class="hh-bg" src={HERO_BG} alt="" decoding="async" />
-        <h1 class="hh-t">WIKI <span>NOVARP</span></h1>
-        <p class="hh-l">Гайды и ответы на вопросы — прямо в игре</p>
-        <label class="hh-s">
-          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13.2 13.2 3.8 3.8" /></svg>
-          <input type="search" bind:value={query} placeholder="Найти статью: «лесоруб», «права», «семья»…" aria-label="Поиск по вики" />
-        </label>
-        {#if popular.length}
-          <p class="pop"><span>Популярное:</span>{#each popular as p (p.id)}<button onclick={() => go(p.id)}>{p.title}</button>{/each}</p>
-        {/if}
-      </section>
       {#if searching}
         {@render results()}
       {:else}
@@ -351,6 +335,7 @@
   .crumbs i { font-style: normal; opacity: 0.5; }
   .crumbs span { color: #fff; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
   .search { flex-shrink: 0; width: 230px; height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 999px; background: var(--w-muted); color: var(--w-mf); }
+  .search.wide { flex: 1; max-width: 520px; margin-left: auto; }
   .search:focus-within { box-shadow: inset 0 0 0 1.5px var(--w-y); }
   .search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: #fff; font: inherit; font-size: 13.5px; }
 
@@ -459,20 +444,6 @@
 
   /* Главная — как на wiki.nova-rp.com */
   .scroll { container-type: inline-size; }
-  .hh { position: relative; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; padding: 34px 16px 26px; text-align: center; border-radius: 24px; overflow: hidden; }
-  .hh-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.28; pointer-events: none; -webkit-mask-image: linear-gradient(180deg, #000 40%, transparent); mask-image: linear-gradient(180deg, #000 40%, transparent); }
-  .hh > :not(.hh-bg) { position: relative; }
-  .hh-t { margin: 0; font-family: var(--w-display); font-weight: 800; font-size: clamp(34px, 7cqi, 58px); letter-spacing: 0.04em; line-height: 1; }
-  .hh-t span { color: var(--w-y); }
-  .hh-l { margin: 12px 0 0; color: rgba(255, 255, 255, 0.8); font-size: 15.5px; }
-  .hh-s { width: 100%; max-width: 560px; height: 50px; margin-top: 22px; display: flex; align-items: center; gap: 12px; padding: 0 18px; border-radius: 999px; background: rgba(31, 31, 31, 0.92); color: var(--w-mf); text-align: left; }
-  .hh-s:focus-within { box-shadow: inset 0 0 0 1.5px var(--w-y); }
-  .hh-s input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: #fff; font: inherit; font-size: 14.5px; }
-  .pop { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 0; margin: 14px 0 0; font-size: 12.5px; }
-  .pop span { color: var(--w-mf); margin-right: 8px; }
-  .pop button { border: 0; background: none; padding: 0 8px; font-weight: 500; transition: color 0.2s; }
-  .pop button + button { border-left: 1px solid rgba(255, 255, 255, 0.15); }
-  .pop button:hover { color: var(--w-y); }
   .chip { display: inline-flex; align-items: center; max-width: 100%; overflow: hidden; border-radius: 999px; background: #1f1f1f; padding: 6px 10px; color: rgba(255, 255, 255, 0.7); font-size: 11.5px; font-weight: 500; line-height: 1; white-space: nowrap; text-overflow: ellipsis; }
   .chip.more { flex-shrink: 0; background: var(--w-y); color: var(--w-yf); font-weight: 700; }
   .arr { position: absolute; z-index: 2; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.8); transition: background-color 0.2s, color 0.2s; }

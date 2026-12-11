@@ -16,9 +16,12 @@
   let sort = $state('default');
   let limit = $state(60);
   let sentinel: HTMLElement | undefined = $state();
+  let open = $state(false);
+  const active = $derived([cat, rarity, gender, styled, showroom].filter(Boolean).length);
+  const clear = () => { cat = ''; rarity = ''; gender = ''; styled = false; showroom = false; };
 
   // Новый раздел — фильтры с нуля
-  $effect(() => { void kind; q = ''; cat = ''; rarity = ''; gender = ''; styled = false; showroom = false; sort = 'default'; limit = 60; });
+  $effect(() => { void kind; open = false; q = ''; cat = ''; rarity = ''; gender = ''; styled = false; showroom = false; sort = 'default'; limit = 60; });
 
   const d = $derived(catalog.data);
   const kindData = $derived(kind !== 'items' && kind !== 'vehicles' ? d?.catalogs[kind] : undefined);
@@ -106,8 +109,58 @@
 
 <div class="head">
   <h1>{title}</h1>
-  <label class="sort">Сортировка:
-    <select bind:value={sort}>
+  <span class="cnt">{cards.length.toLocaleString('ru-RU')} {plural(cards.length)}</span>
+</div>
+
+<div class="bar">
+  <div class="fwrap">
+    <button class="fbtn" class:on={open || active} aria-expanded={open} onclick={() => (open = !open)}>
+      <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5h14M6 10h8M8.5 15h3" /></svg>
+      Фильтры{#if active}<em>{active}</em>{/if}
+      <svg class="chev" class:up={open} width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5 6 7.5l3-3" /></svg>
+    </button>
+    {#if open}
+      <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+      <div class="shade" onclick={() => (open = false)}></div>
+      <div class="pop" role="dialog" aria-label="Фильтры" tabindex="-1" onkeydown={(e) => e.key === 'Escape' && (open = false)}>
+        <p class="fl">{kind === 'vehicles' ? 'Тип' : 'Категории'}</p>
+        <div class="opts">
+          <button class:on={!cat} onclick={() => (cat = '')}>{kind === 'items' ? 'Все предметы' : 'Все'}</button>
+          {#each cats as c, i (i)}
+            {#if c.head}<span class="grp">{c.name}</span>
+            {:else}<button class:on={cat === c.id} onclick={() => (cat = c.id)}>{c.name}<em>{c.n}</em></button>{/if}
+          {/each}
+        </div>
+        {#if kind === 'items'}
+          <p class="fl">Редкость</p>
+          <div class="chips">
+            {#each ['Обычный', 'Редкий', 'Гоночный', 'Элитный', 'Легендарный'] as r (r)}
+              <button class:on={rarity === r} onclick={() => (rarity = rarity === r ? '' : r)}><i style:background={RARITY[r]}></i>{r}</button>
+            {/each}
+          </div>
+          <p class="fl">Пол</p>
+          <div class="chips">
+            <button class:on={!gender} onclick={() => (gender = '')}>Все</button>
+            <button class:on={gender === 'м'} onclick={() => (gender = 'м')}>Мужской</button>
+            <button class:on={gender === 'ж'} onclick={() => (gender = 'ж')}>Женский</button>
+          </div>
+          <label class="tog"><input type="checkbox" bind:checked={styled} />Только со стилями</label>
+        {:else if kind === 'vehicles'}
+          <label class="tog"><input type="checkbox" bind:checked={showroom} />Только в автосалоне</label>
+        {/if}
+        <div class="pf">
+          <button class="reset" disabled={!active} onclick={clear}>Сбросить</button>
+          <button class="done" onclick={() => (open = false)}>Показать {cards.length.toLocaleString('ru-RU')}</button>
+        </div>
+      </div>
+    {/if}
+  </div>
+  <label class="find">
+    <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13.2 13.2 3.8 3.8" /></svg>
+    <input type="search" bind:value={q} placeholder="Поиск по названию" aria-label="Поиск по названию" />
+  </label>
+  <label class="sort">
+    <select bind:value={sort} aria-label="Сортировка">
       <option value="default">По умолчанию</option>
       <option value="name">По названию</option>
       {#if kind === 'items'}<option value="weight">Тяжелее</option>{/if}
@@ -116,94 +169,77 @@
   </label>
 </div>
 
-<div class="layout">
-  <aside class="filters" aria-label="Фильтры">
-    <p class="fh">Фильтры{#if cat || rarity || gender || styled || showroom || q}<button class="reset" onclick={() => { cat = ''; rarity = ''; gender = ''; styled = false; showroom = false; q = ''; }}>Сбросить</button>{/if}</p>
-    <label class="find">
-      <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13.2 13.2 3.8 3.8" /></svg>
-      <input type="search" bind:value={q} placeholder="Поиск по названию" aria-label="Поиск по названию" />
-    </label>
-    <p class="fl">{kind === 'vehicles' ? 'Тип' : 'Категории'}</p>
-    <div class="opts">
-      <button class:on={!cat} onclick={() => (cat = '')}>{kind === 'items' ? 'Все предметы' : 'Все'}</button>
-      {#each cats as c, i (i)}
-        {#if c.head}<span class="grp">{c.name}</span>
-        {:else}<button class:on={cat === c.id} onclick={() => (cat = c.id)}>{c.name}<em>{c.n}</em></button>{/if}
-      {/each}
-    </div>
-    {#if kind === 'items'}
-      <p class="fl">Редкость</p>
-      <div class="chips">
-        {#each ['Обычный', 'Редкий', 'Гоночный', 'Элитный', 'Легендарный'] as r (r)}
-          <button class:on={rarity === r} onclick={() => (rarity = rarity === r ? '' : r)}><i style:background={RARITY[r]}></i>{r}</button>
-        {/each}
-      </div>
-      <p class="fl">Пол</p>
-      <div class="chips">
-        <button class:on={!gender} onclick={() => (gender = '')}>Все</button>
-        <button class:on={gender === 'м'} onclick={() => (gender = 'м')}>Мужской</button>
-        <button class:on={gender === 'ж'} onclick={() => (gender = 'ж')}>Женский</button>
-      </div>
-      <label class="tog"><input type="checkbox" bind:checked={styled} />Только со стилями</label>
-    {:else if kind === 'vehicles'}
-      <label class="tog"><input type="checkbox" bind:checked={showroom} />Только в автосалоне</label>
-    {/if}
-  </aside>
-
-  <div class="res">
-    <p class="cnt">{cards.length.toLocaleString('ru-RU')} {plural(cards.length)}</p>
-    {#if !cards.length}
-      <p class="empty">Ничего не нашлось. Попробуйте другое слово или сбросьте фильтры.</p>
-    {/if}
-    <div class="grid" class:wide={kind === 'vehicles' || kind === 'tuning'}>
-      {#each shown as c (c.route)}
-        <button class="card" onclick={() => go(c.route)}>
-          <span class="media">
-            {#if c.accent}<span class="acc" style:background={c.accent}></span>{/if}
-            {#if c.flag}<span class="flag">{c.flag}</span>{/if}
-            {#if c.image}<img src={c.image} alt="" loading="lazy" decoding="async" />
-            {:else if c.icon === 'cup'}<svg class="ph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8" /></svg>
-            {:else}<svg class="ph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z" /></svg>{/if}
-          </span>
-          <b>{c.name}</b>
-          {#if c.sub}<small>{c.sub}</small>{/if}
-          {#if c.pills.length}
-            <span class="pills">{#each c.pills as p, i (i)}<span class:y={p.y}>{#if p.dot}<i style:background={p.dot}></i>{/if}{p.t}</span>{/each}</span>
-          {/if}
-        </button>
-      {/each}
-    </div>
-    {#if limit < cards.length}<div class="more" bind:this={sentinel}>Загружаем ещё…</div>{/if}
+{#if active}
+  <div class="on-list">
+    {#if cat}<button onclick={() => (cat = '')}>{cats.find((c) => c.id === cat)?.name ?? cat}<span aria-hidden="true">×</span></button>{/if}
+    {#if rarity}<button onclick={() => (rarity = '')}><i style:background={RARITY[rarity]}></i>{rarity}<span aria-hidden="true">×</span></button>{/if}
+    {#if gender}<button onclick={() => (gender = '')}>{gender === 'м' ? 'Мужской' : 'Женский'}<span aria-hidden="true">×</span></button>{/if}
+    {#if styled}<button onclick={() => (styled = false)}>Со стилями<span aria-hidden="true">×</span></button>{/if}
+    {#if showroom}<button onclick={() => (showroom = false)}>В автосалоне<span aria-hidden="true">×</span></button>{/if}
   </div>
+{/if}
+
+{#if !cards.length}
+  <p class="empty">Ничего не нашлось. Попробуйте другое слово или сбросьте фильтры.</p>
+{/if}
+<div class="grid" class:wide={kind === 'vehicles' || kind === 'tuning'}>
+  {#each shown as c (c.route)}
+    <button class="card" onclick={() => go(c.route)}>
+      <span class="media">
+        {#if c.accent}<span class="acc" style:background={c.accent}></span>{/if}
+        {#if c.flag}<span class="flag">{c.flag}</span>{/if}
+        {#if c.image}<img src={c.image} alt="" loading="lazy" decoding="async" />
+        {:else if c.icon === 'cup'}<svg class="ph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8" /></svg>
+        {:else}<svg class="ph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z" /></svg>{/if}
+      </span>
+      <b>{c.name}</b>
+      {#if c.sub}<small>{c.sub}</small>{/if}
+      {#if c.pills.length}
+        <span class="pills">{#each c.pills as p, i (i)}<span class:y={p.y}>{#if p.dot}<i style:background={p.dot}></i>{/if}{p.t}</span>{/each}</span>
+      {/if}
+    </button>
+  {/each}
 </div>
+{#if limit < cards.length}<div class="more" bind:this={sentinel}>Загружаем ещё…</div>{/if}
 
 <style>
-  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 4px 4px 0; }
-  h1 { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.1; }
-  .sort { display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px; border-radius: 12px; background: var(--w-card); border: 1px solid var(--w-line); color: var(--w-mf); font-size: 12.5px; }
-  .sort select { border: 0; outline: none; background: transparent; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
-  .sort option { background: #1a1a1a; }
-  .layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px; align-items: start; }
-  .filters { position: sticky; top: 0; display: flex; flex-direction: column; gap: 6px; padding: 14px 12px; border-radius: 20px; background: var(--w-card); }
-  .fh { display: flex; align-items: center; justify-content: space-between; margin: 0 0 4px; font-size: 15px; font-weight: 650; }
-  .reset { border: 0; background: none; padding: 0; color: var(--w-y); font-size: 12px; font-weight: 600; }
-  .find { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 999px; background: var(--w-muted); color: var(--w-mf); }
-  .find input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: #fff; font: inherit; font-size: 12.5px; }
-  .fl { margin: 10px 0 2px; font-size: 13px; font-weight: 650; }
-  .opts { display: flex; flex-direction: column; gap: 1px; }
-  .opts button { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 32px; padding: 5px 8px; border: 0; border-radius: 8px; background: none; color: rgba(255, 255, 255, 0.78); font-size: 12.5px; text-align: left; }
+  .head { display: flex; align-items: baseline; gap: 12px; margin: 4px 4px 0; }
+  h1 { margin: 0; font-size: 26px; font-weight: 700; line-height: 1.1; }
+  .cnt { color: var(--w-mf); font-size: 12.5px; }
+  .bar { position: relative; z-index: 5; display: flex; gap: 8px; align-items: center; }
+  .fwrap { position: relative; }
+  .fbtn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border: 1px solid var(--w-line); border-radius: 999px; background: var(--w-card); color: #fff; font-size: 13px; font-weight: 600; }
+  .fbtn.on { border-color: color-mix(in srgb, var(--w-y) 55%, transparent); color: var(--w-y); }
+  .fbtn em { font-style: normal; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--w-y); color: var(--w-yf); font-size: 11px; font-weight: 800; display: grid; place-items: center; }
+  .chev { transition: transform 0.15s; } .chev.up { transform: rotate(180deg); }
+  .shade { position: fixed; inset: 0; z-index: 1; }
+  .pop { position: absolute; top: calc(100% + 8px); left: 0; z-index: 2; width: min(520px, calc(100cqi - 8px)); max-height: min(70vh, 520px); overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 20px; background: #161616; border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55); }
+  .fl { margin: 6px 2px 2px; font-size: 13px; font-weight: 650; }
+  .fl:first-child { margin-top: 0; }
+  .opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 6px; }
+  .opts button { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 32px; padding: 5px 9px; border: 0; border-radius: 8px; background: none; color: rgba(255, 255, 255, 0.8); font-size: 12.5px; text-align: left; }
   .opts button:hover { background: rgba(255, 255, 255, 0.05); }
   .opts button.on { background: color-mix(in srgb, var(--w-y) 12%, transparent); color: var(--w-y); font-weight: 600; }
   .opts em { font-style: normal; color: var(--w-mf); font-size: 11px; }
-  .grp { margin: 8px 8px 2px; color: var(--w-mf); font-size: 11px; font-weight: 600; }
+  .grp { grid-column: 1 / -1; margin: 6px 9px 0; color: var(--w-mf); font-size: 11px; font-weight: 600; }
   .chips { display: flex; flex-wrap: wrap; gap: 5px; }
-  .chips button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--w-line); border-radius: 999px; background: var(--w-muted); padding: 5px 10px; color: rgba(255, 255, 255, 0.8); font-size: 11.5px; }
+  .chips button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--w-line); border-radius: 999px; background: var(--w-muted); padding: 6px 11px; color: rgba(255, 255, 255, 0.8); font-size: 12px; }
   .chips button.on { border-color: var(--w-y); color: var(--w-y); }
-  .chips i, .pills i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
-  .tog { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; color: rgba(255, 255, 255, 0.85); cursor: pointer; }
+  .chips i, .pills i, .on-list i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .tog { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12.5px; color: rgba(255, 255, 255, 0.85); cursor: pointer; }
   .tog input { accent-color: var(--w-y); width: 16px; height: 16px; }
-  .res { min-width: 0; }
-  .cnt { margin: 0 4px 8px; color: var(--w-mf); font-size: 12px; }
+  .pf { position: sticky; bottom: -14px; display: flex; justify-content: space-between; gap: 8px; margin: 8px -14px -14px; padding: 12px 14px; background: #161616; border-top: 1px solid var(--w-line); }
+  .reset { border: 0; background: none; color: var(--w-y); font-weight: 600; font-size: 13px; }
+  .reset:disabled { color: var(--w-mf); cursor: default; }
+  .done { height: 38px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--w-y); color: var(--w-yf); font-weight: 700; font-size: 13px; }
+  .find { flex: 1; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 999px; background: var(--w-card); border: 1px solid var(--w-line); color: var(--w-mf); }
+  .find input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: #fff; font: inherit; font-size: 13px; }
+  .sort { display: flex; align-items: center; height: 40px; padding: 0 12px; border-radius: 999px; background: var(--w-card); border: 1px solid var(--w-line); }
+  .sort select { border: 0; outline: none; background: transparent; color: #fff; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .sort option { background: #1a1a1a; }
+  .on-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -2px; }
+  .on-list button { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--w-y) 12%, transparent); color: var(--w-y); padding: 5px 8px 5px 11px; font-size: 12px; font-weight: 600; }
+  .on-list span { font-size: 14px; line-height: 1; opacity: 0.8; }
   .empty { margin: 30px 4px; color: var(--w-mf); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
   .grid.wide { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
@@ -222,5 +258,4 @@
   .pills span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; background: var(--w-muted); padding: 4px 9px; color: rgba(255, 255, 255, 0.85); font-size: 11px; font-weight: 600; }
   .pills span.y { color: var(--w-y); }
   .more { padding: 18px; text-align: center; color: var(--w-mf); font-size: 12px; }
-  @container (max-width: 640px) { .layout { grid-template-columns: 1fr; } .filters { position: static; } }
 </style>

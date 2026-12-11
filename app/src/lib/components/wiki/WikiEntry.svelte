@@ -16,6 +16,8 @@
     alt?: { label: string; images: string[] }[];
     more: { title: string; route: string; cards: { route: string; name: string; image: string; sub: string }[] };
     site: string;
+    /** Машины: крупная картинка во всю ширину, главные цифры прямо на ней */
+    wide?: Stat[];
   }
 
   let style = $state(0);
@@ -57,18 +59,20 @@
       if (!c) return null;
       const kits = (d.catalogs.tuning?.rows ?? []).filter((r) => r.vehicle?.id === c.i);
       const same = d.vehicles.filter((x) => x.t === c.t && x.i !== c.i);
-      return {
-        name: c.n, images: [img(c.img)],
-        chips: [{ t: c.m }, ...(c.cl ? [{ t: c.cl, dot: c.cl === 'Премиум' ? RARITY.Легендарный : c.cl === 'Спорт' ? RARITY.Гоночный : '#3b82f6' }] : []), ...(c.t ? [{ t: c.t }] : []), ...(c.show ? [{ t: 'В автосалоне', y: true }] : []), ...(c.el ? [{ t: 'Электро' }] : []), ...(c.td ? [{ t: 'Только тест-драйв' }] : [])],
-        stats: [
+      const all: Stat[] = [
           ...(c.p ? [{ k: c.show ? 'Цена в автосалоне' : 'Цена', v: money(c.p), icon: 'shop' }] : []),
           ...(c.rent ? [{ k: 'Аренда', v: money(c.rent), icon: 'key' }] : []),
           ...(c.tank ? [{ k: 'Бак', v: `${c.tank} л`, icon: 'fuel' }] : []),
-          ...(c.cons ? [{ k: 'Расход', v: String(c.cons), icon: 'gauge' }] : []),
           ...(c.trunk ? [{ k: 'Багажник', v: `${c.trunk} сл.`, icon: 'box' }] : []),
+          ...(c.cons ? [{ k: 'Расход', v: String(c.cons), icon: 'gauge' }] : []),
           ...(c.kg ? [{ k: 'Грузоподъёмность', v: `${c.kg} кг`, icon: 'weight' }] : []),
           { k: 'Откуда', v: c.src === 'GTA' ? 'Машина из GTA' : 'Добавлена проектом', icon: 'hash' },
-        ],
+        ];
+      return {
+        wide: all.slice(0, 4),
+        name: c.n, images: [img(c.img)],
+        chips: [{ t: c.m }, ...(c.cl ? [{ t: c.cl, dot: c.cl === 'Премиум' ? RARITY.Легендарный : c.cl === 'Спорт' ? RARITY.Гоночный : '#3b82f6' }] : []), ...(c.t ? [{ t: c.t }] : []), ...(c.show ? [{ t: 'В автосалоне', y: true }] : []), ...(c.el ? [{ t: 'Электро' }] : []), ...(c.td ? [{ t: 'Только тест-драйв' }] : [])],
+        stats: all.slice(4),
         lists: [
           ...(c.wheels ? [{ title: 'Уникальный тюнинг', refs: [{ route: 'catalog/tuning', name: 'Уникальные диски', sub: `${c.wheels} вариантов подходят к этой машине` }] }] : []),
           ...(kits.length ? [{ title: 'Детали только для этой машины', refs: kits.map((r) => ({ route: `catalog/tuning/${r.id}`, name: r.name, image: img(r.image), sub: [r.part, priceText(r.price)].filter(Boolean).join(' · ') })) }] : []),
@@ -166,6 +170,29 @@
 {#if !v}
   <p class="miss">Такой записи нет в справочнике. Возможно, её убрали с сайта.</p>
 {:else}
+  {#if v.wide}
+  <section class="vh">
+    <div class="vimg">
+      {#if cur}<img src={cur} alt={v.name} decoding="async" />{/if}
+      <div class="vtop">
+        <h1>{v.name}</h1>
+        <p class="chips">{#each v.chips as c, i (i)}<span class:y={c.y}>{#if c.dot}<i style:background={c.dot}></i>{/if}{c.t}</span>{/each}</p>
+      </div>
+      <div class="vstats">
+        {#each v.wide as s (s.k)}<div><small>{s.k}</small><b>{s.v}</b></div>{/each}
+      </div>
+    </div>
+    <div class="vrest">
+      {#each v.stats as s (s.k)}
+        <div class="row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={ICON[s.icon] ?? ICON.dot} /></svg><span>{s.k}</span><b>{s.v}</b></div>
+      {/each}
+      <button class="pill" onclick={() => backend.openUrl(v.site)}>
+        <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4h5v5M16 4l-7 7M14 11.5V15a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3.5" /></svg>
+        На сайте
+      </button>
+    </div>
+  </section>
+  {:else}
   <section class="hero">
     <div class="gal">
       <div class="big">
@@ -201,6 +228,7 @@
       </button>
     </div>
   </section>
+  {/if}
 
   {#each v.lists as l (l.title)}
     <h2>{l.title}</h2>
@@ -236,6 +264,20 @@
 
 <style>
   .miss { margin: 40px 4px; color: var(--w-mf); }
+  .vh { flex-shrink: 0; display: flex; flex-direction: column; gap: 10px; }
+  .vimg { position: relative; aspect-ratio: 16 / 9; max-height: 480px; border-radius: 24px; overflow: hidden; background: radial-gradient(120% 90% at 50% 45%, #262626 0%, #141414 55%, #0d0d0d 100%); }
+  .vimg img { position: absolute; inset: 8% 6% 22%; width: 88%; height: 70%; object-fit: contain; filter: drop-shadow(0 24px 30px rgba(0, 0, 0, 0.6)); }
+  .vtop { position: absolute; top: 0; left: 0; right: 0; padding: 20px 22px 40px; display: flex; flex-direction: column; gap: 8px; background: linear-gradient(180deg, rgba(10, 10, 10, 0.75), transparent); }
+  .vtop h1 { margin: 0; font-size: 28px; font-weight: 800; line-height: 1.1; }
+  .vtop .chips span { background: rgba(20, 20, 20, 0.7); }
+  .vstats { position: absolute; left: 14px; right: 14px; bottom: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+  .vstats div { padding: 10px 14px; border-radius: 16px; background: rgba(18, 18, 18, 0.78); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.06); }
+  .vstats small { display: block; color: var(--w-mf); font-size: 11.5px; }
+  .vstats b { display: block; margin-top: 2px; font-size: 17px; font-weight: 700; white-space: nowrap; }
+  .vstats div:first-child b { color: var(--w-y); }
+  .vrest { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; align-items: center; }
+  .vrest .pill { justify-self: start; }
+
   .hero { flex-shrink: 0; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 22px; padding: 20px; border-radius: 24px; background: var(--w-card); }
   @container (max-width: 640px) { .hero { grid-template-columns: 1fr; } }
   .gal { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
