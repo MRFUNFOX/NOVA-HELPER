@@ -2,7 +2,7 @@
   // Список справочника как на wiki.nova-rp.com: фильтры слева, сетка карточек справа.
   // Один компонент на предметы, транспорт и 8 каталогов — у каждого свои фильтры и плашки на карточке.
   import { skillIcon } from './skillIcons';
-  import { catalog, crop, img, kg, money, priceText, rar, RARITY, type Row } from '../../catalog.svelte';
+  import { catalog, crop, img, lost, missing, kg, money, priceText, rar, RARITY, type Row } from '../../catalog.svelte';
 
   let { kind, go }: { kind: string; go: (route: string) => void } = $props();
 
@@ -72,7 +72,7 @@
       return list.map((v) => ({
         route: `vehicles/${v.i}`, name: v.n, sub: v.m, image: img(v.img), box: crop(v.bb), cover: false, flag: v.show ? 'В автосалоне' : undefined,
         accent: v.cl === 'Премиум' ? RARITY.Легендарный : v.cl === 'Спорт' ? RARITY.Гоночный : undefined,
-        pills: v.p ? [{ t: money(v.p), y: true }] : [],
+        pills: v.p ? [{ t: money(v.p), y: true }] : [{ t: 'Не продаётся' }],
       }));
     }
     let rows = (kindData?.rows ?? []).filter((r) => (!cat || String(r.category) === cat) && ok(String(r.name ?? ''), String(r.id), String(r.description ?? '')));
@@ -189,7 +189,8 @@
       <span class="media" class:flagged={c.flag}>
         {#if c.accent}<span class="acc" style:background={c.accent}></span>{/if}
         {#if c.flag}<span class="flag">{c.flag}</span>{/if}
-        {#if c.image}<img src={c.image} alt="" loading="lazy" decoding="async" class:box={c.box} style:object-view-box={c.box} />
+        {#if c.image && !missing[c.image]}<img src={c.image} alt="" loading="lazy" decoding="async" class:box={c.box} style:object-view-box={c.box} onerror={() => lost(c.image)} />
+        {:else if c.image}<svg class="ph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Картинки нет на сайте"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M3 15l5-5 5 5 3-3 5 5M3 3l18 18" /></svg>
         {:else if c.svg}<svg class="ph sk" viewBox="0 0 24 24" aria-hidden="true">{@html c.svg}</svg>
         {:else if c.icon === 'cup'}<svg class="ph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8" /></svg>
         {:else}<svg class="ph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z" /></svg>{/if}

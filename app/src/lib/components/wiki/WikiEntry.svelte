@@ -3,7 +3,7 @@
   // листаются стрелками и кружками), справа название, плашки и строки характеристик. Ниже — крафт,
   // тюнинг, награды и «Ещё в разделе».
   import { skillIcon } from './skillIcons';
-  import { catalog, crop, img, kg, money, priceText, rar, RARITY, type CRef, type Row } from '../../catalog.svelte';
+  import { catalog, crop, img, lost, missing, kg, money, priceText, rar, RARITY, type CRef, type Row } from '../../catalog.svelte';
   import { backend } from '../../backend';
 
   let { route, go }: { route: string; go: (route: string) => void } = $props();
@@ -67,12 +67,15 @@
           ...(c.trunk ? [{ k: 'Багажник', v: `${c.trunk} сл.`, icon: 'box' }] : []),
           ...(c.cons ? [{ k: 'Расход', v: String(c.cons), icon: 'gauge' }] : []),
           ...(c.kg ? [{ k: 'Грузоподъёмность', v: `${c.kg} кг`, icon: 'weight' }] : []),
+          ...(c.cnt ? [{ k: 'Количество', v: c.cnt.toLocaleString('ru-RU'), icon: 'layers' }] : []),
           { k: 'Откуда', v: c.src === 'GTA' ? 'Машина из GTA' : 'Добавлена проектом', icon: 'hash' },
         ];
       return {
-        wide: all.slice(0, 4),
+        wide: all.length > 1 ? all.slice(0, 4) : [],
+        // Как на сайте: без цены — «Не продаётся», без данных — «Пока информации нет»
+        ...(all.length > 1 ? {} : { desc: 'Пока информации нет.' }),
         name: c.n, images: [img(c.img)], box: crop(c.bb),
-        chips: [{ t: c.m }, ...(c.cl ? [{ t: c.cl, dot: c.cl === 'Премиум' ? RARITY.Легендарный : c.cl === 'Спорт' ? RARITY.Гоночный : '#3b82f6' }] : []), ...(c.t ? [{ t: c.t }] : []), ...(c.show ? [{ t: 'В автосалоне', y: true }] : []), ...(c.el ? [{ t: 'Электро' }] : []), ...(c.td ? [{ t: 'Только тест-драйв' }] : [])],
+        chips: [{ t: c.m }, ...(c.cl ? [{ t: c.cl, dot: c.cl === 'Премиум' ? RARITY.Легендарный : c.cl === 'Спорт' ? RARITY.Гоночный : '#3b82f6' }] : []), ...(c.t ? [{ t: c.t }] : []), ...(c.show ? [{ t: 'В автосалоне', y: true }] : []), ...(c.p ? [] : [{ t: 'Не продаётся' }]), ...(c.el ? [{ t: 'Электро' }] : []), ...(c.td ? [{ t: 'Только тест-драйв' }] : [])],
         stats: all.slice(4),
         lists: [
           ...(c.wheels ? [{ title: 'Уникальный тюнинг', refs: [{ route: 'catalog/tuning', name: 'Уникальные диски', sub: `${c.wheels} вариантов подходят к этой машине` }] }] : []),
@@ -174,13 +177,14 @@
   {#if v.wide}
   <section class="vh">
     <div class="vimg">
-      {#if cur}<img src={cur} alt={v.name} decoding="async" style:object-view-box={v.box} />{/if}
+      {#if cur && !missing[cur]}<img src={cur} alt={v.name} decoding="async" style:object-view-box={v.box} onerror={() => lost(cur)} />{/if}
       <div class="vtop">
         <h1>{v.name}</h1>
         <p class="chips">{#each v.chips as c, i (i)}<span class:y={c.y}>{#if c.dot}<i style:background={c.dot}></i>{/if}{c.t}</span>{/each}</p>
       </div>
       <div class="vstats">
         {#each v.wide as s (s.k)}<div><small>{s.k}</small><b>{s.v}</b></div>{/each}
+        {#if !v.wide.length && v.desc}<div><small>Цены и характеристики</small><b>{v.desc}</b></div>{/if}
       </div>
     </div>
     <div class="vrest">
@@ -198,7 +202,7 @@
     <div class="gal">
       <div class="big">
         {#if pics.length > 1}<span class="flag">Стиль {style + 1} из {pics.length}</span>{/if}
-        {#if cur}<img src={cur} alt={v.name} decoding="async" />
+        {#if cur && !missing[cur]}<img src={cur} alt={v.name} decoding="async" onerror={() => lost(cur)} />
         {:else if parts[1] === 'skills' && skillIcon(parts[2])}<svg class="noimg sk" viewBox="0 0 24 24" aria-hidden="true">{@html skillIcon(parts[2])}</svg>
         {:else}<svg class="noimg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={parts[1] === 'achievements' ? 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8' : 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z'} /></svg>{/if}
         {#if pics.length > 1}
@@ -237,7 +241,7 @@
     <div class="refs">
       {#each l.refs as r, i (i)}
         <button class="ref" disabled={!r.route} onclick={() => r.route && go(r.route)}>
-          <span class="ri">{#if r.image}<img src={r.image} alt="" loading="lazy" decoding="async" />{/if}</span>
+          <span class="ri">{#if r.image && !missing[r.image]}<img src={r.image} alt="" loading="lazy" decoding="async" onerror={() => lost(r.image)} />{/if}</span>
           <span class="rt"><b>{r.name}</b>{#if r.sub}<small>{r.sub}</small>{/if}</span>
           {#if r.count}<em>{r.count}</em>{/if}
           {#if r.route}<svg class="go" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5" /></svg>{/if}
@@ -256,7 +260,7 @@
     <div class="grid">
       {#each v.more.cards as c (c.route)}
         <button class="card" onclick={() => go(c.route)}>
-          <span class="media">{#if c.image}<img src={c.image} alt="" loading="lazy" decoding="async" />{/if}</span>
+          <span class="media">{#if c.image && !missing[c.image]}<img src={c.image} alt="" loading="lazy" decoding="async" onerror={() => lost(c.image)} />{/if}</span>
           <b>{c.name}</b><small>{c.sub}</small>
         </button>
       {/each}

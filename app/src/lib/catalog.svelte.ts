@@ -7,11 +7,14 @@ export const CDN = 'https://ww-cdn.grandrp.site/images/';
 /** Ссылка на картинку: хвосты адресов ww-cdn в файле сокращены */
 /** Обрезка пустого места вокруг машины (рамка из базы), чтобы она была крупной и не вылезала за края */
 export const crop = (bb?: number[]) => (bb ? `inset(${bb[0]}% ${bb[1]}% ${bb[2]}% ${bb[3]}%)` : undefined);
+/** Картинки, которых нет на сервере NOVA (у части тюнинга сайт ссылается на несуществующий файл) — вместо пустой рамки рисуем значок */
+export const missing: Record<string, true> = $state({});
+export const lost = (src: string | undefined) => { if (src) missing[src] = true; };
 export const img = (u: string | undefined | null) => (!u ? '' : u.startsWith('https://') ? u : CDN + u);
 
 export interface CRef { i: number | string; n: string; img?: string; r?: string; st?: string }
 export interface CItem { i: number; n: string; d?: string; c: string; r: string; w: number; g?: 'м' | 'ж'; img?: string; v?: string[]; mk?: CRef[]; us?: CRef[] }
-export interface CVehicle { i: number; m: string; n: string; img?: string; t?: string; cl?: string; p?: number; rent?: number; tank?: number; cons?: number; trunk?: number; kg?: number; show?: 1; el?: 1; td?: 1; src: string; wheels?: number; bb?: [number, number, number, number] }
+export interface CVehicle { i: number; m: string; n: string; img?: string; t?: string; cl?: string; p?: number; rent?: number; tank?: number; cons?: number; trunk?: number; kg?: number; show?: 1; el?: 1; td?: 1; src: string; wheels?: number; cnt?: number; bb?: [number, number, number, number] }
 export type Row = Record<string, any>; // строки каталогов: у каждого каталога свои поля (см. KINDS)
 export interface CCatalog { name: string; cats: Record<string, string>; rows: Row[] }
 export interface CRelease { slug: string; at: string; summary?: string; entries: { t: string; s: string }[] }
