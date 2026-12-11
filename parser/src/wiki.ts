@@ -19,10 +19,13 @@ const IMG_HOSTS = ['s3.grandroleplay.ru', 'wiki.nova-rp.com'];
 
 /** Кусок текста: жирный, курсив, ссылка */
 export interface Run { t: string; b?: 1; i?: 1; href?: string }
+/** Картинка внутри пункта списка; w — ширина на сайте (маленькие кнопки не растягиваем) */
+export interface Pic { src: string; alt: string; w?: number }
 export type Block =
   | { k: 'h2' | 'h3'; text: string }
   | { k: 'p'; runs: Run[] }
-  | { k: 'list'; ordered?: 1; items: Run[][] }
+  /** pics — картинки внутри пунктов (по одному массиву на пункт; старые версии программы их просто не показывают) */
+  | { k: 'list'; ordered?: 1; items: Run[][]; pics?: Pic[][] }
   | { k: 'step'; n: string; title: string; runs: Run[] }
   | { k: 'img'; src: string; alt: string; caption?: string }
   | { k: 'table'; head: string[]; rows: string[][] }
@@ -159,6 +162,11 @@ export function parseContent(html: string): Block[] {
     const src = safeImg($(e).attr('src'));
     if (src) blocks.push({ k: 'img', src, alt: clean($(e).attr('alt') ?? ''), ...(caption ? { caption } : {}) });
   };
+  const pic = (e: Element): Pic | undefined => {
+    const src = safeImg($(e).attr('src'));
+    const w = Number($(e).attr('width')) || 0;
+    return src ? { src, alt: clean($(e).attr('alt') ?? ''), ...(w ? { w } : {}) } : undefined;
+  };
   const generic = (e: Element) => {
     const tag = e.tagName.toLowerCase();
     const $e = $(e);
@@ -172,8 +180,22 @@ export function parseContent(html: string): Block[] {
       return;
     }
     if (tag === 'ul' || tag === 'ol') {
-      const items = $e.children('li').toArray().map((li) => runs($, li)).filter((r) => r.length);
-      if (items.length) blocks.push({ k: 'list', ...(tag === 'ol' ? { ordered: 1 as const } : {}), items });
+      // На сайте картинки бывают прямо в пунктах (кнопки меню) и даже между пунктами
+      const items: Run[][] = [];
+      const pics: Pic[][] = [];
+      const before: Element[] = [];
+      for (const c of $e.children().toArray()) {
+        const t = c.tagName.toLowerCase();
+        const found = t === 'img' ? [c] : $(c).find('img').toArray();
+        const ps = found.map(pic).filter((x): x is Pic => !!x);
+        if (t === 'li') {
+          const r = runs($, c);
+          if (r.length) { items.push(r); pics.push(ps); } else if (pics.length) pics[pics.length - 1]!.push(...ps); else before.push(...found);
+        } else if (pics.length) pics[pics.length - 1]!.push(...ps);
+        else before.push(...found);
+      }
+      before.forEach((x) => img(x));
+      if (items.length) blocks.push({ k: 'list', ...(tag === 'ol' ? { ordered: 1 as const } : {}), items, ...(pics.some((x) => x.length) ? { pics } : {}) });
       return;
     }
     if (tag === 'table') {

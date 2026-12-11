@@ -7,7 +7,7 @@ export interface Run { t: string; b?: 1; i?: 1; href?: string }
 export type Block =
   | { k: 'h2' | 'h3'; text: string }
   | { k: 'p'; runs: Run[] }
-  | { k: 'list'; ordered?: 1; items: Run[][] }
+  | { k: 'list'; ordered?: 1; items: Run[][]; pics?: { src: string; alt: string; w?: number }[][] }
   | { k: 'step'; n: string; title: string; runs: Run[] }
   | { k: 'img'; src: string; alt: string; caption?: string }
   | { k: 'table'; head: string[]; rows: string[][] }

@@ -107,14 +107,25 @@
   </figure>
 {/snippet}
 
+<!-- Картинки внутри пункта списка (кнопки меню и т. п.): не шире, чем на сайте -->
+{#snippet lpics(ps: { src: string; alt: string; w?: number }[] | undefined)}
+  {#if ps?.length}
+    <span class="lpics">
+      {#each ps as p, k (k)}
+        <button class="pic" style:max-width={p.w ? `min(${p.w}px, 100%)` : undefined} onclick={() => (zoom = { src: p.src, alt: p.alt })} aria-label="Увеличить картинку{p.alt ? `: ${p.alt}` : ''}"><img src={p.src} alt={p.alt} loading="lazy" decoding="async" /></button>
+      {/each}
+    </span>
+  {/if}
+{/snippet}
+
 {#snippet body(list: Item[])}
   {#each list as b, i (i)}
     {#if b.k === 'h2'}<h2>{b.text}</h2>
     {:else if b.k === 'h3'}<h3>{b.text}</h3>
     {:else if b.k === 'p'}<p>{@render text(b.runs)}</p>
     {:else if b.k === 'list'}
-      {#if b.ordered}<ol class="ol">{#each b.items as it, j (j)}<li>{@render text(it)}</li>{/each}</ol>
-      {:else}<ul class="ul">{#each b.items as it, j (j)}<li>{@render text(it)}</li>{/each}</ul>{/if}
+      {#if b.ordered}<ol class="ol">{#each b.items as it, j (j)}<li>{@render text(it)}{@render lpics(b.pics?.[j])}</li>{/each}</ol>
+      {:else}<ul class="ul">{#each b.items as it, j (j)}<li>{@render text(it)}{@render lpics(b.pics?.[j])}</li>{/each}</ul>{/if}
     {:else if b.k === 'stepg'}
       <div class="step">
         <span class="num">{b.n}</span>
@@ -393,6 +404,9 @@
   .sb h3 { margin: 6px 0 4px; }
   .sb p { margin: 0 0 6px; }
   figure { margin: 18px 0; }
+  .lpics { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+  .lpics .pic { flex: 0 1 auto; margin: 0; }
+  .lpics img { display: block; width: 100%; height: auto; }
   .pic { display: block; margin: 0 auto; padding: 0; max-width: 100%; border: 1px solid var(--w-line); border-radius: 12px; overflow: hidden; background: var(--w-muted); cursor: zoom-in; }
   .pic img { display: block; max-width: 100%; max-height: 420px; height: auto; object-fit: contain; }
   figcaption { margin-top: 8px; text-align: center; color: var(--w-mf); font-size: 12.5px; }

@@ -110,3 +110,12 @@ describe('рамка машины на картинке', () => {
     expect(alphaBox({ width: w, height: h, data: new Uint8Array(w * h * 4) })).toBeNull();
   });
 });
+
+describe('картинки в пунктах списка', () => {
+  it('не теряет картинки внутри li и между пунктами', async () => {
+    const { parseContent } = await import('../src/wiki.js');
+    const S = 'https://s3.grandroleplay.ru/grand-assets/wiki/articles/';
+    const b = parseContent(`<ol><li><b>Продать</b> — аптечку.<img src="${S}a.webp" alt="Кнопка" width="200"></li><img src="${S}b.webp" alt="Меню"><li>Без картинки</li></ol>`);
+    expect(b).toEqual([{ k: 'list', ordered: 1, items: [[{ t: 'Продать', b: 1 }, { t: ' — аптечку.' }], [{ t: 'Без картинки' }]], pics: [[{ src: `${S}a.webp`, alt: 'Кнопка', w: 200 }, { src: `${S}b.webp`, alt: 'Меню' }], []] }]);
+  });
+});

@@ -37,7 +37,7 @@ export function rarity(code: unknown): string {
   if (/legend/.test(c)) return 'Легендарный';
   if (/elite/.test(c)) return 'Элитный';
   if (/race/.test(c)) return 'Гоночный';
-  if (/rare/.test(c)) return 'Редкий';
+  if (/rare/.test(c) || c === '1') return 'Редкий'; // один предмет на сайте помечен кодом «1» — сайт пишет «Редкий»
   if (/epic/.test(c)) return 'Эпический';
   return 'Обычный';
 }
