@@ -296,7 +296,7 @@
       style:left="{p.x ?? -9999}px"
       style:top="{p.y ?? -9999}px"
       style:width={W(p) ? `${W(p)}px` : 'max-content'}
-      style:--bg="rgba(14, 15, 19, {BG(p) / 100})"
+      style:--bg="rgba(17, 17, 17, {BG(p) / 100})"
       style:--font="{FONT(p)}px"
       bind:this={els[p.key]}
       onpointerdown={(e) => drag(e, p)}
