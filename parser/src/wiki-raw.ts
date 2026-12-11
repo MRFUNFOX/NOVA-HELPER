@@ -50,6 +50,24 @@ export function shardOf(url: string, group: Group): string {
 /** Ключи данных, одинаковые для всех страниц (меню, настройки сайта) — не повторяем их 13 тысяч раз */
 const GLOBAL = /^(i-[a-z]+:|wiki-nav|wiki-menu|site-|layout|header|footer|nuxt|i18n|\$)/i;
 
+/**
+ * Страница записи каталога (catalog/armor/1270) несёт весь каталог целиком (сотни записей).
+ * Оставляем только свою запись: весь список и так есть на странице каталога (catalog/armor).
+ */
+export function compact(page: RawPage): RawPage {
+  if (page.group !== 'catalog') return page;
+  const id = page.url.split('/').pop();
+  const data: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(page.data)) {
+    const list = (v as { data?: unknown })?.data;
+    if (k.startsWith('wiki-catalog-') && Array.isArray(list)) {
+      const entry = list.find((e) => String((e as { id?: unknown })?.id) === id);
+      data[k] = { entry: entry ?? null, meta: (v as { meta?: unknown }).meta };
+    } else data[k] = v;
+  }
+  return { ...page, data };
+}
+
 export function pageOf(html: string, url: string, lastmod: string, group: Group): RawPage | undefined {
   const root = nuxtData(html);
   const data = (root?.data ?? {}) as Record<string, unknown>;
@@ -64,7 +82,7 @@ export function pageOf(html: string, url: string, lastmod: string, group: Group)
   const meta = (p: string) => $(`meta[property="${p}"], meta[name="${p}"]`).attr('content') ?? '';
   const title = $('title').first().text().replace(/\s*—\s*NOVA RP Вики\s*$/, '').trim();
   if (!title && !Object.keys(kept).length) return undefined;
-  return { url, group, lastmod, fetchedAt: new Date().toISOString(), title, description: meta('og:description') || meta('description'), image: meta('og:image'), data: kept };
+  return compact({ url, group, lastmod, fetchedAt: new Date().toISOString(), title, description: meta('og:description') || meta('description'), image: meta('og:image'), data: kept });
 }
 
 async function get(url: string): Promise<string> {
@@ -126,11 +144,14 @@ async function main() {
   }
 
   // Страницы, которых больше нет в карте сайта, убираем
+  // Старые записи каталогов с полным списком внутри — переписать один раз в сжатом виде
+  for (const e of Object.values(index)) if (e.group === 'catalog') shard(e.shard);
   const live = new Set(urls.map((u) => u.url));
   for (const [url, e] of Object.entries(index)) if (!live.has(url)) { delete shard(e.shard)[url]; delete index[url]; }
 
   for (const [name, pages] of shards) {
     mkdirSync(join(out, name.split('/')[0]!), { recursive: true });
+    for (const [u, pg] of Object.entries(pages)) pages[u] = compact(pg);
     writeFileSync(join(out, name), JSON.stringify(pages));
   }
   writeFileSync(join(out, 'index.json'), JSON.stringify(index));
