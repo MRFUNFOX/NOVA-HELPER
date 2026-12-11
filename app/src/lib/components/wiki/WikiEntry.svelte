@@ -170,7 +170,8 @@
     <div class="gal">
       <div class="big">
         {#if pics.length > 1}<span class="flag">Стиль {style + 1} из {pics.length}</span>{/if}
-        {#if cur}<img src={cur} alt={v.name} decoding="async" />{/if}
+        {#if cur}<img src={cur} alt={v.name} decoding="async" />
+        {:else}<svg class="noimg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={parts[1] === 'achievements' ? 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8' : 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z'} /></svg>{/if}
         {#if pics.length > 1}
           <button class="nav l" onclick={() => step(-1)} aria-label="Предыдущий стиль"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" /></svg></button>
           <button class="nav r" onclick={() => step(1)} aria-label="Следующий стиль"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5" /></svg></button>
@@ -239,6 +240,8 @@
   @container (max-width: 640px) { .hero { grid-template-columns: 1fr; } }
   .gal { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .big { position: relative; aspect-ratio: 4 / 3; border-radius: 16px; overflow: hidden; background: radial-gradient(circle at 50% 42%, #232323, #111 72%); }
+  .big:has(.noimg) { aspect-ratio: 16 / 9; display: grid; place-items: center; }
+  .noimg { width: 22%; color: color-mix(in srgb, var(--w-y) 70%, transparent); }
   .big img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 6%; }
   .flag { position: absolute; top: 12px; left: 12px; z-index: 1; border-radius: 999px; background: rgba(31, 31, 31, 0.85); padding: 5px 10px; color: rgba(255, 255, 255, 0.85); font-size: 11.5px; font-weight: 500; }
   .nav { position: absolute; top: 50%; z-index: 1; width: 38px; height: 38px; margin-top: -19px; display: grid; place-items: center; border: 0; border-radius: 999px; background: rgba(15, 15, 15, 0.8); color: #dedede; }
