@@ -44,7 +44,7 @@
     height: 34px;
     padding: 0 12px 0 6px;
     border-radius: 999px;
-    background: rgba(26, 27, 30, 0.9);
+    background: rgba(17, 17, 17, 0.9);
     border: 1px solid rgba(255, 195, 0, 0.35);
     color: var(--text);
     font-size: var(--fs-xs);

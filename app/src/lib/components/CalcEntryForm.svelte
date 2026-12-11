@@ -126,7 +126,7 @@
   .recent button { height: 34px; padding: 0 12px 0 6px; border: 1px solid var(--border-strong); border-radius: 99px; background: transparent; color: #d5d7dc; font-size: 12.5px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 7px; }
   .recent i { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; }
   .cats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-  .cat { height: 66px; border: 1px solid #2f3035; border-radius: 12px; background: #1a1b1e; color: #d5d7dc; font-size: 12px; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0 4px; }
+  .cat { height: 66px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: #d5d7dc; font-size: 12px; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0 4px; }
   .cat:hover { border-color: #44464d; }
   .ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0; }
   .nrow { display: flex; gap: 10px; align-items: flex-end; }

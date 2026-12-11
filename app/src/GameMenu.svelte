@@ -392,9 +392,9 @@
   .nb.on { background: var(--accent-tint); color: var(--accent-soft); }
   .nb.on::after { content: ''; position: absolute; left: 50%; bottom: 4px; width: 18px; height: 3px; margin-left: -9px; border-radius: 2px; background: var(--accent); }
   .bar.v .nb.on::after { left: 4px; top: 50%; bottom: auto; width: 3px; height: 18px; margin: -9px 0 0; }
-  .badge { position: absolute; top: 6px; right: 6px; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; border-radius: 99px; font-size: 10.5px; font-weight: 800; display: grid; place-items: center; background: #313238; color: var(--text); }
+  .badge { position: absolute; top: 6px; right: 6px; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; border-radius: 99px; font-size: 10.5px; font-weight: 800; display: grid; place-items: center; background: #2a2a2a; color: var(--text); }
   .badge.yellow { background: var(--accent); color: #1a1400; }
-  .tip { position: absolute; bottom: 58px; left: 50%; transform: translateX(-50%); padding: 6px 10px; border-radius: 8px; background: #313238; color: var(--text); font-size: 12px; font-weight: 700; line-height: 1.45; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.12s; z-index: 2; }
+  .tip { position: absolute; bottom: 58px; left: 50%; transform: translateX(-50%); padding: 6px 10px; border-radius: 8px; background: #2a2a2a; color: var(--text); font-size: 12px; font-weight: 700; line-height: 1.45; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.12s; z-index: 2; }
   .nb:hover .tip, .nb:focus-visible .tip, .grip:hover .tip, .grip:focus-visible .tip { opacity: 1; }
   .bar.top .tip { bottom: auto; top: 58px; }
   .bar.v .tip { bottom: auto; top: 50%; left: calc(100% + 12px); transform: translateY(-50%); }
@@ -405,9 +405,9 @@
   .bar.v .grip { width: 48px; height: 18px; }
   .bar.v .grip .tip { top: 0; transform: none; }
   .backdrop { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(10, 10, 12, 0.66); }
-  .dialog { width: 100%; max-width: 480px; padding: 24px; border-radius: var(--radius-lg); background: #212226; border: 1px solid #3a3c42; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55); }
+  .dialog { width: 100%; max-width: 480px; padding: 24px; border-radius: var(--radius-lg); background: #181818; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55); }
   .dialog.wide { max-width: 600px; padding: 22px 24px 20px; }
-  .toast { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 70; display: flex; align-items: center; gap: 10px; max-width: 560px; padding: 10px 16px; border-radius: var(--radius); background: #212226; border: 1px solid #3a3c42; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); font-size: 13px; }
+  .toast { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 70; display: flex; align-items: center; gap: 10px; max-width: 560px; padding: 10px 16px; border-radius: var(--radius); background: #181818; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); font-size: 13px; }
   .toast :global(svg) { flex-shrink: 0; color: var(--success); }
   .toast.error { background: #3a2224; color: var(--danger); }
   .toast.error :global(svg) { color: var(--danger); }
@@ -430,7 +430,7 @@
   .chev { display: grid; margin-left: -2px; opacity: 0.7; transform: rotate(90deg); transition: transform 0.12s; }
   .chev.up { transform: rotate(-90deg); }
   .bridge { position: absolute; left: -10px; right: -10px; bottom: 44px; height: 22px; }
-  .menu { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); z-index: 3; width: 280px; padding: 6px; box-sizing: border-box; border-radius: 14px; background: #212226; border: 1px solid #3a3c42; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55); }
+  .menu { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); z-index: 3; width: 280px; padding: 6px; box-sizing: border-box; border-radius: 14px; background: #181818; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55); }
   .bar.top .bridge { bottom: auto; top: 44px; }
   .bar.top .menu { bottom: auto; top: 60px; }
   .bar.v .bridge { left: 44px; top: -10px; bottom: -10px; width: 22px; height: auto; right: auto; }
@@ -454,7 +454,7 @@
   .mdot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
   .passive-tip { position: absolute; right: 24px; bottom: 18px; z-index: 59; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(20, 21, 24, 0.8); color: #d5d7dc; font-size: 12.5px; font-weight: 700; pointer-events: none; }
   .passive-tip :global(svg) { color: var(--accent); }
-  .passive-tip kbd { padding: 3px 7px; border-radius: 6px; background: #313238; color: var(--text); font: inherit; font-size: 12px; font-weight: 800; }
+  .passive-tip kbd { padding: 3px 7px; border-radius: 6px; background: #2a2a2a; color: var(--text); font: inherit; font-size: 12px; font-weight: 800; }
   .zone { position: absolute; top: 16px; bottom: 16px; width: 6px; border-radius: 3px; z-index: 55; pointer-events: none; background: rgba(255, 195, 0, 0.28); }
   .zone.l { left: 6px; }
   .zone.r { right: 6px; }

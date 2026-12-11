@@ -42,7 +42,8 @@ export const RAIL = 94;
 export function glassVars(t: number): string {
   const a = 1 - t / 100;
   const f = (x: number) => Math.min(1, x).toFixed(2);
-  return `--bg: rgba(26, 27, 30, ${f(a)}); --surface: rgba(33, 34, 38, ${f(a + 0.08)}); --surface-2: rgba(39, 40, 45, ${f(a + 0.14)}); --surface-3: rgba(49, 50, 56, ${f(a + 0.2)});`;
+  // Цвета — как в game-look.css (стиль вики)
+  return `--bg: rgba(17, 17, 17, ${f(a)}); --surface: rgba(24, 24, 24, ${f(a + 0.08)}); --surface-2: rgba(31, 31, 31, ${f(a + 0.14)}); --surface-3: rgba(42, 42, 42, ${f(a + 0.2)});`;
 }
 
 class GameMenu {

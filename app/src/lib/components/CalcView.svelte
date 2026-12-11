@@ -512,7 +512,7 @@
   .cline { display: flex; gap: 14px; margin-top: 4px; font-size: 12.5px; color: var(--text-muted); }
   .right { text-align: right; }
   .plot { position: relative; margin-top: 14px; padding-left: 44px; }
-  .gl { position: absolute; left: 44px; right: 0; height: 0; border-top: 1px dashed #2f3035; }
+  .gl { position: absolute; left: 44px; right: 0; height: 0; border-top: 1px dashed var(--border); }
   .gl.zero { border-top: 1px solid #44464d; }
   .gl span { position: absolute; left: -44px; top: -8px; width: 38px; text-align: right; font-size: 11px; color: #6c7078; }
   .cols { position: absolute; left: 44px; right: 0; top: 0; display: flex; gap: 5px; }
@@ -603,14 +603,14 @@
   .gtx { flex: 1; display: flex; flex-direction: column; gap: 2px; }
   .gtx b { font-size: 14px; }
   .gtx span { font-size: 12px; color: var(--text-muted); font-weight: 600; }
-  .tgl { width: 42px; height: 24px; border-radius: 12px; background: #3a3c42; position: relative; flex-shrink: 0; transition: background 0.15s; }
+  .tgl { width: 42px; height: 24px; border-radius: 12px; background: var(--border-strong); position: relative; flex-shrink: 0; transition: background 0.15s; }
   .tgl i { position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #c8cad0; transition: left 0.15s; }
   .tgl.on { background: var(--accent); }
   .tgl.on i { left: 21px; background: var(--on-accent); }
   .mbox.sm { height: 58px; }
   .mbox.sm input, .mbox.sm .dollar { font-size: 26px; }
   .gopts { display: flex; flex-direction: column; gap: 6px; }
-  .gopts button { display: flex; align-items: flex-start; gap: 11px; padding: 11px 12px; border: 1px solid #2f3035; border-radius: 12px; background: #1a1b1e; color: #d5d7dc; cursor: pointer; text-align: left; }
+  .gopts button { display: flex; align-items: flex-start; gap: 11px; padding: 11px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: #d5d7dc; cursor: pointer; text-align: left; }
   .gopts button.on { border-color: var(--accent); background: rgba(255, 195, 0, 0.07); color: var(--text); }
   .rd { width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; border: 2px solid #55585f; display: grid; place-items: center; flex-shrink: 0; box-sizing: border-box; }
   .gopts .on .rd { border-color: var(--accent); }
@@ -620,7 +620,7 @@
   .tx span { font-size: 12px; color: var(--text-muted); font-weight: 600; line-height: 1.4; }
 
   .dim { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; padding: 20px; background: rgba(12, 13, 15, 0.7); }
-  .dlg { width: 100%; max-width: 400px; box-sizing: border-box; padding: 20px; border-radius: 16px; background: #212226; border: 1px solid var(--border-strong); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6); }
+  .dlg { width: 100%; max-width: 400px; box-sizing: border-box; padding: 20px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border-strong); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6); }
   .dlg b { font-size: 16px; }
   .dlg p { margin: 10px 0 0; font-size: 13.5px; line-height: 1.5; color: #c8cad0; }
   .dlg .txt { margin-top: 14px; }

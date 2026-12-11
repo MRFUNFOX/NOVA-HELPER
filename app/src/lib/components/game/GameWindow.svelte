@@ -136,13 +136,13 @@
   .ib.own { color: var(--accent); }
   .ib.open { background: var(--surface-3); color: var(--accent-soft); }
   .body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
-  .pop { position: absolute; right: 8px; top: 48px; z-index: 5; width: 280px; padding: 14px; box-sizing: border-box; border-radius: 12px; background: #212226; border: 1px solid #3a3c42; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55); display: flex; flex-direction: column; gap: 10px; }
+  .pop { position: absolute; right: 8px; top: 48px; z-index: 5; width: 280px; padding: 14px; box-sizing: border-box; border-radius: 12px; background: #181818; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55); display: flex; flex-direction: column; gap: 10px; }
   .pop b { font-size: 13px; }
   .row { display: flex; align-items: center; gap: 10px; }
   .row input { flex: 1; accent-color: var(--accent); }
   .row span { width: 36px; text-align: right; font-size: 12.5px; font-weight: 700; color: var(--text-dim); }
   .row small { flex: 1; font-size: 12px; line-height: 1.4; color: var(--text-muted); }
-  .btn { height: 30px; padding: 0 10px; border: 1px solid #3a3c42; border-radius: 8px; background: #313238; color: var(--text); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .btn { height: 30px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; background: #2a2a2a; color: var(--text); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
   .rz { position: absolute; z-index: 4; touch-action: none; }
   .rz-l { left: 0; top: 52px; bottom: 10px; width: 6px; cursor: ew-resize; }
   .rz-r { right: 0; top: 52px; bottom: 10px; width: 6px; cursor: ew-resize; }

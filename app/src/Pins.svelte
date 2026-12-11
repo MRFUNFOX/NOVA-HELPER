@@ -415,7 +415,7 @@
   .done { height: 32px; padding: 0 14px; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-weight: 800; font-size: var(--fs-sm); }
   .done:hover { background: var(--accent-soft); }
   .empty { position: absolute; left: 50%; top: 45%; transform: translateX(-50%); margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--surface); color: var(--text-dim); font-size: var(--fs-sm); }
-  .foot { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); margin: 0; padding: 6px 12px; border-radius: 999px; background: rgba(26, 27, 30, 0.9); color: var(--text-dim); font-size: var(--fs-xs); font-weight: 600; display: flex; align-items: center; gap: 4px; }
+  .foot { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); margin: 0; padding: 6px 12px; border-radius: 999px; background: rgba(17, 17, 17, 0.9); color: var(--text-dim); font-size: var(--fs-xs); font-weight: 600; display: flex; align-items: center; gap: 4px; }
   .foot kbd { padding: 0 6px; font-size: 11px; background: rgba(255, 255, 255, 0.08); }
   .plus { color: var(--text-muted); font-size: 10px; }
 
@@ -489,7 +489,7 @@
   .hint-ghost:hover { outline-color: rgba(255, 255, 255, 0.75); }
   .hint-ghost.moving { cursor: grabbing; outline: 2px solid var(--accent); }
   .hint-ctrl { top: -36px; right: -6px; }
-  .h-pill { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px 0 6px; border-radius: 999px; background: rgba(26, 27, 30, 0.9); border: 1px solid rgba(255, 195, 0, 0.35); color: var(--text); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; }
+  .h-pill { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px 0 6px; border-radius: 999px; background: rgba(17, 17, 17, 0.9); border: 1px solid rgba(255, 195, 0, 0.35); color: var(--text); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; }
   .h-mark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-size: 13px; font-weight: 800; }
   .h-mark.alt { grid-template-columns: repeat(3, 3px); gap: 2px; align-content: center; justify-content: center; }
   .h-mark.alt i { width: 3px; height: 3px; border-radius: 50%; background: var(--on-accent); }
