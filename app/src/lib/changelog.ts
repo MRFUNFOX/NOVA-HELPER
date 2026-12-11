@@ -17,7 +17,7 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
-    version: '0.9.22',
+    version: '0.9.23',
     date: '2026-12-11',
     items: ['Исправление технических ошибок и улучшения вики.', 'Меню и окна в игре в новом оформлении — как в вики.'],
   },
