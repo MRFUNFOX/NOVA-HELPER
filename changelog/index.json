@@ -1,6 +1,12 @@
 {
  "versions": [
   {
+   "dbVersion": "2026.12.12-0237",
+   "path": "changelog/2026.12.12-0237.json",
+   "generatedAt": "2026-12-12T02:37:19.350Z",
+   "summary": "изменено пунктов: 28"
+  },
+  {
    "dbVersion": "2026.12.10-0304",
    "path": "changelog/2026.12.10-0304.json",
    "generatedAt": "2026-12-10T03:04:59.565Z",
