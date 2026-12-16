@@ -17,6 +17,13 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.32',
+    date: '2026-12-16',
+    items: [
+      'Тестовая версия: «Запись и откат» — в длинных повторах звук не расходится с картинкой.',
+    ],
+  },
+  {
     version: '0.9.31',
     date: '2026-12-16',
     items: [
