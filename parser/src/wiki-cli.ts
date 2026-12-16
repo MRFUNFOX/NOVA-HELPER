@@ -13,7 +13,8 @@ import { vehicleBoxes } from './wiki-boxes.js';
 import { articleText, articleUrls, parseArticle, parseHome, WIKI, type WikiArticle, type WikiHome } from './wiki.js';
 
 /** Версия разборщика: если поменялся разбор статей, все статьи перечитываются один раз */
-const PV = 2;
+// 3 — картинки переехали на files.nova-gamecloud.com (16.12.2026)
+const PV = 3;
 interface Stored extends WikiArticle { lastmod: string; pv?: number }
 export interface WikiDb { schema: 1; version: string; generatedAt: string; home?: WikiHome; articles: Stored[] }
 export interface WikiManifest { schema: 1; version: string; generatedAt: string; path: string; sha256: string; size: number; count: number;
