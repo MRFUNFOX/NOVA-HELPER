@@ -204,8 +204,12 @@ pub fn gpu_encoder(encoder: &str) -> bool {
     matches!(encoder, "h264_nvenc" | "h264_amf" | "h264_qsv")
 }
 
-/// Аргументы ffmpeg: захват → куски по 2 секунды. `segment_start` — с какого номера продолжать нумерацию.
+/// Аргументы ffmpeg для видео: захват → куски по 2 секунды. `segment_start` — с какого номера продолжать нумерацию.
 /// `monitor` — номер монитора (для ddagrab), `origin`/`size` — его положение и размер (для gdigrab).
+///
+/// Звук пишет отдельный ffmpeg (audio_args): в одном процессе живой звук тормозил захват экрана — ffmpeg ждал
+/// звук и пропускал кадры, видео дёргалось (проверено 16.12.2026: 16 настоящих кадров из 60). Чтобы потом
+/// совместить дорожки, у кусков время «от `base`» (секунды Unix): видео — по часам компьютера в момент кадра.
 #[allow(clippy::too_many_arguments)]
 pub fn capture_args(
     src: Source,
@@ -216,10 +220,11 @@ pub fn capture_args(
     size: (u32, u32),
     dir: &str,
     segment_start: u64,
-    audio_port: u16,
+    base: u64,
 ) -> Vec<String> {
     let fps = s.fps.to_string();
-    let mut a: Vec<String> = ["-hide_banner", "-loglevel", "error", "-y"].iter().map(|x| x.to_string()).collect();
+    let mut a: Vec<String> = ["-hide_banner", "-loglevel", "error", "-y", "-copyts", "-use_wallclock_as_timestamps", "1", "-itsoffset"].iter().map(|x| x.to_string()).collect();
+    a.push(format!("-{base}"));
     let scale = target_size(&s.res).map(|(w, h)| format!("scale={w}:{h}:flags=fast_bilinear,")).unwrap_or_default();
     // Кодер Windows (h264_mf) кадры с видеокарты не берёт — для него обычный путь
     let src = if src == Source::DdagrabGpu && !gpu_encoder(encoder) { Source::Ddagrab } else { src };
@@ -253,25 +258,9 @@ pub fn capture_args(
             format!("[0:v]{scale}format=yuv420p[v]")
         }
     };
-    // Звук от хелпера по локальному соединению: 4 канала — микрофон (0, 1) и компьютер (2, 3)
-    a.extend(["-f", "f32le", "-ar"].map(String::from));
-    a.push(AUDIO_RATE.to_string());
-    a.push("-ac".into());
-    a.push(AUDIO_CH.to_string());
-    a.push("-i".into());
-    a.push(format!("tcp://127.0.0.1:{audio_port}"));
-    let af = if s.tracks == "split" {
-        // Дорожка 1 — звук компьютера, дорожка 2 — микрофон
-        "[1:a]pan=stereo|c0=c2|c1=c3[a1];[1:a]pan=stereo|c0=c0|c1=c1[a2]".to_string()
-    } else {
-        "[1:a]pan=stereo|c0=c0+c2|c1=c1+c3,alimiter=limit=0.95[a1]".to_string()
-    };
     a.push("-filter_complex".into());
-    a.push(format!("{vf};{af}"));
-    a.extend(["-map", "[v]", "-map", "[a1]"].map(String::from));
-    if s.tracks == "split" {
-        a.extend(["-map", "[a2]"].map(String::from));
-    }
+    a.push(vf);
+    a.extend(["-map", "[v]"].map(String::from));
     a.push("-c:v".into());
     a.push(encoder.into());
     if encoder == "h264_nvenc" {
@@ -282,14 +271,92 @@ pub fn capture_args(
     // Ключевой кадр в начале каждого куска — каждый кусок можно склеивать отдельно
     let gop = (s.fps * SEG_SECS).to_string();
     a.extend(["-g".into(), gop.clone(), "-keyint_min".into(), gop]);
-    a.extend(["-c:a", "aac", "-b:a", "160k", "-ar"].map(String::from));
-    a.push(AUDIO_RATE.to_string());
     a.extend(["-f", "segment", "-segment_time"].map(String::from));
     a.push(SEG_SECS.to_string());
-    a.extend(["-segment_format", "mpegts", "-reset_timestamps", "1", "-segment_start_number"].map(String::from));
+    a.extend(["-segment_format", "mpegts", "-segment_start_number"].map(String::from));
     a.push(segment_start.to_string());
     a.push(format!("{}/seg_%06d.ts", dir.replace('\\', "/")));
     a
+}
+
+/// Аргументы ffmpeg для звука: поток хелпера по локальному соединению (4 канала: микрофон 0–1, компьютер 2–3)
+/// → AAC кусками по 2 секунды. `offset` — секунды от `base` до первого отсчёта звука: время звука идёт по
+/// его отсчётам (ровно), а не по моменту прихода — так дорожка не плывёт и совпадает с видео.
+pub fn audio_args(s: &RecSettings, port: u16, offset: f64, dir: &str, run: u64) -> Vec<String> {
+    let mut a: Vec<String> = ["-hide_banner", "-loglevel", "error", "-y", "-copyts", "-f", "f32le", "-ar"].iter().map(|x| x.to_string()).collect();
+    a.push(AUDIO_RATE.to_string());
+    a.push("-ac".into());
+    a.push(AUDIO_CH.to_string());
+    a.push("-i".into());
+    a.push(format!("tcp://127.0.0.1:{port}"));
+    let af = if s.tracks == "split" {
+        // Дорожка 1 — звук компьютера, дорожка 2 — микрофон
+        "[0:a]pan=stereo|c0=c2|c1=c3[a1];[0:a]pan=stereo|c0=c0|c1=c1[a2]"
+    } else {
+        "[0:a]pan=stereo|c0=c0+c2|c1=c1+c3,alimiter=limit=0.95[a1]"
+    };
+    a.push("-filter_complex".into());
+    a.push(af.into());
+    a.extend(["-map", "[a1]"].map(String::from));
+    if s.tracks == "split" {
+        a.extend(["-map", "[a2]"].map(String::from));
+    }
+    a.extend(["-c:a", "aac", "-b:a", "160k", "-ar"].map(String::from));
+    a.push(AUDIO_RATE.to_string());
+    a.push("-output_ts_offset".into());
+    a.push(format!("{offset:.6}"));
+    a.extend(["-f", "segment", "-segment_time"].map(String::from));
+    a.push(SEG_SECS.to_string());
+    a.extend(["-segment_format", "mpegts"].map(String::from));
+    a.push(format!("{}/{}", dir.replace('\\', "/"), aud_pattern(run)));
+    a
+}
+
+/// Куски звука: «aud_<запуск>_<номер>.ts»
+pub fn aud_pattern(run: u64) -> String {
+    format!("aud_{run}_%06d.ts")
+}
+pub fn is_aud(name: &str) -> bool {
+    name.starts_with("aud_") && name.ends_with(".ts")
+}
+
+/// Время (секунды) первого кадра или отсчёта в куске MPEG-TS — по первой метке PTS
+pub fn first_pts(ts: &[u8]) -> Option<f64> {
+    for p in ts.chunks_exact(188) {
+        if p[0] != 0x47 || p[1] & 0x40 == 0 {
+            continue;
+        }
+        let mut i = 4;
+        match (p[3] >> 4) & 3 {
+            1 => {}
+            3 => i += 1 + p[4] as usize,
+            _ => continue,
+        }
+        let h = p.get(i..i + 14)?;
+        // Начало PES: 00 00 01, поток звука (0xC0–0xDF) или видео (0xE0–0xEF), есть PTS
+        if h[0] != 0 || h[1] != 0 || h[2] != 1 || h[3] < 0xC0 || h[3] > 0xEF || h[7] & 0x80 == 0 {
+            continue;
+        }
+        let b = &h[9..14];
+        let pts = (((b[0] as u64) >> 1) & 7) << 30 | (b[1] as u64) << 22 | ((b[2] as u64) >> 1) << 15 | (b[3] as u64) << 7 | (b[4] as u64) >> 1;
+        return Some(pts as f64 / 90_000.0);
+    }
+    None
+}
+
+/// Звук для склейки: куски (время начала, имя), видео начинается в `v0` и кончается к `v1`.
+/// Берём последний кусок, начавшийся не позже видео, и всё до конца видео. Возвращает имена и
+/// сдвиг: сколько секунд звука пропустить (больше нуля) или на сколько позже его начать (меньше нуля).
+pub fn pick_audio(mut parts: Vec<(f64, String)>, v0: f64, v1: f64) -> Option<(Vec<String>, f64)> {
+    parts.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let first = parts.iter().rposition(|(t, _)| *t <= v0).unwrap_or(0);
+    let sel: Vec<(f64, String)> = parts.into_iter().skip(first).take_while(|(t, _)| *t < v1).collect();
+    let start = sel.first()?.0;
+    // Звук начался сильно позже конца видео или кончился задолго до начала — не подходит
+    if start >= v1 {
+        return None;
+    }
+    Some((sel.into_iter().map(|(_, n)| n).collect(), v0 - start))
 }
 
 /// Короткая проверка: кодер работает на этом компьютере (1 секунда тестовой картинки в никуда)
@@ -300,12 +367,22 @@ pub fn probe_args(encoder: &str) -> Vec<String> {
         .collect()
 }
 
-/// Аргументы склейки кусков в mp4 без пережатия
-pub fn concat_args(list_path: &str, out_path: &str) -> Vec<String> {
-    ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "concat", "-safe", "0", "-i", list_path, "-map", "0", "-c", "copy", "-bsf:a", "aac_adtstoasc", "-movflags", "+faststart", out_path]
-        .iter()
-        .map(|x| x.to_string())
-        .collect()
+/// Аргументы склейки кусков в mp4 без пережатия. `audio` — список кусков звука и сдвиг (см. pick_audio)
+pub fn concat_args(list_path: &str, audio: Option<(&str, f64)>, out_path: &str) -> Vec<String> {
+    let mut a: Vec<String> = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "concat", "-safe", "0", "-i", list_path].iter().map(|x| x.to_string()).collect();
+    match audio {
+        Some((alist, off)) => {
+            if off >= 0.0 {
+                a.extend(["-ss".to_string(), format!("{off:.3}")]);
+            } else {
+                a.extend(["-itsoffset".to_string(), format!("{:.3}", -off)]);
+            }
+            a.extend(["-f", "concat", "-safe", "0", "-i", alist, "-map", "0:v", "-map", "1:a", "-c", "copy", "-shortest", "-bsf:a", "aac_adtstoasc"].map(String::from));
+        }
+        None => a.extend(["-map", "0:v", "-c", "copy"].map(String::from)),
+    }
+    a.extend(["-movflags", "+faststart", out_path].map(String::from));
+    a
 }
 
 /// Имя ролика: «Откат 2026-12-12 00-15-30.mp4» (без двоеточий — Windows их не принимает)
@@ -340,36 +417,75 @@ mod tests {
             let h = String::from_utf8_lossy(&h.stdout);
             assert!(h.contains("d3d11") || h.contains("qsv"), "{enc} не берёт кадры с видеокарты: {h}");
         }
+        let base = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
         for tracks in ["mix", "split"] {
             let dir = std::env::temp_dir().join(format!("nova-rec-test-{tracks}"));
             let _ = std::fs::remove_dir_all(&dir);
             std::fs::create_dir_all(&dir).unwrap();
+            let d = dir.to_str().unwrap();
+            let s = RecSettings { tracks: tracks.into(), fps: 30, res: "720p".into(), ..Default::default() }.sanitized();
+            // Звук — как в хелпере: отдельный ffmpeg, поток по локальному соединению
             let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
             let port = listener.local_addr().unwrap().port();
+            let t0 = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs_f64();
             let feeder = std::thread::spawn(move || {
                 if let Ok((mut c, _)) = listener.accept() {
-                    let chunk = vec![0u8; (AUDIO_RATE as usize / 100) * AUDIO_CH as usize * 4];
-                    for _ in 0..600 {
+                    let chunk = vec![0u8; (AUDIO_RATE as usize / 100) * AUDIO_CH * 4];
+                    for _ in 0..700 {
                         if c.write_all(&chunk).is_err() { break }
                         std::thread::sleep(std::time::Duration::from_millis(10));
                     }
                 }
             });
-            let s = RecSettings { tracks: tracks.into(), fps: 30, res: "720p".into(), ..Default::default() }.sanitized();
-            let mut a = capture_args(Source::Gdigrab, "mpeg4", &s, 0, (0, 0), (1280, 720), dir.to_str().unwrap(), 0, port);
+            let aa = audio_args(&s, port, t0 - base as f64, d, 1);
+            let mut audio = std::process::Command::new(&bin).args(&aa)
+                .stdin(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn().unwrap();
+            // Видео: экран заменён тестовой картинкой
+            let mut a = capture_args(Source::Gdigrab, "mpeg2video", &s, 0, (0, 0), (1280, 720), d, 0, base);
             let from = a.iter().position(|x| x == "gdigrab").unwrap() - 1;
             let to = a.iter().position(|x| x == "desktop").unwrap();
-            a.splice(from..=to, ["-f", "lavfi", "-i", "testsrc=size=1280x720:rate=30"].map(String::from));
-            let mut child = std::process::Command::new(&bin).args(&a)
+            a.splice(from..=to, ["-re", "-f", "lavfi", "-i", "testsrc=size=1280x720:rate=30"].map(String::from));
+            let mut video = std::process::Command::new(&bin).args(&a)
                 .stdin(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn().unwrap();
-            std::thread::sleep(std::time::Duration::from_secs(5));
-            let _ = child.stdin.take().unwrap().write_all(b"q");
-            let out = child.wait_with_output().unwrap();
-            let err = String::from_utf8_lossy(&out.stderr);
-            assert!(out.status.success(), "ffmpeg ({tracks}): {err}");
-            let segs = std::fs::read_dir(&dir).unwrap().filter(|e| e.as_ref().unwrap().path().extension().map_or(false, |x| x == "ts")).count();
-            assert!(segs >= 2, "ffmpeg ({tracks}) записал кусков: {segs}; {err}");
+            std::thread::sleep(std::time::Duration::from_secs(7));
+            let _ = video.stdin.take().unwrap().write_all(b"q");
+            let _ = audio.stdin.take().unwrap().write_all(b"q");
+            let vo = video.wait_with_output().unwrap();
+            let ao = audio.wait_with_output().unwrap();
+            let verr = String::from_utf8_lossy(&vo.stderr);
+            let aerr = String::from_utf8_lossy(&ao.stderr);
+            assert!(vo.status.success(), "видео ({tracks}): {verr}");
+            assert!(ao.status.success(), "звук ({tracks}): {aerr}");
             let _ = feeder.join();
+            let mut vids: Vec<String> = vec![];
+            let mut auds: Vec<(f64, String)> = vec![];
+            for e in std::fs::read_dir(&dir).unwrap().flatten() {
+                let n = e.file_name().to_string_lossy().to_string();
+                let t = first_pts(&std::fs::read(e.path()).unwrap());
+                if seg_index(&n).is_some() {
+                    assert!(t.is_some(), "нет времени в {n}");
+                    vids.push(n);
+                } else if is_aud(&n) {
+                    auds.push((t.unwrap_or_else(|| panic!("нет времени в {n}")), n));
+                }
+            }
+            vids.sort();
+            assert!(vids.len() >= 3 && auds.len() >= 2, "видео {} звук {}; {verr} {aerr}", vids.len(), auds.len());
+            let v0 = first_pts(&std::fs::read(dir.join(&vids[1])).unwrap()).unwrap();
+            let a0 = auds.iter().map(|x| x.0).fold(f64::MAX, f64::min);
+            assert!((v0 - a0).abs() < 5.0, "видео {v0} и звук {a0} не на одной шкале");
+            let (anames, off) = pick_audio(auds, v0, v0 + 2.0).expect("звук для склейки");
+            let vl = dir.join("v.txt");
+            let al = dir.join("a.txt");
+            std::fs::write(&vl, vids[1..].iter().map(|n| format!("file '{d}/{n}'\n").replace('\\', "/")).collect::<String>()).unwrap();
+            std::fs::write(&al, anames.iter().map(|n| format!("file '{d}/{n}'\n").replace('\\', "/")).collect::<String>()).unwrap();
+            let out = dir.join("out.mp4");
+            let c = std::process::Command::new(&bin).args(concat_args(vl.to_str().unwrap(), Some((al.to_str().unwrap(), off)), out.to_str().unwrap())).output().unwrap();
+            assert!(c.status.success(), "склейка ({tracks}): {}", String::from_utf8_lossy(&c.stderr));
+            let info = std::process::Command::new(&bin).args(["-hide_banner", "-i", out.to_str().unwrap()]).output().unwrap();
+            let info = String::from_utf8_lossy(&info.stderr);
+            let audio_tracks = info.matches("Audio: aac").count();
+            assert!(info.contains("Video:") && audio_tracks == if tracks == "split" { 2 } else { 1 }, "ролик ({tracks}): {info}");
         }
     }
 
@@ -455,11 +571,10 @@ mod tests {
         let j = a.join(" ");
         assert!(j.contains("ddagrab=output_idx=1:framerate=60:draw_mouse=0"), "{j}");
         assert!(j.contains("[0:v]hwdownload,format=bgra,scale=1920:1080:flags=fast_bilinear,format=yuv420p[v]"), "{j}");
-        assert!(j.contains("-f f32le -ar 48000 -ac 4 -i tcp://127.0.0.1:50123"), "{j}");
-        assert!(j.contains("pan=stereo|c0=c0+c2|c1=c1+c3"), "{j}");
-        assert!(j.contains("-map [v] -map [a1] -c:v"), "{j}");
-        assert!(!j.contains("[a2]"), "{j}");
-        assert!(j.contains("-c:a aac -b:a 160k"), "{j}");
+        assert!(j.starts_with("-hide_banner -loglevel error -y -copyts -use_wallclock_as_timestamps 1 -itsoffset -50123 -f lavfi"), "{j}");
+        assert!(j.contains("-map [v] -c:v"), "{j}");
+        assert!(!j.contains("tcp:") && !j.contains("-c:a"), "{j}");
+        assert!(!j.contains("reset_timestamps"), "{j}");
         assert!(j.contains("-c:v h264_nvenc -preset p3 -tune ll -b:v 21000k"), "{j}");
         assert!(j.contains("-g 120 -keyint_min 120"), "{j}");
         assert!(j.contains("-segment_start_number 5"), "{j}");
@@ -500,15 +615,59 @@ mod tests {
     }
 
     #[test]
-    fn split_tracks() {
+    fn audio_args_and_tracks() {
+        let s = RecSettings::default();
+        let j = audio_args(&s, 50123, 12.5, "C:\\tmp\\rec", 3).join(" ");
+        assert!(j.contains("-copyts -f f32le -ar 48000 -ac 4 -i tcp://127.0.0.1:50123"), "{j}");
+        assert!(j.contains("[0:a]pan=stereo|c0=c0+c2|c1=c1+c3,alimiter=limit=0.95[a1] -map [a1] -c:a aac -b:a 160k"), "{j}");
+        assert!(j.contains("-output_ts_offset 12.500000"), "{j}");
+        assert!(j.ends_with("C:/tmp/rec/aud_3_%06d.ts"), "{j}");
         let s = RecSettings { tracks: "split".into(), ..Default::default() };
-        let j = capture_args(Source::Ddagrab, "h264_mf", &s, 0, (0, 0), (1920, 1080), "d", 0, 50123).join(" ");
-        assert!(j.contains("[1:a]pan=stereo|c0=c2|c1=c3[a1];[1:a]pan=stereo|c0=c0|c1=c1[a2]"), "{j}");
-        assert!(j.contains("-map [v] -map [a1] -map [a2]"), "{j}");
-        let s = RecSettings { tracks: "abc".into(), ..Default::default() }.sanitized();
-        assert_eq!(s.tracks, "mix");
-        let j = concat_args("l.txt", "o.mp4").join(" ");
-        assert!(j.contains("-map 0 -c copy -bsf:a aac_adtstoasc"), "{j}");
+        let j = audio_args(&s, 1, 0.0, "d", 0).join(" ");
+        assert!(j.contains("[0:a]pan=stereo|c0=c2|c1=c3[a1];[0:a]pan=stereo|c0=c0|c1=c1[a2] -map [a1] -map [a2]"), "{j}");
+        assert_eq!(RecSettings { tracks: "abc".into(), ..Default::default() }.sanitized().tracks, "mix");
+        assert!(is_aud("aud_3_000001.ts") && !is_aud("seg_000001.ts"));
+    }
+
+    #[test]
+    fn glue_args() {
+        let j = concat_args("l.txt", Some(("a.txt", 0.25)), "o.mp4").join(" ");
+        assert!(j.contains("-i l.txt -ss 0.250 -f concat -safe 0 -i a.txt -map 0:v -map 1:a -c copy -shortest -bsf:a aac_adtstoasc"), "{j}");
+        let j = concat_args("l.txt", Some(("a.txt", -0.5)), "o.mp4").join(" ");
+        assert!(j.contains("-itsoffset 0.500 -f concat"), "{j}");
+        let j = concat_args("l.txt", None, "o.mp4").join(" ");
+        assert!(j.contains("-map 0:v -c copy -movflags +faststart o.mp4"), "{j}");
+    }
+
+    #[test]
+    fn audio_pick() {
+        let p = |v: &[(f64, &str)]| v.iter().map(|(t, n)| (*t, n.to_string())).collect::<Vec<_>>();
+        let parts = p(&[(10.0, "a"), (12.0, "b"), (14.0, "c"), (16.0, "d"), (18.0, "e")]);
+        let (n, off) = pick_audio(parts.clone(), 13.0, 17.0).unwrap();
+        assert_eq!(n, vec!["b", "c", "d"]);
+        assert!((off - 1.0).abs() < 1e-9);
+        // звук начался позже видео
+        let (n, off) = pick_audio(parts.clone(), 9.0, 11.0).unwrap();
+        assert_eq!(n, vec!["a"]);
+        assert!((off + 1.0).abs() < 1e-9);
+        assert!(pick_audio(parts, 30.0, 32.0).is_some());
+        assert!(pick_audio(vec![], 1.0, 2.0).is_none());
+        assert!(pick_audio(p(&[(50.0, "z")]), 1.0, 2.0).is_none());
+    }
+
+    #[test]
+    fn pts_from_ts_packet() {
+        // Пакет TS с началом PES видео и PTS = 90000 (1 секунда)
+        let mut pkt = vec![0u8; 188];
+        pkt[..4].copy_from_slice(&[0x47, 0x41, 0x00, 0x10]);
+        let pts: u64 = 90_000;
+        let pes = [0, 0, 1, 0xE0, 0, 0, 0x80, 0x80, 5, (0x21 | ((pts >> 29) & 0x0E)) as u8, (pts >> 22) as u8, (((pts >> 14) & 0xFE) | 1) as u8, (pts >> 7) as u8, (((pts << 1) & 0xFE) | 1) as u8];
+        pkt[4..4 + pes.len()].copy_from_slice(&pes);
+        let mut ts = vec![0u8; 188];
+        ts[0] = 0x47; // пакет без начала PES — пропускается
+        ts.extend(pkt);
+        assert_eq!(first_pts(&ts), Some(1.0));
+        assert_eq!(first_pts(&[0u8; 376]), None);
     }
 
     #[test]

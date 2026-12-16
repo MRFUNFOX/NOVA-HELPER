@@ -134,14 +134,15 @@ pub fn interleave(mic: &[f32], sys: &[f32], mic_on: bool, sys_on: bool) -> Vec<f
 }
 
 /// Запустить звук: ждём, пока ffmpeg подключится к `listener`, и отдаём ему поток, пока не остановят
-pub fn start(listener: TcpListener) -> AudioRun {
+/// `t0` — момент первого отсчёта: до подключения ffmpeg и открытия устройств — тишина, дальше ровно по времени
+pub fn start(listener: TcpListener, t0: Instant) -> AudioRun {
     let stop = Arc::new(AtomicBool::new(false));
     let st = stop.clone();
-    let handle = std::thread::spawn(move || run(listener, st));
+    let handle = std::thread::spawn(move || run(listener, st, t0));
     AudioRun { stop, handle: Some(handle) }
 }
 
-fn run(listener: TcpListener, stop: Arc<AtomicBool>) {
+fn run(listener: TcpListener, stop: Arc<AtomicBool>, t0: Instant) {
     let _ = listener.set_nonblocking(true);
     let begin = Instant::now();
     let mut conn = loop {
@@ -164,7 +165,6 @@ fn run(listener: TcpListener, stop: Arc<AtomicBool>) {
     let _mic_stream = host.default_input_device().and_then(|d| open(d, false, mic.clone()));
     let _sys_stream = host.default_output_device().and_then(|d| open(d, true, sys.clone()));
 
-    let t0 = Instant::now();
     let mut sent: u64 = 0;
     while !stop.load(Ordering::SeqCst) {
         let due = (t0.elapsed().as_secs_f64() * AUDIO_RATE as f64) as u64;

@@ -58,9 +58,16 @@ struct Inner {
     last_progress: Instant,
     /// Запись не получается — сторож больше не пробует, пока игрок снова не включит
     broken: bool,
-    /// Звук для текущего ffmpeg
+    /// Звук: поток хелпера и отдельный ffmpeg, который его сжимает (свои куски aud_*)
     audio: Option<crate::rec_audio::AudioRun>,
+    achild: Option<Child>,
+    /// Номер запуска звука (в именах кусков) и когда запущен
+    arun: u64,
+    astarted: Option<Instant>,
 }
+
+/// Отсчёт времени кусков: секунды Unix при старте хелпера (у видео и звука одна шкала)
+static BASE: LazyLock<u64> = LazyLock::new(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()));
 
 static REC: LazyLock<Mutex<Inner>> = LazyLock::new(|| {
     Mutex::new(Inner {
@@ -75,6 +82,9 @@ static REC: LazyLock<Mutex<Inner>> = LazyLock::new(|| {
         last_progress: Instant::now(),
         broken: false,
         audio: None,
+        achild: None,
+        arun: 0,
+        astarted: None,
     })
 });
 /// Идёт склейка ролика — старые куски не удаляем
@@ -332,13 +342,7 @@ fn spawn(app: &AppHandle, g: &mut Inner, mon: (u32, (i32, i32), (u32, u32))) -> 
     // Монитор игры не на первой видеокарте — быстрый захват его не видит, пишем запасным способом
     let source = if idx == u32::MAX { Source::Gdigrab } else { g.source };
     let enc = g.encoder.clone().unwrap_or_else(|| "h264_mf".into());
-    // Звук ffmpeg забирает у хелпера по локальному соединению (только 127.0.0.1, свободный порт)
-    if let Some(a) = g.audio.take() {
-        a.stop();
-    }
-    let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).map_err(|e| e.to_string())?;
-    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
-    let mut args = core::capture_args(source, &enc, &s, idx.min(15), origin, size, &dir.display().to_string(), next, port);
+    let mut args = core::capture_args(source, &enc, &s, idx.min(15), origin, size, &dir.display().to_string(), next, *BASE);
     // Для разбора проблем: раз в 2 секунды ffmpeg пишет, сколько кадров повторил и выбросил (progress.txt)
     let progress = dir.join("progress.txt").display().to_string();
     args.splice(0..0, ["-progress".to_string(), progress, "-stats_period".into(), "2".into()]);
@@ -350,17 +354,52 @@ fn spawn(app: &AppHandle, g: &mut Inner, mon: (u32, (i32, i32), (u32, u32))) -> 
     }
     let child = command(app, &args).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(log).spawn().map_err(|e| e.to_string())?;
     job::attach(&child);
-    g.audio = Some(crate::rec_audio::start(listener));
     g.child = Some(child);
+    // Звук — заново вместе с видео (дорожки могли поменяться)
+    spawn_audio(app, g, &s);
     g.started = Some(Instant::now());
     g.last_newest = None;
     g.last_progress = Instant::now();
     Ok(())
 }
 
-/// Остановить звук (после ffmpeg; замок не держим во время ожидания)
+/// Запустить звук: поток хелпера + отдельный ffmpeg. Не вышло — запись идёт без звука, сторож попробует ещё.
+fn spawn_audio(app: &AppHandle, g: &mut Inner, s: &RecSettings) {
+    // Сначала ffmpeg: тогда поток звука не ждёт записи в закрытое соединение
+    let (old, oldc) = (g.audio.take(), g.achild.take());
+    if let Some(mut c) = oldc {
+        let _ = c.kill();
+        let _ = c.wait();
+    }
+    if let Some(a) = old {
+        a.stop();
+    }
+    g.astarted = Some(Instant::now());
+    let dir = seg_dir(app);
+    let Ok(listener) = std::net::TcpListener::bind(("127.0.0.1", 0)) else { return };
+    let Ok(port) = listener.local_addr().map(|a| a.port()) else { return };
+    // Первый отсчёт звука — этот момент: смещение от BASE по часам компьютера, дальше время идёт по отсчётам
+    let t0 = Instant::now();
+    let offset = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64()) - *BASE as f64;
+    g.arun += 1;
+    let args = core::audio_args(s, port, offset, &dir.display().to_string(), g.arun);
+    let log = fs::File::create(dir.join("ffmpeg-audio.log")).map(Stdio::from).unwrap_or_else(|_| Stdio::null());
+    let Ok(child) = command(app, &args).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(log).spawn() else { return };
+    job::attach(&child);
+    g.achild = Some(child);
+    g.audio = Some(crate::rec_audio::start(listener, t0));
+}
+
+/// Остановить звук (после видео; замок не держим во время ожидания)
 fn end_audio() {
-    let a = lock().audio.take();
+    let (a, c) = {
+        let mut g = lock();
+        (g.audio.take(), g.achild.take())
+    };
+    if let Some(mut c) = c {
+        let _ = c.kill();
+        let _ = c.wait();
+    }
     if let Some(a) = a {
         a.stop();
     }
@@ -385,6 +424,20 @@ fn clear_segments(app: &AppHandle) {
     for i in segments(app) {
         let _ = fs::remove_file(seg_dir(app).join(core::seg_name(i)));
     }
+    for (_, p) in audio_files(app) {
+        let _ = fs::remove_file(p);
+    }
+}
+
+/// Куски звука: (когда последний раз писались, путь)
+fn audio_files(app: &AppHandle) -> Vec<(std::time::SystemTime, PathBuf)> {
+    fs::read_dir(seg_dir(app))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| core::is_aud(&e.file_name().to_string_lossy()))
+        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+        .collect()
 }
 
 // ---------- сторож ----------
@@ -517,13 +570,28 @@ fn tick(app: &AppHandle) {
         crate::notice::show(app, "Мгновенный повтор завис — перезапускаю", None, "warn", 6);
         return;
     }
+    // Звук закрылся сам (видео идёт) — перезапуск, не чаще раза в 10 секунд
+    let audio_dead = g.achild.as_mut().map_or(true, |c| !matches!(c.try_wait(), Ok(None)));
+    if audio_dead && g.astarted.map_or(true, |t| t.elapsed() > Duration::from_secs(10)) {
+        spawn_audio(app, &mut g, &s);
+    }
     let record_from = g.record_from;
     let recording = g.record_from.is_some();
     drop(g);
     if !SAVING.load(Ordering::Relaxed) {
         if let Some(n) = newest {
-            for i in core::stale(&segs, n, s.minutes, record_from) {
+            let old = core::stale(&segs, n, s.minutes, record_from);
+            for &i in &old {
                 let _ = fs::remove_file(seg_dir(app).join(core::seg_name(i)));
+            }
+            // Звук старше самого старого оставшегося куска видео (с запасом) не нужен
+            let oldest = segs.iter().find(|i| !old.contains(i)).and_then(|i| fs::metadata(seg_dir(app).join(core::seg_name(*i))).ok()?.modified().ok());
+            if let Some(oldest) = oldest {
+                for (t, p) in audio_files(app) {
+                    if t + Duration::from_secs(10) < oldest {
+                        let _ = fs::remove_file(p);
+                    }
+                }
             }
         }
     }
@@ -587,9 +655,31 @@ fn glue(app: &AppHandle, kind: &str, idx: &[u64]) -> Result<(String, u64), Strin
     let (y, mo, d, h, mi, se) = local_now();
     let name = core::clip_name(kind, y, mo, d, h, mi, se);
     let out = out_dir.join(&name);
-    let list = seg_dir(app).join("list.txt");
-    fs::write(&list, core::concat_list(&seg_dir(app).display().to_string(), idx)).map_err(|e| e.to_string())?;
-    let ok = command(app, &core::concat_args(&list.display().to_string(), &out.display().to_string()))
+    let dir = seg_dir(app);
+    let list = dir.join("list.txt");
+    fs::write(&list, core::concat_list(&dir.display().to_string(), idx)).map_err(|e| e.to_string())?;
+    // Звук: куски, которые покрывают время видео (по меткам времени внутри кусков)
+    let pts = |p: &Path| fs::File::open(p).ok().and_then(|f| {
+        use std::io::Read;
+        let mut b = vec![0u8; 188 * 64];
+        let n = f.take(b.len() as u64).read(&mut b).ok()?;
+        core::first_pts(&b[..n])
+    });
+    let v0 = pts(&dir.join(core::seg_name(idx[0])));
+    let v1 = idx.last().and_then(|i| pts(&dir.join(core::seg_name(*i)))).map(|t| t + core::SEG_SECS as f64);
+    let parts: Vec<(f64, String)> = audio_files(app).into_iter().filter_map(|(_, p)| Some((pts(&p)?, p.file_name()?.to_string_lossy().to_string()))).collect();
+    let audio = match (v0, v1) {
+        (Some(v0), Some(v1)) => core::pick_audio(parts, v0, v1),
+        _ => None,
+    };
+    let alist = dir.join("list-audio.txt");
+    let audio = audio.and_then(|(names, off)| {
+        let d = dir.display().to_string().replace('\\', "/").replace('\'', "'\\''");
+        fs::write(&alist, names.iter().map(|n| format!("file '{d}/{n}'\n")).collect::<String>()).ok()?;
+        Some(off)
+    });
+    let alist_s = alist.display().to_string();
+    let ok = command(app, &core::concat_args(&list.display().to_string(), audio.map(|off| (alist_s.as_str(), off)), &out.display().to_string()))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
