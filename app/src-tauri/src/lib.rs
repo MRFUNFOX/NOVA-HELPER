@@ -18,6 +18,7 @@ pub fn on_main(app: &AppHandle, f: impl FnOnce(&AppHandle) + Send + 'static) {
     let a = app.clone();
     let _ = app.run_on_main_thread(move || f(&a));
 }
+mod rec_audio;
 mod rec_core;
 mod recorder;
 mod settings;

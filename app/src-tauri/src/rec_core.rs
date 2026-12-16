@@ -4,6 +4,10 @@
 //! Устройство: ffmpeg одним процессом пишет экран в куски по 2 секунды `seg_000123.ts`.
 //! Откат — последние N минут кусков; ручная запись — куски от момента старта до остановки.
 //! Сохранение склеивает куски без пережатия (`-c copy`).
+//! Звук (16.12.2026): хелпер сам пишет микрофон и звук компьютера и отдаёт их ffmpeg одним потоком
+//! на 4 канала (48 кГц, f32): 0–1 — микрофон, 2–3 — звук компьютера — через локальное соединение
+//! 127.0.0.1 (ffmpeg подключается к хелперу). ffmpeg смешивает их в одну дорожку или раскладывает на две.
+//! stdin остаётся для «q» — бережной остановки (с фильтрами `-shortest` по концу звука не срабатывает).
 
 use serde::{Deserialize, Serialize};
 
@@ -26,11 +30,17 @@ pub struct RecSettings {
     pub fps: u32,
     /// Папка для роликов; пусто — «Видео/NOVA HELPER»
     pub folder: String,
+    /// Писать микрофон
+    pub mic: bool,
+    /// Писать звук компьютера (игра, Discord, музыка)
+    pub sys: bool,
+    /// «mix» — одной дорожкой, «split» — две дорожки: звук компьютера и микрофон
+    pub tracks: String,
 }
 
 impl Default for RecSettings {
     fn default() -> Self {
-        Self { replay_on: false, minutes: 15, res: "1080p".into(), fps: 60, folder: String::new() }
+        Self { replay_on: false, minutes: 15, res: "1080p".into(), fps: 60, folder: String::new(), mic: true, sys: true, tracks: "mix".into() }
     }
 }
 
@@ -43,6 +53,9 @@ impl RecSettings {
         }
         if self.fps != 30 && self.fps != 60 {
             self.fps = 60;
+        }
+        if self.tracks != "split" {
+            self.tracks = "mix".into();
         }
         self
     }
@@ -141,6 +154,10 @@ pub fn concat_list(dir: &str, indices: &[u64]) -> String {
 }
 
 /// Видеокодеры по порядку предпочтения: сначала блок видеокарты, потом программный Windows
+/// Звук, который хелпер отдаёт ffmpeg: частота и число каналов (микрофон L R, компьютер L R)
+pub const AUDIO_RATE: u32 = 48_000;
+pub const AUDIO_CH: usize = 4;
+
 pub const ENCODERS: [&str; 4] = ["h264_nvenc", "h264_amf", "h264_qsv", "h264_mf"];
 
 /// Источник захвата экрана
@@ -164,17 +181,16 @@ pub fn capture_args(
     size: (u32, u32),
     dir: &str,
     segment_start: u64,
+    audio_port: u16,
 ) -> Vec<String> {
     let fps = s.fps.to_string();
-    // stdin не отключаем: по «q» в stdin ffmpeg бережно дописывает последний кусок
     let mut a: Vec<String> = ["-hide_banner", "-loglevel", "error", "-y"].iter().map(|x| x.to_string()).collect();
-    let scale = target_size(&s.res).map(|(w, h)| format!("scale={w}:{h}:flags=fast_bilinear,"));
-    match src {
+    let scale = target_size(&s.res).map(|(w, h)| format!("scale={w}:{h}:flags=fast_bilinear,")).unwrap_or_default();
+    let vf = match src {
         Source::Ddagrab => {
             a.extend(["-f", "lavfi", "-i"].map(String::from));
             a.push(format!("ddagrab=output_idx={monitor}:framerate={}:draw_mouse=0", s.fps));
-            a.push("-vf".into());
-            a.push(format!("hwdownload,format=bgra,{}format=yuv420p", scale.unwrap_or_default()));
+            format!("[0:v]hwdownload,format=bgra,{scale}format=yuv420p[v]")
         }
         Source::Gdigrab => {
             a.extend(["-f", "gdigrab", "-framerate"].map(String::from));
@@ -187,9 +203,27 @@ pub fn capture_args(
             a.push(format!("{}x{}", size.0, size.1));
             a.push("-i".into());
             a.push("desktop".into());
-            a.push("-vf".into());
-            a.push(format!("{}format=yuv420p", scale.unwrap_or_default()));
+            format!("[0:v]{scale}format=yuv420p[v]")
         }
+    };
+    // Звук от хелпера по локальному соединению: 4 канала — микрофон (0, 1) и компьютер (2, 3)
+    a.extend(["-thread_queue_size", "1024", "-f", "f32le", "-ar"].map(String::from));
+    a.push(AUDIO_RATE.to_string());
+    a.push("-ac".into());
+    a.push(AUDIO_CH.to_string());
+    a.push("-i".into());
+    a.push(format!("tcp://127.0.0.1:{audio_port}"));
+    let af = if s.tracks == "split" {
+        // Дорожка 1 — звук компьютера, дорожка 2 — микрофон
+        "[1:a]pan=stereo|c0=c2|c1=c3[a1];[1:a]pan=stereo|c0=c0|c1=c1[a2]".to_string()
+    } else {
+        "[1:a]pan=stereo|c0=c0+c2|c1=c1+c3,alimiter=limit=0.95[a1]".to_string()
+    };
+    a.push("-filter_complex".into());
+    a.push(format!("{vf};{af}"));
+    a.extend(["-map", "[v]", "-map", "[a1]"].map(String::from));
+    if s.tracks == "split" {
+        a.extend(["-map", "[a2]"].map(String::from));
     }
     a.push("-c:v".into());
     a.push(encoder.into());
@@ -201,6 +235,8 @@ pub fn capture_args(
     // Ключевой кадр в начале каждого куска — каждый кусок можно склеивать отдельно
     let gop = (s.fps * SEG_SECS).to_string();
     a.extend(["-g".into(), gop.clone(), "-keyint_min".into(), gop]);
+    a.extend(["-c:a", "aac", "-b:a", "160k", "-ar"].map(String::from));
+    a.push(AUDIO_RATE.to_string());
     a.extend(["-f", "segment", "-segment_time"].map(String::from));
     a.push(SEG_SECS.to_string());
     a.extend(["-segment_format", "mpegts", "-reset_timestamps", "1", "-segment_start_number"].map(String::from));
@@ -219,7 +255,7 @@ pub fn probe_args(encoder: &str) -> Vec<String> {
 
 /// Аргументы склейки кусков в mp4 без пережатия
 pub fn concat_args(list_path: &str, out_path: &str) -> Vec<String> {
-    ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "concat", "-safe", "0", "-i", list_path, "-c", "copy", "-movflags", "+faststart", out_path]
+    ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "concat", "-safe", "0", "-i", list_path, "-map", "0", "-c", "copy", "-bsf:a", "aac_adtstoasc", "-movflags", "+faststart", out_path]
         .iter()
         .map(|x| x.to_string())
         .collect()
@@ -318,10 +354,15 @@ mod tests {
     #[test]
     fn ddagrab_args() {
         let s = RecSettings::default();
-        let a = capture_args(Source::Ddagrab, "h264_nvenc", &s, 1, (0, 0), (1920, 1080), "C:\\tmp\\rec", 5);
+        let a = capture_args(Source::Ddagrab, "h264_nvenc", &s, 1, (0, 0), (1920, 1080), "C:\\tmp\\rec", 5, 50123);
         let j = a.join(" ");
         assert!(j.contains("ddagrab=output_idx=1:framerate=60:draw_mouse=0"), "{j}");
-        assert!(j.contains("hwdownload,format=bgra,scale=1920:1080:flags=fast_bilinear,format=yuv420p"), "{j}");
+        assert!(j.contains("[0:v]hwdownload,format=bgra,scale=1920:1080:flags=fast_bilinear,format=yuv420p[v]"), "{j}");
+        assert!(j.contains("-f f32le -ar 48000 -ac 4 -i tcp://127.0.0.1:50123"), "{j}");
+        assert!(j.contains("pan=stereo|c0=c0+c2|c1=c1+c3"), "{j}");
+        assert!(j.contains("-map [v] -map [a1] -c:v"), "{j}");
+        assert!(!j.contains("[a2]"), "{j}");
+        assert!(j.contains("-c:a aac -b:a 160k"), "{j}");
         assert!(j.contains("-c:v h264_nvenc -preset p3 -tune ll -b:v 21000k"), "{j}");
         assert!(j.contains("-g 120 -keyint_min 120"), "{j}");
         assert!(j.contains("-segment_start_number 5"), "{j}");
@@ -331,15 +372,27 @@ mod tests {
     #[test]
     fn gdigrab_and_native_args() {
         let s = RecSettings { res: "native".into(), fps: 30, ..Default::default() };
-        let j = capture_args(Source::Gdigrab, "h264_mf", &s, 0, (-1920, 0), (1920, 1080), "d", 0).join(" ");
+        let j = capture_args(Source::Gdigrab, "h264_mf", &s, 0, (-1920, 0), (1920, 1080), "d", 0, 50123).join(" ");
         assert!(j.contains("-f gdigrab -framerate 30 -draw_mouse 0 -offset_x -1920 -offset_y 0 -video_size 1920x1080 -i desktop"), "{j}");
-        assert!(j.contains("-vf format=yuv420p"), "{j}");
+        assert!(j.contains("[0:v]format=yuv420p[v]"), "{j}");
         assert!(!j.contains("nvenc"), "{j}");
     }
 
     #[test]
+    fn split_tracks() {
+        let s = RecSettings { tracks: "split".into(), ..Default::default() };
+        let j = capture_args(Source::Ddagrab, "h264_mf", &s, 0, (0, 0), (1920, 1080), "d", 0, 50123).join(" ");
+        assert!(j.contains("[1:a]pan=stereo|c0=c2|c1=c3[a1];[1:a]pan=stereo|c0=c0|c1=c1[a2]"), "{j}");
+        assert!(j.contains("-map [v] -map [a1] -map [a2]"), "{j}");
+        let s = RecSettings { tracks: "abc".into(), ..Default::default() }.sanitized();
+        assert_eq!(s.tracks, "mix");
+        let j = concat_args("l.txt", "o.mp4").join(" ");
+        assert!(j.contains("-map 0 -c copy -bsf:a aac_adtstoasc"), "{j}");
+    }
+
+    #[test]
     fn names_and_clock() {
-        assert_eq!(clip_name("Откат", 2026, 12, 12, 0, 5, 9), "Откат 2026-12-12 00-05-09.mp4");
+        assert_eq!(clip_name("Повтор", 2026, 12, 12, 0, 5, 9), "Повтор 2026-12-12 00-05-09.mp4");
         assert_eq!(clock(134), "02:14");
         assert_eq!(clock(3734), "1:02:14");
     }

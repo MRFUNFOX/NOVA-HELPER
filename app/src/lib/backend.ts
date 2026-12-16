@@ -76,13 +76,13 @@ export interface PinsState { enabled: boolean; pins: Pin[]; editorKey: string; e
 export interface ChatMsg { role: 'system' | 'user' | 'assistant'; content: string }
 
 /** Плагин «Запись и откат» */
-export interface RecSettings { replayOn: boolean; minutes: number; res: '720p' | '1080p' | '1440p' | 'native'; fps: number; folder: string }
+export interface RecSettings { replayOn: boolean; minutes: number; res: '720p' | '1080p' | '1440p' | 'native'; fps: number; folder: string; mic: boolean; sys: boolean; tracks: 'mix' | 'split' }
 export interface RecClip { name: string; secs: number }
 export interface RecState {
   installed: boolean; installing: boolean; replayOn: boolean; running: boolean; recording: boolean; recSecs: number; saving: boolean;
-  settings: RecSettings; folder: string; sizeMb: number; clips: RecClip[]; keys: [string, string, string, string]; broken: boolean;
+  settings: RecSettings; folder: string; sizeMb: number; clips: RecClip[]; keys: [string, string, string, string, string]; broken: boolean;
 }
-export type RecAction = 'record' | 'save' | 'replay' | 'hide' | 'panel';
+export type RecAction = 'record' | 'save' | 'replay' | 'hide' | 'panel' | 'mic';
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -322,10 +322,10 @@ function mockRec(): RecState {
   if (mockState.rec) return mockState.rec;
   const p = new URLSearchParams(location.search);
   mockState.rec = {
-    installed: !p.has('recoff'), installing: false, replayOn: true, running: true, recording: p.has('recording'), recSecs: p.has('recording') ? 134 : 0, saving: false,
-    settings: { replayOn: true, minutes: 15, res: '1080p', fps: 60, folder: '' }, folder: 'C:\\Users\\Игрок\\Videos\\NOVA HELPER', sizeMb: 2306,
-    clips: p.has('noclips') ? [] : [{ name: 'Откат 2026-12-11 22-40-05.mp4', secs: 900 }, { name: 'Запись 2026-12-11 21-12-44.mp4', secs: 277 }, { name: 'Откат 2026-12-10 23-02-19.mp4', secs: 900 }, { name: 'Откат 2026-12-10 20-15-00.mp4', secs: 600 }, { name: 'Запись 2026-12-09 19-30-10.mp4', secs: 75 }],
-    keys: ['Alt+F9', 'Alt+F10', 'Alt+Shift+F10', 'Alt+X'], broken: false,
+    installed: !p.has('recoff'), installing: false, replayOn: !p.has('replayoff'), running: true, recording: p.has('recording'), recSecs: p.has('recording') ? 134 : 0, saving: false,
+    settings: { replayOn: !p.has('replayoff'), minutes: 15, res: '1080p', fps: 60, folder: '', mic: true, sys: true, tracks: 'mix' }, folder: 'C:\\Users\\Игрок\\Videos\\NOVA HELPER', sizeMb: 2306,
+    clips: p.has('noclips') ? [] : [{ name: 'Повтор 2026-12-11 22-40-05.mp4', secs: 900 }, { name: 'Запись 2026-12-11 21-12-44.mp4', secs: 277 }, { name: 'Повтор 2026-12-10 23-02-19.mp4', secs: 900 }, { name: 'Повтор 2026-12-10 20-15-00.mp4', secs: 600 }, { name: 'Запись 2026-12-09 19-30-10.mp4', secs: 75 }],
+    keys: ['Alt+F9', 'Alt+F10', 'Alt+Shift+F10', 'Alt+X', 'Ctrl+Alt+M'], broken: false,
   };
   return mockState.rec;
 }
@@ -372,13 +372,14 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
     case 'rec_action': {
       const r = mockRec();
       if (args?.action === 'replay') { r.replayOn = !r.replayOn; r.settings.replayOn = r.replayOn; }
+      if (args?.action === 'mic') r.settings.mic = !r.settings.mic;
       if (args?.action === 'record') {
         r.recording = !r.recording; r.recSecs = 0;
         if (mockState.recTimer) clearInterval(mockState.recTimer);
         if (r.recording) mockState.recTimer = setInterval(() => { r.recSecs++; }, 1000);
         else r.clips.unshift({ name: 'Запись 2026-12-12 00-20-00.mp4', secs: 12 });
       }
-      if (args?.action === 'save' && r.replayOn) r.clips.unshift({ name: 'Откат 2026-12-12 00-21-00.mp4', secs: r.settings.minutes * 60 });
+      if (args?.action === 'save' && r.replayOn) r.clips.unshift({ name: 'Повтор 2026-12-12 00-21-00.mp4', secs: r.settings.minutes * 60 });
       mockRecChanged(); return { ...r };
     }
     case 'rec_open':

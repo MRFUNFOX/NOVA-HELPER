@@ -6,7 +6,7 @@
   import { backend, type RecState, type RecSettings } from './lib/backend';
 
   let st = $state<RecState | null>(null);
-  let view = $state<'main' | 'set'>('main');
+  let view = $state<'main' | 'set' | 'replay'>('main');
   let zoom = $state(1);
   let since = $state(Date.now());
   let now = $state(Date.now());
@@ -19,6 +19,8 @@
   const RES: RecSettings['res'][] = ['720p', '1080p', '1440p', 'native'];
   const RES_NAME: Record<string, string> = { '720p': '720p', '1080p': '1080p', '1440p': '1440p', native: 'Как в игре' };
   const MIN = [5, 10, 15, 20];
+  const TRACKS: RecSettings['tracks'][] = ['mix', 'split'];
+  const ONOFF = [true, false];
   const FPS = [30, 60];
 
   function set(s: RecState) {
@@ -46,7 +48,7 @@
     const tick = setInterval(() => (now = Date.now()), 500);
     const esc = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (view === 'set') view = 'main';
+      if (view !== 'main') view = 'main';
       else void backend.recAction('hide');
     };
     window.addEventListener('keydown', esc);
@@ -71,7 +73,7 @@
   const clipsText = $derived(!st || st.clips.length === 0 ? 'Пока нет — сохраните откат или запись' : `${st.clips.length} ${plural(st.clips.length, 'сохранённый', 'сохранённых', 'сохранённых')}`);
   const gb = $derived(st ? (st.sizeMb / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) : '');
 
-  async function act(a: 'record' | 'save' | 'replay' | 'hide') {
+  async function act(a: 'record' | 'save' | 'replay' | 'hide' | 'mic') {
     err = '';
     try { set(await backend.recAction(a)); } catch (e) { err = String(e); }
   }
@@ -106,14 +108,15 @@
   <symbol id="vd" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="11.5" rx="2" /><path d="M9 20h6M12 16.5V20" /></g></symbol>
   <symbol id="ky" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="6.5" width="18" height="11" rx="2" /><path d="M7.5 14h9" /></g></symbol>
   <symbol id="fd" viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7Z" fill="none" stroke="currentColor" stroke-width="2" /></symbol>
+  <symbol id="tr" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8h3l2-3 3 7 2-4 2 2h6" /><path d="M3 17h4l2-2 3 4 2-3h7" /></g></symbol>
   <symbol id="tm" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="7.5" /><path d="M12 9v4l2.5 1.5M9.5 3h5" /></g></symbol>
 </defs></svg>
 
 <div class="p" style="zoom: {zoom}; height: {100 / zoom}vh">
   <header class="hd">
-    {#if view === 'set'}
+    {#if view !== 'main'}
       <button class="ib back" aria-label="Назад" onclick={() => (view = 'main')}><svg width="22" height="22"><use href="#lf" /></svg></button>
-      <span>Настройки</span>
+      <span>{view === 'set' ? 'Настройки' : 'Мгновенный повтор'}</span>
     {:else}
       <span>Запись и откат</span>
     {/if}
@@ -170,23 +173,23 @@
         <svg class="go" width="22" height="22"><use href="#pl" /></svg>
       </button>
     {/if}
-    <button class="r" onclick={() => act('save')} disabled={!st.replayOn || st.saving}>
-      <svg width="28" height="28"><use href="#sv" /></svg>
-      <span class="t"><b>Сохранить откат</b><span>{st.replayOn ? `${st.keys[1]} - Сохранить последние ${st.settings.minutes} минут` : 'Сначала включите откат'}</span></span>
-      <svg class="save" width="24" height="24"><use href="#sv" /></svg>
-    </button>
-    <button class="r" onclick={() => act('replay')}>
-      <svg width="28" height="28"><use href="#rp" /></svg>
-      <span class="t"><b>Откат</b><span>{st.keys[2]} - Включить и выключить</span></span>
-      <span class="sel" class:on={st.replayOn}><svg width="18" height="18"><use href="#lf" /></svg><i>{st.replayOn ? 'Вкл' : 'Выкл'}</i><svg width="18" height="18"><use href="#ch" /></svg></span>
-    </button>
-    <div class="sep"></div>
-    <div class="r off">
-      <svg width="28" height="28"><use href="#mc" /></svg>
-      <span class="t"><b>Микрофон</b><span>Звук — в следующем обновлении</span></span>
-      <span class="sel"><i>Скоро</i></span>
+    <div class="r2">
+      <button class="r" onclick={() => (view = 'replay')}>
+        <svg width="28" height="28"><use href="#rp" /></svg>
+        <span class="t"><b>Мгновенный повтор</b><span>{st.replayOn ? (st.saving ? 'Сохраняю ролик…' : `${st.keys[1]} - Сохранить последние ${st.settings.minutes} минут`) : 'Выключен · нажмите, чтобы включить'}</span></span>
+        {#if !st.replayOn}<svg class="go" width="22" height="22"><use href="#ch" /></svg>{/if}
+      </button>
+      {#if st.replayOn}
+        <button class="ib act" aria-label="Сохранить последние {st.settings.minutes} минут" title="Сохранить ({st.keys[1]})" disabled={st.saving} onclick={() => act('save')}><svg width="24" height="24"><use href="#sv" /></svg></button>
+      {/if}
     </div>
-    {#if st.broken}<p class="note warn">Запись выключилась из-за ошибки. Включите откат или запись ещё раз.</p>{/if}
+    <div class="sep"></div>
+    <button class="r" onclick={() => act('mic')}>
+      <svg width="28" height="28"><use href="#mc" /></svg>
+      <span class="t"><b>Микрофон</b><span>{st.keys[4]} - Включить и выключить</span></span>
+      <span class="sel" class:on={st.settings.mic}><svg width="18" height="18"><use href="#lf" /></svg><i>{st.settings.mic ? 'Вкл' : 'Выкл'}</i><svg width="18" height="18"><use href="#ch" /></svg></span>
+    </button>
+    {#if st.broken}<p class="note warn">Запись выключилась из-за ошибки. Включите повтор или запись ещё раз.</p>{/if}
     {#if err}<p class="note warn">{err}</p>{/if}
     <div class="bot">
       <div class="sep"></div>
@@ -196,16 +199,30 @@
         <svg class="go" width="22" height="22"><use href="#ch" /></svg>
       </button>
     </div>
-  {:else}
+  {:else if view === 'replay'}
+    <button class="r" onclick={() => act('replay')}>
+      <svg width="28" height="28"><use href="#rp" /></svg>
+      <span class="t"><b>Мгновенный повтор</b><span>{st.keys[2]} - Включить и выключить</span></span>
+      <span class="sel" class:on={st.replayOn}><svg width="18" height="18"><use href="#lf" /></svg><i>{st.replayOn ? 'Вкл' : 'Выкл'}</i><svg width="18" height="18"><use href="#ch" /></svg></span>
+    </button>
+    <button class="r" onclick={() => act('save')} disabled={!st.replayOn || st.saving}>
+      <svg width="28" height="28"><use href="#sv" /></svg>
+      <span class="t"><b>Сохранить</b><span>{st.replayOn ? (st.saving ? 'Сохраняю ролик…' : `${st.keys[1]} - Последние ${st.settings.minutes} минут`) : 'Сначала включите повтор'}</span></span>
+      <svg class="save" width="24" height="24"><use href="#sv" /></svg>
+    </button>
+    <div class="sep"></div>
     <div class="r">
       <svg width="28" height="28"><use href="#tm" /></svg>
-      <span class="t"><b>Длина отката</b><span>Займёт около {gb} ГБ на диске</span></span>
+      <span class="t"><b>Длина повтора</b><span>Займёт около {gb} ГБ на диске</span></span>
       <span class="sel">
         <button class="ib sm" aria-label="Меньше" onclick={() => change('minutes', MIN, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
         <i>{st.settings.minutes} мин</i>
         <button class="ib sm" aria-label="Больше" onclick={() => change('minutes', MIN, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
       </span>
     </div>
+    <p class="note">Пока повтор включён, хелпер держит наготове последние {st.settings.minutes} минут игры. Сохранить их можно клавишами {st.keys[1]} или кнопкой на главном экране.</p>
+    {#if err}<p class="note warn">{err}</p>{/if}
+  {:else}
     <div class="r">
       <svg width="28" height="28"><use href="#vd" /></svg>
       <span class="t"><b>Разрешение</b><span>Размер картинки в ролике</span></span>
@@ -225,17 +242,34 @@
       </span>
     </div>
     <div class="sep"></div>
-    <div class="r off">
+    <div class="r">
       <svg width="28" height="28"><use href="#mc" /></svg>
-      <span class="t"><b>Микрофон</b><span>Ваш голос</span></span>
-      <span class="sel"><i>Скоро</i></span>
+      <span class="t"><b>Микрофон</b><span>Ваш голос · {st.keys[4]}</span></span>
+      <span class="sel">
+        <button class="ib sm" aria-label="Переключить" onclick={() => change('mic', ONOFF, 1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
+        <i class:y={st.settings.mic}>{st.settings.mic ? 'Вкл' : 'Выкл'}</i>
+        <button class="ib sm" aria-label="Переключить" onclick={() => change('mic', ONOFF, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
+      </span>
     </div>
-    <div class="r off">
+    <div class="r">
       <svg width="28" height="28"><use href="#sk" /></svg>
       <span class="t"><b>Звук компьютера</b><span>Игра, Discord, музыка</span></span>
-      <span class="sel"><i>Скоро</i></span>
+      <span class="sel">
+        <button class="ib sm" aria-label="Переключить" onclick={() => change('sys', ONOFF, 1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
+        <i class:y={st.settings.sys}>{st.settings.sys ? 'Вкл' : 'Выкл'}</i>
+        <button class="ib sm" aria-label="Переключить" onclick={() => change('sys', ONOFF, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
+      </span>
     </div>
-    <p class="note">Звук появится в следующем обновлении — одной дорожкой. Сейчас ролики без звука.</p>
+    <div class="r">
+      <svg width="28" height="28"><use href="#tr" /></svg>
+      <span class="t"><b>Дорожки</b><span>{st.settings.tracks === 'split' ? 'Компьютер и микрофон — отдельно' : 'Весь звук вместе'}</span></span>
+      <span class="sel">
+        <button class="ib sm" aria-label="Меньше" onclick={() => change('tracks', TRACKS, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
+        <i>{st.settings.tracks === 'split' ? 'Раздельно' : 'Одна'}</i>
+        <button class="ib sm" aria-label="Больше" onclick={() => change('tracks', TRACKS, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
+      </span>
+    </div>
+    <p class="note">{st.settings.tracks === 'split' ? 'В ролике две звуковые дорожки: 1 — компьютер, 2 — микрофон. Удобно для монтажа: голос можно приглушить отдельно.' : 'Голос и звук компьютера смешаны в одну дорожку — ролик сразу можно выкладывать.'}</p>
     <div class="sep"></div>
     <button class="r" onclick={() => open()}>
       <svg width="28" height="28"><use href="#fd" /></svg>
@@ -244,7 +278,7 @@
     </button>
     <div class="r">
       <svg width="28" height="28"><use href="#ky" /></svg>
-      <span class="t"><b>Клавиши</b><span>{st.keys.join(' · ')}</span></span>
+      <span class="t"><b>Клавиши</b><span title={st.keys.join(' · ')}>{st.keys.join(' · ')}</span></span>
     </div>
     {#if err}<p class="note warn">{err}</p>{/if}
   {/if}
@@ -274,9 +308,14 @@
   .r .t { flex: 1; min-width: 0; line-height: 1.35; }
   .r .t b { display: block; font-weight: 500; font-size: 16px; color: #f2f2f2; }
   .r .t span { display: block; font-size: 13.5px; color: #b9b9b9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .r:disabled .t b, .r.off .t b { color: #8d8d8d; }
-  .r:disabled > svg, .r.off > svg { opacity: 0.5; }
+  .r:disabled .t b { color: #8d8d8d; }
+  .r:disabled > svg { opacity: 0.5; }
   .r.rec .t b { color: #ff6b6f; }
+  .r2 { display: flex; align-items: center; padding-right: 16px; }
+  .r2 .r { flex: 1; min-width: 0; padding-right: 8px; }
+  .ib.act { width: 40px; height: 40px; color: #ffc300; border-radius: 10px; }
+  .ib.act:disabled { color: #6b6b6b; }
+  .sel i.y { color: #ffc300; }
   .go { color: #d8d8d8; }
   .stop { color: #ff6b6f; }
   .save { color: #ffc300; }
@@ -285,7 +324,6 @@
   .sel { display: flex; align-items: center; gap: 12px; color: #ddd; font-size: 15px; }
   .sel i { font-style: normal; min-width: 56px; text-align: center; }
   .sel.on i { color: #ffc300; }
-  .r.off .sel i { color: #7a7a7a; font-size: 13.5px; }
   .car { display: flex; align-items: center; gap: 12px; margin: 10px 0 0 28px; }
   .th { width: 92px; height: 92px; border-radius: 2px; position: relative; overflow: hidden; flex: none; }
   .th:hover { outline: 2px solid #ffc300; outline-offset: 1px; }

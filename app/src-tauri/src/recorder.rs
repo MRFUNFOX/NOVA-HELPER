@@ -8,7 +8,8 @@
 //! Один процесс ffmpeg пишет куски по 2 секунды во временную папку. Откат — последние N минут кусков,
 //! ручная запись — куски от нажатия до остановки. Сохранение склеивает куски без пережатия.
 //! Сторож раз в секунду: перезапускает упавший или зависший ffmpeg, удаляет старые куски.
-//! Этап 1: без звука (звук одной дорожкой — этап 2).
+//! Звук (16.12.2026): микрофон и звук компьютера — rec_audio.rs; одной дорожкой или раздельно — по настройке.
+//! «Откат» в интерфейсе теперь «Мгновенный повтор» (решение владельца 16.12.2026).
 
 use crate::rec_core::{self as core, RecSettings, Source};
 use serde::Serialize;
@@ -37,6 +38,7 @@ pub const KEY_RECORD: &str = "Alt+F9";
 pub const KEY_SAVE: &str = "Alt+F10";
 pub const KEY_REPLAY: &str = "Alt+Shift+F10";
 pub const KEY_PANEL: &str = "Alt+X";
+pub const KEY_MIC: &str = "Ctrl+Alt+M";
 
 struct Inner {
     child: Option<Child>,
@@ -54,6 +56,8 @@ struct Inner {
     last_progress: Instant,
     /// Запись не получается — сторож больше не пробует, пока игрок снова не включит
     broken: bool,
+    /// Звук для текущего ffmpeg
+    audio: Option<crate::rec_audio::AudioRun>,
 }
 
 static REC: LazyLock<Mutex<Inner>> = LazyLock::new(|| {
@@ -68,6 +72,7 @@ static REC: LazyLock<Mutex<Inner>> = LazyLock::new(|| {
         last_newest: None,
         last_progress: Instant::now(),
         broken: false,
+        audio: None,
     })
 });
 /// Идёт склейка ролика — старые куски не удаляем
@@ -108,11 +113,14 @@ pub fn installed(app: &AppHandle) -> bool {
 }
 
 pub fn load(app: &AppHandle) -> RecSettings {
-    settings_path(app)
+    let s = settings_path(app)
         .and_then(|p| fs::read_to_string(p).ok())
         .and_then(|t| serde_json::from_str::<RecSettings>(&t).ok())
         .unwrap_or_default()
-        .sanitized()
+        .sanitized();
+    crate::rec_audio::MIC_ON.store(s.mic, Ordering::Relaxed);
+    crate::rec_audio::SYS_ON.store(s.sys, Ordering::Relaxed);
+    s
 }
 
 fn store(app: &AppHandle, s: &RecSettings) -> Result<(), String> {
@@ -160,7 +168,7 @@ pub struct RecState {
     /// Сколько места займёт откат, МБ
     pub size_mb: u32,
     pub clips: Vec<Clip>,
-    pub keys: [&'static str; 4],
+    pub keys: [&'static str; 5],
     pub broken: bool,
 }
 
@@ -183,7 +191,7 @@ fn state(app: &AppHandle) -> RecState {
         size_mb: core::replay_size_mb(&s.res, s.fps, s.minutes),
         folder: folder.display().to_string(),
         clips: clips(app, &folder),
-        keys: [KEY_RECORD, KEY_SAVE, KEY_REPLAY, KEY_PANEL],
+        keys: [KEY_RECORD, KEY_SAVE, KEY_REPLAY, KEY_PANEL, KEY_MIC],
         broken,
         settings: s,
     }
@@ -247,12 +255,39 @@ fn monitor(app: &AppHandle) -> (u32, (i32, i32), (u32, u32)) {
     };
     let Some(m) = crate::pins::game_monitor(&w) else { return (0, (0, 0), (1920, 1080)) };
     let (p, s) = (*m.position(), *m.size());
-    let idx = w
-        .available_monitors()
-        .ok()
-        .and_then(|all| all.iter().position(|x| *x.position() == p))
-        .unwrap_or(0) as u32;
+    // Номер для ddagrab — по видеокарте (DXGI), как его считает ffmpeg, а не по списку мониторов Windows:
+    // у владельца они не совпали, и записался второй монитор (16.12.2026). Не нашли — u32::MAX → gdigrab.
+    let idx = dxgi::output_index(p.x, p.y).unwrap_or(u32::MAX);
     (idx, (p.x, p.y), (s.width, s.height))
+}
+
+#[cfg(windows)]
+mod dxgi {
+    use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1};
+    /// Номер выхода (монитора) первой видеокарты, у которого левый верхний угол в (x, y).
+    /// ffmpeg ddagrab берёт видеокарту по умолчанию (первую) и монитор по этому номеру.
+    pub fn output_index(x: i32, y: i32) -> Option<u32> {
+        unsafe {
+            let f: IDXGIFactory1 = CreateDXGIFactory1().ok()?;
+            let a = f.EnumAdapters1(0).ok()?;
+            let mut i = 0;
+            while let Ok(o) = a.EnumOutputs(i) {
+                let r = o.GetDesc().ok()?.DesktopCoordinates;
+                if r.left == x && r.top == y {
+                    return Some(i);
+                }
+                i += 1;
+            }
+            None
+        }
+    }
+}
+
+#[cfg(not(windows))]
+mod dxgi {
+    pub fn output_index(_x: i32, _y: i32) -> Option<u32> {
+        Some(0)
+    }
 }
 
 /// Первый кодер, который работает на этом компьютере (видеокарта → Windows)
@@ -279,16 +314,33 @@ fn spawn(app: &AppHandle, g: &mut Inner, mon: (u32, (i32, i32), (u32, u32))) -> 
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let next = segments(app).last().map_or(0, |n| n + 1);
     let (idx, origin, size) = mon;
+    // Монитор игры не на первой видеокарте — быстрый захват его не видит, пишем запасным способом
+    let source = if idx == u32::MAX { Source::Gdigrab } else { g.source };
     let enc = g.encoder.clone().unwrap_or_else(|| "h264_mf".into());
-    let args = core::capture_args(g.source, &enc, &s, idx, origin, size, &dir.display().to_string(), next);
+    // Звук ffmpeg забирает у хелпера по локальному соединению (только 127.0.0.1, свободный порт)
+    if let Some(a) = g.audio.take() {
+        a.stop();
+    }
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).map_err(|e| e.to_string())?;
+    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    let args = core::capture_args(source, &enc, &s, idx.min(15), origin, size, &dir.display().to_string(), next, port);
     let log = fs::File::create(dir.join("ffmpeg.log")).map_err(|e| e.to_string())?;
     let child = command(app, &args).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(log).spawn().map_err(|e| e.to_string())?;
     job::attach(&child);
+    g.audio = Some(crate::rec_audio::start(listener));
     g.child = Some(child);
     g.started = Some(Instant::now());
     g.last_newest = None;
     g.last_progress = Instant::now();
     Ok(())
+}
+
+/// Остановить звук (после ffmpeg; замок не держим во время ожидания)
+fn end_audio() {
+    let a = lock().audio.take();
+    if let Some(a) = a {
+        a.stop();
+    }
 }
 
 /// Остановить ffmpeg бережно («q»), чтобы он дописал последний кусок
@@ -366,6 +418,7 @@ fn tick(app: &AppHandle) {
         if let Some(c) = g.child.take() {
             drop(g);
             stop_child(c);
+            end_audio();
             if !SAVING.load(Ordering::Relaxed) {
                 clear_segments(app);
             }
@@ -416,7 +469,7 @@ fn tick(app: &AppHandle) {
         }
         drop(g);
         if restarted {
-            crate::notice::show(app, "Откат остановился — перезапускаю", None, "warn", 6);
+            crate::notice::show(app, "Мгновенный повтор остановился — перезапускаю", None, "warn", 6);
         }
         changed(app);
         return;
@@ -434,7 +487,7 @@ fn tick(app: &AppHandle) {
         }
         g.started = Some(Instant::now());
         drop(g);
-        crate::notice::show(app, "Откат завис — перезапускаю", None, "warn", 6);
+        crate::notice::show(app, "Мгновенный повтор завис — перезапускаю", None, "warn", 6);
         return;
     }
     let record_from = g.record_from;
@@ -457,6 +510,7 @@ fn give_up(app: &AppHandle, why: &str) {
     if let Some(c) = child {
         stop_child(c);
     }
+    end_audio();
     {
         let mut g = lock();
         g.record_from = None;
@@ -546,13 +600,13 @@ fn minutes_text(secs: u64) -> String {
     if m <= 1 { "последнюю минуту".into() } else { format!("последние {m} {w}") }
 }
 
-/// Alt+F10: сохранить откат
+/// Alt+F10: сохранить мгновенный повтор
 pub fn save_replay(app: &AppHandle) {
     if !installed(app) {
         return;
     }
     if !load(app).replay_on {
-        crate::notice::show(app, &format!("Откат выключен · включить: {KEY_REPLAY}"), None, "warn", 6);
+        crate::notice::show(app, &format!("Мгновенный повтор выключен · включить: {KEY_REPLAY}"), None, "warn", 6);
         return;
     }
     if SAVING.swap(true, Ordering::SeqCst) {
@@ -562,7 +616,7 @@ pub fn save_replay(app: &AppHandle) {
     changed(&app);
     std::thread::spawn(move || {
         let idx = core::pick_replay(&segments(&app), load(&app).minutes);
-        let r = glue(&app, "Откат", &idx);
+        let r = glue(&app, "Повтор", &idx);
         SAVING.store(false, Ordering::SeqCst);
         match r {
             Ok((_, secs)) => crate::notice::show(&app, &format!("Сохранено: {}", minutes_text(secs)), Some(KEY_PANEL), "check", 6),
@@ -595,7 +649,7 @@ pub fn toggle_record(app: &AppHandle) {
             g.record_from = None;
             let secs = g.record_started.take().map_or(0, |t| t.elapsed().as_secs());
             let replay = load(app).replay_on;
-            // Откат выключен — ffmpeg больше не нужен: останавливаем сами, чтобы он дописал последний кусок
+            // Мгновенный повтор выключен — ffmpeg больше не нужен: останавливаем сами, чтобы он дописал последний кусок
             let child = if replay { None } else { g.child.take() };
             let to = segments(app).last().copied();
             drop(g);
@@ -606,6 +660,7 @@ pub fn toggle_record(app: &AppHandle) {
                 let idx = match child {
                     Some(c) => {
                         stop_child(c);
+                        end_audio();
                         core::pick_record(&segments(&app), from, true)
                     }
                     None => {
@@ -632,7 +687,21 @@ pub fn toggle_record(app: &AppHandle) {
     }
 }
 
-/// Alt+Shift+F10: включить или выключить откат
+/// Ctrl+Alt+M: микрофон в записи вкл/выкл (на лету, без перезапуска)
+pub fn toggle_mic(app: &AppHandle) {
+    if !installed(app) {
+        return;
+    }
+    let mut s = load(app);
+    s.mic = !s.mic;
+    let _ = store(app, &s);
+    let _ = load(app);
+    let text = if s.mic { "Микрофон в записи включён" } else { "Микрофон в записи выключен" };
+    crate::notice::show(app, text, None, if s.mic { "check" } else { "info" }, 4);
+    changed(app);
+}
+
+/// Alt+Shift+F10: включить или выключить мгновенный повтор
 pub fn toggle_replay(app: &AppHandle) {
     if !installed(app) {
         return;
@@ -646,9 +715,9 @@ pub fn toggle_replay(app: &AppHandle) {
         g.fails = 0;
     }
     let text = if s.replay_on {
-        format!("Откат включён · сохранить: {KEY_SAVE}")
+        format!("Мгновенный повтор включён · сохранить: {KEY_SAVE}")
     } else {
-        "Откат выключен".to_string()
+        "Мгновенный повтор выключен".to_string()
     };
     crate::notice::show(app, &text, None, if s.replay_on { "rec" } else { "info" }, 5);
     changed(app);
@@ -661,7 +730,7 @@ fn keys(app: &AppHandle, on: bool) {
         return;
     }
     let gs = app.global_shortcut();
-    let all = [KEY_RECORD, KEY_SAVE, KEY_REPLAY, KEY_PANEL];
+    let all = [KEY_RECORD, KEY_SAVE, KEY_REPLAY, KEY_PANEL, KEY_MIC];
     if !on {
         for k in all {
             let _ = gs.unregister(k);
@@ -678,6 +747,7 @@ fn keys(app: &AppHandle, on: bool) {
                 KEY_RECORD => toggle_record(app),
                 KEY_SAVE => save_replay(app),
                 KEY_REPLAY => toggle_replay(app),
+                KEY_MIC => toggle_mic(app),
                 _ => toggle_panel(app),
             }
         });
@@ -833,6 +903,7 @@ pub fn rec_remove(app: AppHandle) -> Result<RecState, String> {
     if let Some(c) = child {
         stop_child(c);
     }
+    end_audio();
     let mut s = load(&app);
     s.replay_on = false;
     let _ = store(&app, &s);
@@ -847,8 +918,9 @@ pub fn rec_save_settings(app: AppHandle, settings: RecSettings) -> Result<RecSta
     let old = load(&app);
     let new = RecSettings { replay_on: old.replay_on, ..settings }.sanitized();
     store(&app, &new)?;
-    // Качество изменилось — ffmpeg перезапускается с новыми настройками (откат начнётся заново)
-    if (old.res.as_str(), old.fps) != (new.res.as_str(), new.fps) {
+    // Качество или дорожки изменились — ffmpeg перезапускается с новыми настройками (повтор начнётся заново).
+    // Микрофон и звук компьютера включаются на лету, без перезапуска.
+    if (old.res.as_str(), old.fps, old.tracks.as_str()) != (new.res.as_str(), new.fps, new.tracks.as_str()) {
         let c = lock().child.take();
         if let Some(c) = c {
             stop_child(c);
@@ -866,6 +938,7 @@ pub fn rec_action(app: AppHandle, action: String) -> RecState {
         "replay" => toggle_replay(&app),
         "hide" => hide_panel(&app),
         "panel" => toggle_panel(&app),
+        "mic" => toggle_mic(&app),
         _ => {}
     }
     state(&app)
