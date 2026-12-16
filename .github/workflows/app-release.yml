@@ -50,6 +50,18 @@ jobs:
           # Новый ключ — сброс кеша: в старом остались следы сборки распознавания речи без её библиотек
           key: voice-asr-1
 
+      # Библиотеку распознавания речи sherpa-onnx её сборка скачивает в target/sherpa-onnx-prebuilt,
+      # а кеш эту папку не сохраняет — остаётся только «уже скачано», и сборка падает
+      # («could not find native static library sherpa-onnx-c-api»). Нет папки — забываем старую сборку sherpa, она скачает заново.
+      - name: Распознавание речи — проверка кеша
+        shell: bash
+        run: |
+          t=app/src-tauri/target
+          if [ ! -d "$t/sherpa-onnx-prebuilt" ]; then
+            rm -rf $t/*/build/sherpa-onnx-sys-* $t/*/.fingerprint/sherpa-onnx-sys-* $t/*/deps/*sherpa_onnx_sys*
+            echo "Библиотеки sherpa-onnx нет в кеше — скачается заново"
+          fi
+
       - name: Установка
         working-directory: app
         run: npm ci
