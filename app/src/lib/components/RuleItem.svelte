@@ -21,6 +21,7 @@
   import { pinnable } from '../pins';
   import Lazy from './Lazy.svelte';
   import { contains, estimate } from '../tree';
+  import { lawMarks, docHasStars } from '../lawmarks';
 
   let { node, doc, depth = 0, inPoint = false, law = false }: { node: RuleNode; doc: RuleDocument; depth?: number; inPoint?: boolean; law?: boolean } = $props();
 
@@ -41,8 +42,11 @@
   const titled = $derived(node.kind === 'article' && node.children.length > 0 && !node.text.includes('\n'));
   const focusId = $derived(app.view.kind === 'doc' ? app.view.focus : undefined);
   const focused = $derived(focusId === node.id);
-  const firstLine = $derived(structural ? tameCaps((node.text.split('\n')[0] ?? '').replace(/\s*:\s*$/, '')) : (node.text.split('\n')[0] ?? ''));
-  const restText = $derived(node.text.split('\n').slice(1).join('\n'));
+  /** Статья УК: звёзды и вид статьи — отдельно от текста */
+  const marks = $derived(lawMarks(node, law && !structural));
+  const starsShown = $derived(law && !structural && node.punishments.length > 0 && docHasStars(doc) ? marks.stars : undefined);
+  const firstLine = $derived(structural ? tameCaps((node.text.split('\n')[0] ?? '').replace(/\s*:\s*$/, '')) : (marks.text.split('\n')[0] ?? ''));
+  const restText = $derived(marks.text.split('\n').slice(1).join('\n'));
   const sub = $derived(inPoint || node.kind === 'part' || (!law && (node.number?.split('.').length ?? 0) > 2));
   const count = $derived.by(() => {
     if (!structural || depth !== 0) return 0;
@@ -200,13 +204,13 @@
           </div>
         {/each}
 
-        <div class="text selectable" class:titled><RichText text={node.text} /></div>
+        <div class="text selectable" class:titled class:has-jur={!!marks.jur}>{#if marks.jur}<span class="jur" data-j={marks.jur}>{marks.jur}</span> {/if}<RichText text={marks.text} /></div>
 
         {@render annotations(node.annotations)}
 
         {@render pictures()}
 
-        {#if node.punishments.length}<Punishments items={node.punishments} />{/if}
+        {#if node.punishments.length}<Punishments items={node.punishments} stars={starsShown} {law} />{/if}
 
         {#if children.length}
           <div class="subs">
@@ -333,6 +337,10 @@
   .body { min-width: 0; }
   .text { line-height: 1.6; padding-top: 2px; }
   .text.titled { font-weight: 700; color: var(--text); }
+  .text.has-jur :global(p:first-child) { display: inline; }
+  .jur { display: inline-block; vertical-align: 1px; margin-right: 2px; padding: 1px 7px; border-radius: 6px; font-size: var(--fs-xs); font-weight: 700; background: var(--info-tint); color: var(--info); }
+  .jur[data-j='Региональная'] { background: var(--success-tint, rgba(111, 220, 154, 0.12)); color: var(--success, #6fdc9a); }
+  .jur[data-j='Финансовая'] { background: var(--accent-tint); color: var(--accent-soft); }
 
   /* Подпункты: ветка от пункта */
   .subs { margin-top: 10px; display: flex; flex-direction: column; }

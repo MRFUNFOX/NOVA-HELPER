@@ -2,17 +2,23 @@
   // Наказание за пункт: подпись с молотком и цветные плашки (красный — навсегда/ЧС, оранжевый — бан, жёлтый — остальное)
   import type { Punishment } from '@shared/types';
   import Icon from './Icon.svelte';
+  import Stars from './Stars.svelte';
   import { variants } from '../punish';
+  import { realTime } from '../lawmarks';
 
-  let { items, compact = false }: { items: Punishment[]; compact?: boolean } = $props();
-  const chips = $derived(items.flatMap((p) => variants(p)));
+  /** `stars` — звёзды статьи УК (0 — без звёзд); не задано — не показываем. `law` — срок и в реальном времени */
+  let { items, compact = false, stars, law = false }: { items: Punishment[]; compact?: boolean; stars?: number; law?: boolean } = $props();
+  const chips = $derived(items.flatMap((p) => variants(p)).map((c) => ({ ...c, real: law ? realTime(c.text) : null })));
 </script>
 
 <div class="pun" class:compact>
   <span class="lbl"><Icon name="gavel" size={compact ? 14 : 15} />Наказание</span>
   <span class="chips">
-    {#each chips as c, i (i)}<span class="chip {c.level} selectable">{c.text}</span>{/each}
+    {#each chips as c, i (i)}<span class="pair"><span class="chip {c.level} selectable">{c.text}</span>{#if c.real}<span class="real selectable">({c.real})</span>{/if}</span>{/each}
   </span>
+  {#if stars !== undefined}
+    <span class="want">{#if stars}Звёзды <Stars n={stars} size={compact ? 13 : 15} />{:else}Без звёзд{/if}</span>
+  {/if}
 </div>
 
 <style>
@@ -44,6 +50,10 @@
     background: var(--accent-tint); color: var(--accent);
     border: 1px solid var(--accent-line);
   }
+  .pair { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+  .real { display: inline-flex; align-items: center; min-height: 26px; font-size: var(--fs-sm); font-weight: 600; color: var(--text-muted); }
+  .compact .real { font-size: var(--fs-xs); min-height: 24px; }
+  .want { display: inline-flex; align-items: center; gap: 6px; height: 26px; margin-left: auto; font-size: var(--fs-xs); font-weight: 700; color: var(--text-muted); flex-shrink: 0; }
   .compact .chip { font-size: var(--fs-xs); min-height: 24px; padding: 2px 8px; }
   .chip.ban { background: var(--orange-tint); color: var(--orange); border-color: color-mix(in srgb, var(--orange-line) 38%, transparent); }
   .chip.severe { background: var(--danger-tint); color: var(--danger); border-color: color-mix(in srgb, var(--danger-line) 40%, transparent); }

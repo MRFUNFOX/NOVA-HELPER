@@ -2,6 +2,7 @@
   import { fly } from 'svelte/transition';
   import Icon from './Icon.svelte';
   import Punishments from './Punishments.svelte';
+  import { docHasStars, lawMarks } from '../lawmarks';
   import { app, categoryIcon, docCategory, shortTitle } from '../state.svelte';
   import { nodeBadge, snippet, type Entry } from '../search';
   import { isStructural } from '../punish';
@@ -81,7 +82,8 @@
           <span class="snip selectable">{#each parts(s.text, s.marks) as p, k (k)}{#if p.m}<mark>{p.s}</mark>{:else}{p.s}{/if}{/each}</span>
         </span>
         {#if e.node.punishments.length}
-          <span class="pun"><Punishments items={e.node.punishments} compact /></span>
+          {@const law = e.doc.scope === 'server'}
+          <span class="pun"><Punishments items={e.node.punishments} compact {law} stars={law && docHasStars(e.doc) ? lawMarks(e.node).stars : undefined} /></span>
         {/if}
       </button>
     {/each}

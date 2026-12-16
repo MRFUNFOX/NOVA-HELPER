@@ -8,6 +8,8 @@
   import { keys } from './lib/hotkey';
   import { BUYER_W, CALC_W, PIN_BG_DEFAULT, PIN_FONT, PIN_W, type Pin } from './lib/pins';
   import CalcPin from './lib/components/CalcPin.svelte';
+  import Stars from './lib/components/Stars.svelte';
+  import { realTime } from './lib/lawmarks';
   import { fmtPrice, minutesLeft, timeLabel } from './lib/prices';
   import Icon from './lib/components/Icon.svelte';
 
@@ -344,10 +346,13 @@
         <div class="h askref"><span class="badge">4.1</span><span class="doc">Общие правила проекта</span></div>
         <p class="askfoot">Образец: здесь появятся ответы на вопрос голосом. Это не закреплённое окно — двигай и настраивай его вид</p>
       {:else}
-        <div class="h"><span class="badge">{p.badge}</span><span class="doc">{p.doc}</span></div>
+        <div class="h"><span class="badge">{p.badge}</span>{#if p.jur}<span class="jur" data-j={p.jur}>{p.jur}</span>{/if}<span class="doc">{p.doc}</span></div>
         <p class="text">{p.text}</p>
         {#if p.punish.length}
-          <div class="pun">{#each p.punish as x (x)}<span>{x}</span>{/each}</div>
+          <div class="pun">{#each p.punish as x (x)}{@const r = p.law ? realTime(x) : null}<span>{x}{#if r}<i>&nbsp;({r})</i>{/if}</span>{/each}</div>
+        {/if}
+        {#if p.stars !== undefined}
+          <div class="want">{#if p.stars}<Stars n={p.stars} size={13} />{:else}Без звёзд{/if}</div>
         {/if}
       {/if}
     </div>
@@ -442,6 +447,11 @@
   .text { margin: 0; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
   .pun { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 0.5em; }
   .pun span { padding: 2px 8px; border-radius: 5px; background: rgba(255, 90, 95, 0.3); color: #ffc2c4; font-size: 0.86em; font-weight: 800; }
+  .pun i { font-style: normal; font-weight: 600; color: rgba(255, 220, 222, 0.75); }
+  .jur { flex-shrink: 0; padding: 1px 6px; border-radius: 5px; background: rgba(143, 176, 255, 0.22); color: #b8ccff; font-weight: 700; font-size: 0.78em; }
+  .jur[data-j='Региональная'] { background: rgba(111, 220, 154, 0.2); color: #9ce8bb; }
+  .jur[data-j='Финансовая'] { background: rgba(255, 195, 0, 0.2); color: var(--accent-soft); }
+  .want { margin-top: 0.45em; display: flex; align-items: center; gap: 6px; font-size: 0.82em; font-weight: 700; color: rgba(255, 255, 255, 0.6); }
 
   .ctrl { position: absolute; top: -32px; right: -4px; display: flex; gap: 4px; z-index: 2; }
   .ctrl.inside { top: 6px; right: 6px; padding: 3px; border-radius: 8px; background: rgba(14, 15, 19, 0.85); }

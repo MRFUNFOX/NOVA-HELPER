@@ -7,6 +7,7 @@ import type { Entry } from './search';
 import type { BuyerPinData } from './prices';
 import type { Period } from './calc';
 import { nodeBadge } from './search';
+import { docHasStars, lawMarks } from './lawmarks';
 
 export interface Pin {
   /** Уникальный ключ окна: документ + пункт */
@@ -21,6 +22,9 @@ export interface Pin {
   /** Текст пункта; подпункты — отдельными строками */
   text: string;
   punish: string[];
+  /** Статья УК: звёзды (0 — без звёзд; нет — не показывать) и вид статьи */
+  stars?: number;
+  jur?: string;
   /** Окно скупщика (цены товара), калькулятора или закреплённый ответ помощника (вопрос голосом в игре) — вместо пункта правил */
   kind?: 'buyer' | 'calc' | 'answer';
   buyer?: BuyerPinData;
@@ -80,7 +84,9 @@ export function pinnable(n: RuleNode): boolean {
 /** `doc` — короткое название документа (shortTitle из state) */
 export function pinFrom(e: Entry, doc: string): Pin {
   const law = e.doc.scope === 'server';
-  const text = [e.node.text.trim(), ...childLines(e.node, law)].filter(Boolean).join('\n');
+  const marks = lawMarks(e.node, law);
+  const text = [marks.text.trim(), ...childLines(e.node, law)].filter(Boolean).join('\n');
+  const withStars = law && e.node.punishments.length > 0 && docHasStars(e.doc);
   return {
     key: `${e.doc.id}#${e.node.id}`,
     docId: e.doc.id,
@@ -90,10 +96,12 @@ export function pinFrom(e: Entry, doc: string): Pin {
     law,
     text,
     punish: e.node.punishments.map((p) => p.raw),
+    ...(withStars ? { stars: marks.stars } : {}),
+    ...(marks.jur ? { jur: marks.jur } : {}),
   };
 }
 
 /** Тексты закреплённых пунктов поменялись? (раскладку не сравниваем) */
 export function sameContent(a: Pin, b: Pin) {
-  return a.badge === b.badge && a.doc === b.doc && a.text === b.text && a.punish.join('|') === b.punish.join('|');
+  return a.badge === b.badge && a.doc === b.doc && a.text === b.text && a.punish.join('|') === b.punish.join('|') && a.stars === b.stars && a.jur === b.jur;
 }
