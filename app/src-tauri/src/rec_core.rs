@@ -174,10 +174,21 @@ fn contiguous_tail(v: &[u64]) -> Vec<u64> {
     v[start..].to_vec()
 }
 
-/// Файл списка для склейки ffmpeg (`-f concat`): путь в одинарных кавычках, обратная косая — в прямую
-pub fn concat_list(dir: &str, indices: &[u64]) -> String {
+/// Файл списка для склейки ffmpeg (`-f concat`): путь в одинарных кавычках, обратная косая — в прямую.
+/// С началом каждого куска (из меток времени): длина куска = до начала следующего. Иначе ffmpeg
+/// сам оценивает длину и на каждом стыке ошибается на миллисекунды — звук и картинка расходятся.
+pub fn concat_list_timed(dir: &str, items: &[(String, Option<f64>)]) -> String {
     let d = dir.replace('\\', "/").replace('\'', "'\\''");
-    indices.iter().map(|&i| format!("file '{}/{}'\n", d, seg_name(i))).collect()
+    let mut out = String::new();
+    for (k, (name, t)) in items.iter().enumerate() {
+        out += &format!("file '{d}/{name}'\n");
+        if let (Some(t), Some((_, Some(next)))) = (t, items.get(k + 1)) {
+            if next > t {
+                out += &format!("duration {:.6}\n", next - t);
+            }
+        }
+    }
+    out
 }
 
 /// Видеокодеры по порядку предпочтения: сначала блок видеокарты, потом программный Windows
@@ -559,8 +570,14 @@ mod tests {
     }
 
     #[test]
+    fn concat_list_with_durations() {
+        let t = concat_list_timed("d", &[("a".into(), Some(10.0)), ("b".into(), Some(12.01)), ("c".into(), None)]);
+        assert_eq!(t, "file 'd/a'\nduration 2.010000\nfile 'd/b'\nfile 'd/c'\n");
+    }
+
+    #[test]
     fn concat_list_escapes_path() {
-        let t = concat_list("C:\\Users\\O'Neil\\seg", &[1, 2]);
+        let t = concat_list_timed("C:\\Users\\O'Neil\\seg", &[(seg_name(1), None), (seg_name(2), None)]);
         assert_eq!(t, "file 'C:/Users/O'\\''Neil/seg/seg_000001.ts'\nfile 'C:/Users/O'\\''Neil/seg/seg_000002.ts'\n");
     }
 

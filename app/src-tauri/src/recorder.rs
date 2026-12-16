@@ -657,25 +657,29 @@ fn glue(app: &AppHandle, kind: &str, idx: &[u64]) -> Result<(String, u64), Strin
     let out = out_dir.join(&name);
     let dir = seg_dir(app);
     let list = dir.join("list.txt");
-    fs::write(&list, core::concat_list(&dir.display().to_string(), idx)).map_err(|e| e.to_string())?;
-    // Звук: куски, которые покрывают время видео (по меткам времени внутри кусков)
+    // Метки времени кусков: по ним точные длины и совмещение звука с картинкой
     let pts = |p: &Path| fs::File::open(p).ok().and_then(|f| {
         use std::io::Read;
         let mut b = vec![0u8; 188 * 64];
         let n = f.take(b.len() as u64).read(&mut b).ok()?;
         core::first_pts(&b[..n])
     });
-    let v0 = pts(&dir.join(core::seg_name(idx[0])));
-    let v1 = idx.last().and_then(|i| pts(&dir.join(core::seg_name(*i)))).map(|t| t + core::SEG_SECS as f64);
+    let vids: Vec<(String, Option<f64>)> = idx.iter().map(|&i| (core::seg_name(i), pts(&dir.join(core::seg_name(i))))).collect();
+    fs::write(&list, core::concat_list_timed(&dir.display().to_string(), &vids)).map_err(|e| e.to_string())?;
+    let v0 = vids.first().and_then(|v| v.1);
+    let v1 = vids.last().and_then(|v| v.1).map(|t| t + core::SEG_SECS as f64);
     let parts: Vec<(f64, String)> = audio_files(app).into_iter().filter_map(|(_, p)| Some((pts(&p)?, p.file_name()?.to_string_lossy().to_string()))).collect();
     let audio = match (v0, v1) {
-        (Some(v0), Some(v1)) => core::pick_audio(parts, v0, v1),
+        (Some(v0), Some(v1)) => core::pick_audio(parts.clone(), v0, v1),
         _ => None,
     };
     let alist = dir.join("list-audio.txt");
     let audio = audio.and_then(|(names, off)| {
-        let d = dir.display().to_string().replace('\\', "/").replace('\'', "'\\''");
-        fs::write(&alist, names.iter().map(|n| format!("file '{d}/{n}'\n")).collect::<String>()).ok()?;
+        let items: Vec<(String, Option<f64>)> = names.into_iter().map(|n| {
+            let t = parts.iter().find(|p| p.1 == n).map(|p| p.0);
+            (n, t)
+        }).collect();
+        fs::write(&alist, core::concat_list_timed(&dir.display().to_string(), &items)).ok()?;
         Some(off)
     });
     let alist_s = alist.display().to_string();
