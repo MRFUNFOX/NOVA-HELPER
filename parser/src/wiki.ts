@@ -15,7 +15,11 @@ export const WIKI = 'https://wiki.nova-rp.com';
 /** Разделы сайта, которые не статьи (каталоги, карта, онлайн и т. п.) */
 const NOT_ARTICLES = new Set(['items', 'vehicles', 'catalog', 'map', 'online', 'changelog', 'admin', 'api', 'favorites', 'search', 'auth']);
 /** Откуда можно показывать картинки */
-const IMG_HOSTS = ['s3.grandroleplay.ru', 'wiki.nova-rp.com'];
+const IMG_HOSTS = ['files.nova-gamecloud.com', 'wiki.nova-rp.com'];
+/** Вики перенесла картинки (замечено 16.12.2026): s3.grandroleplay.ru/grand-assets/… отдаёт 404, тот же файл —
+ *  files.nova-gamecloud.com/nova-assets/…. Статьи из кеша сборщика (с прежней датой) ещё со старыми адресами. */
+const OLD_IMG = 'https://s3.grandroleplay.ru/grand-assets/';
+const NEW_IMG = 'https://files.nova-gamecloud.com/nova-assets/';
 
 /** Кусок текста: жирный, курсив, ссылка */
 export interface Run { t: string; b?: 1; i?: 1; href?: string }
@@ -119,7 +123,10 @@ export function safeImg(src: string | undefined): string | undefined {
   if (!src) return undefined;
   try {
     const u = new URL(src, WIKI);
-    return u.protocol === 'https:' && IMG_HOSTS.includes(u.hostname) ? u.toString() : undefined;
+    if (u.protocol !== 'https:') return undefined;
+    const s = u.toString();
+    if (s.startsWith(OLD_IMG)) return NEW_IMG + s.slice(OLD_IMG.length);
+    return IMG_HOSTS.includes(u.hostname) ? s : undefined;
   } catch { return undefined; }
 }
 

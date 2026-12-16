@@ -18,7 +18,7 @@ describe('вики NOVA', () => {
     expect(kinds).toContain('table');
     expect(kinds).toContain('faq');
     const img = a.blocks.find((b) => b.k === 'img')!;
-    expect(img.k === 'img' && img.src.startsWith('https://s3.grandroleplay.ru/')).toBe(true);
+    expect(img.k === 'img' && img.src.startsWith('https://files.nova-gamecloud.com/nova-assets/')).toBe(true);
   });
 
   it('все образцы разбираются и не пустые', () => {
@@ -30,11 +30,16 @@ describe('вики NOVA', () => {
   });
 
   it('в статью не попадают скрипты, чужие картинки и опасные ссылки', () => {
-    const b = parseContent('<p>Текст <a href="javascript:alert(1)">тут</a> <b>жирно</b></p><script>alert(1)</script><img src="https://evil.example/x.png"><img src="https://s3.grandroleplay.ru/a.webp" alt="ok">');
+    const b = parseContent('<p>Текст <a href="javascript:alert(1)">тут</a> <b>жирно</b></p><script>alert(1)</script><img src="https://evil.example/x.png"><img src="https://files.nova-gamecloud.com/nova-assets/a.webp" alt="ok">');
     expect(JSON.stringify(b)).not.toContain('javascript');
     expect(JSON.stringify(b)).not.toContain('evil.example');
-    expect(b).toContainEqual({ k: 'img', src: 'https://s3.grandroleplay.ru/a.webp', alt: 'ok' });
+    expect(b).toContainEqual({ k: 'img', src: 'https://files.nova-gamecloud.com/nova-assets/a.webp', alt: 'ok' });
     expect(safeImg('http://s3.grandroleplay.ru/a.webp')).toBeUndefined();
+    // Картинки переехали: старый адрес → новый, новый пропускаем, прочие хосты — нет
+    expect(safeImg('https://s3.grandroleplay.ru/grand-assets/wiki/articles/2026/11/x.webp')).toBe('https://files.nova-gamecloud.com/nova-assets/wiki/articles/2026/11/x.webp');
+    expect(safeImg('https://files.nova-gamecloud.com/nova-assets/wiki/a.webp')).toBe('https://files.nova-gamecloud.com/nova-assets/wiki/a.webp');
+    expect(safeImg('https://s3.grandroleplay.ru/other/a.webp')).toBeUndefined();
+    expect(safeImg('https://evil.example/a.webp')).toBeUndefined();
   });
 
   it('карта сайта: только статьи, без каталогов', () => {
@@ -114,8 +119,10 @@ describe('рамка машины на картинке', () => {
 describe('картинки в пунктах списка', () => {
   it('не теряет картинки внутри li и между пунктами', async () => {
     const { parseContent } = await import('../src/wiki.js');
+    // Старый адрес картинок на входе — на выходе новый (вики перенесла картинки, 16.12.2026)
     const S = 'https://s3.grandroleplay.ru/grand-assets/wiki/articles/';
+    const N = 'https://files.nova-gamecloud.com/nova-assets/wiki/articles/';
     const b = parseContent(`<ol><li><b>Продать</b> — аптечку.<img src="${S}a.webp" alt="Кнопка" width="200"></li><img src="${S}b.webp" alt="Меню"><li>Без картинки</li></ol>`);
-    expect(b).toEqual([{ k: 'list', ordered: 1, items: [[{ t: 'Продать', b: 1 }, { t: ' — аптечку.' }], [{ t: 'Без картинки' }]], pics: [[{ src: `${S}a.webp`, alt: 'Кнопка', w: 200 }, { src: `${S}b.webp`, alt: 'Меню' }], []] }]);
+    expect(b).toEqual([{ k: 'list', ordered: 1, items: [[{ t: 'Продать', b: 1 }, { t: ' — аптечку.' }], [{ t: 'Без картинки' }]], pics: [[{ src: `${N}a.webp`, alt: 'Кнопка', w: 200 }, { src: `${N}b.webp`, alt: 'Меню' }], []] }]);
   });
 });
