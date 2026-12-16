@@ -190,10 +190,18 @@ pub const ENCODERS: [&str; 4] = ["h264_nvenc", "h264_amf", "h264_qsv", "h264_mf"
 /// Источник захвата экрана
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Source {
-    /// Duplication API (Windows 8+): быстрее и без чёрного экрана в большинстве игр
+    /// Duplication API, и кадр не покидает видеокарту: захват → (уменьшение) → кодер видеокарты.
+    /// Без копирования в память компьютера — иначе игра и запись ждут друг друга и видео дёргается (16.12.2026)
+    DdagrabGpu,
+    /// Duplication API (Windows 8+), кадр копируется в память компьютера
     Ddagrab,
     /// Запасной вариант
     Gdigrab,
+}
+
+/// Кодер видеокарты: принимает кадры прямо с видеокарты
+pub fn gpu_encoder(encoder: &str) -> bool {
+    matches!(encoder, "h264_nvenc" | "h264_amf" | "h264_qsv")
 }
 
 /// Аргументы ffmpeg: захват → куски по 2 секунды. `segment_start` — с какого номера продолжать нумерацию.
@@ -213,7 +221,19 @@ pub fn capture_args(
     let fps = s.fps.to_string();
     let mut a: Vec<String> = ["-hide_banner", "-loglevel", "error", "-y"].iter().map(|x| x.to_string()).collect();
     let scale = target_size(&s.res).map(|(w, h)| format!("scale={w}:{h}:flags=fast_bilinear,")).unwrap_or_default();
+    // Кодер Windows (h264_mf) кадры с видеокарты не берёт — для него обычный путь
+    let src = if src == Source::DdagrabGpu && !gpu_encoder(encoder) { Source::Ddagrab } else { src };
     let vf = match src {
+        Source::DdagrabGpu => {
+            a.extend(["-f", "lavfi", "-i"].map(String::from));
+            a.push(format!("ddagrab=output_idx={monitor}:framerate={}:draw_mouse=0", s.fps));
+            let scale = target_size(&s.res).filter(|t| *t != size).map(|(w, h)| format!("scale_d3d11=width={w}:height={h},")).unwrap_or_default();
+            if encoder == "h264_qsv" {
+                format!("[0:v]{scale}hwmap=derive_device=qsv,format=qsv[v]")
+            } else {
+                format!("[0:v]{scale}null[v]")
+            }
+        }
         Source::Ddagrab => {
             a.extend(["-f", "lavfi", "-i"].map(String::from));
             a.push(format!("ddagrab=output_idx={monitor}:framerate={}:draw_mouse=0", s.fps));
@@ -309,6 +329,17 @@ mod tests {
     fn real_ffmpeg_accepts_args() {
         use std::io::Write;
         let Ok(bin) = std::env::var("NOVA_FFMPEG") else { return };
+        // Фильтры и кодеры для захвата прямо с видеокарты есть в этой сборке
+        let filters = std::process::Command::new(&bin).args(["-hide_banner", "-filters"]).output().unwrap();
+        let filters = String::from_utf8_lossy(&filters.stdout);
+        for f in ["ddagrab", "scale_d3d11", "hwmap", "hwdownload"] {
+            assert!(filters.lines().any(|l| l.split_whitespace().nth(1) == Some(f)), "нет фильтра {f}");
+        }
+        for enc in ["h264_nvenc", "h264_amf", "h264_qsv"] {
+            let h = std::process::Command::new(&bin).args(["-hide_banner", "-h", &format!("encoder={enc}")]).output().unwrap();
+            let h = String::from_utf8_lossy(&h.stdout);
+            assert!(h.contains("d3d11") || h.contains("qsv"), "{enc} не берёт кадры с видеокарты: {h}");
+        }
         for tracks in ["mix", "split"] {
             let dir = std::env::temp_dir().join(format!("nova-rec-test-{tracks}"));
             let _ = std::fs::remove_dir_all(&dir);
@@ -433,6 +464,21 @@ mod tests {
         assert!(j.contains("-g 120 -keyint_min 120"), "{j}");
         assert!(j.contains("-segment_start_number 5"), "{j}");
         assert!(j.ends_with("C:/tmp/rec/seg_%06d.ts"), "{j}");
+    }
+
+    #[test]
+    fn gpu_path_keeps_frames_on_card() {
+        let s = RecSettings::default();
+        let j = capture_args(Source::DdagrabGpu, "h264_nvenc", &s, 0, (0, 0), (1920, 1080), "d", 0, 1).join(" ");
+        assert!(j.contains("[0:v]null[v]"), "{j}");
+        assert!(!j.contains("hwdownload"), "{j}");
+        let j = capture_args(Source::DdagrabGpu, "h264_amf", &s, 0, (0, 0), (2560, 1440), "d", 0, 1).join(" ");
+        assert!(j.contains("[0:v]scale_d3d11=width=1920:height=1080,null[v]"), "{j}");
+        let j = capture_args(Source::DdagrabGpu, "h264_qsv", &s, 0, (0, 0), (1920, 1080), "d", 0, 1).join(" ");
+        assert!(j.contains("[0:v]hwmap=derive_device=qsv,format=qsv[v]"), "{j}");
+        // Кодер Windows — обычный путь через память
+        let j = capture_args(Source::DdagrabGpu, "h264_mf", &s, 0, (0, 0), (1920, 1080), "d", 0, 1).join(" ");
+        assert!(j.contains("hwdownload,format=bgra"), "{j}");
     }
 
     #[test]

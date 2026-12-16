@@ -67,7 +67,7 @@ static REC: LazyLock<Mutex<Inner>> = LazyLock::new(|| {
         child: None,
         started: None,
         fails: 0,
-        source: Source::Ddagrab,
+        source: Source::DdagrabGpu,
         encoder: None,
         record_from: None,
         record_started: None,
@@ -242,8 +242,8 @@ fn command(app: &AppHandle, args: &[String]) -> Command {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        // Без чёрного окна консоли
-        c.creation_flags(0x0800_0000);
+        // Без чёрного окна консоли; приоритет выше обычного, чтобы игра не отнимала у записи время (кадры не пропадают)
+        c.creation_flags(0x0800_0000 | 0x0000_8000);
     }
     c
 }
@@ -458,7 +458,11 @@ fn tick(app: &AppHandle) {
                 restarted = true;
             }
         }
-        if g.fails >= 2 && g.source == Source::Ddagrab {
+        if g.fails >= 2 && g.source == Source::DdagrabGpu {
+            // Захват прямо в кодер видеокарты не идёт — через память компьютера
+            g.source = Source::Ddagrab;
+            g.fails = 0;
+        } else if g.fails >= 2 && g.source == Source::Ddagrab {
             // Быстрый захват не работает на этом компьютере — запасной
             g.source = Source::Gdigrab;
             g.fails = 0;
