@@ -28,15 +28,17 @@ jobs:
         with:
           workspaces: app/src-tauri -> target
 
-      # Библиотеку распознавания речи sherpa-onnx её сборка скачивает в target/sherpa-onnx-prebuilt,
-      # а кеш эту папку не сохраняет — остаётся только «уже скачано», и сборка падает
-      # («could not find native static library sherpa-onnx-c-api»). Нет папки — забываем старую сборку sherpa, она скачает заново.
+      # Библиотеку распознавания речи sherpa-onnx её сборка скачивает в target/sherpa-onnx-prebuilt/…/lib
+      # и потом проверяет только, что папка lib есть. Кеш оставляет папки, но не файлы библиотеки —
+      # и сборка падает («could not find native static library sherpa-onnx-c-api»).
+      # Нет самого файла библиотеки — удаляем скачанное и старую сборку sherpa, она скачает заново.
       - name: Распознавание речи — проверка кеша
         shell: bash
         run: |
           t=app/src-tauri/target
-          if [ ! -d "$t/sherpa-onnx-prebuilt" ]; then
-            rm -rf $t/*/build/sherpa-onnx-sys-* $t/*/.fingerprint/sherpa-onnx-sys-* $t/*/deps/*sherpa_onnx_sys*
+          if ! ls $t/sherpa-onnx-prebuilt/*/lib/sherpa-onnx-c-api.lib >/dev/null 2>&1; then
+            ls -R $t/sherpa-onnx-prebuilt 2>/dev/null | head -20 || true
+            rm -rf $t/sherpa-onnx-prebuilt $t/*/build/sherpa-onnx-sys-* $t/*/.fingerprint/sherpa-onnx-sys-* $t/*/deps/*sherpa_onnx_sys*
             echo "Библиотеки sherpa-onnx нет в кеше — скачается заново"
           fi
 
