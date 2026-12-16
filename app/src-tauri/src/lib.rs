@@ -5,6 +5,19 @@ mod gamemenu;
 mod stats;
 mod overlay;
 mod pins;
+
+static MAIN_THREAD: std::sync::OnceLock<std::thread::ThreadId> = std::sync::OnceLock::new();
+
+/// Сделать в главном потоке: окна и клавиши меняются только там. Из фонового потока — не ждём результата,
+/// чтобы фоновый поток никогда не стоял в ожидании главного (так программа однажды перестала закрываться, 16.12.2026)
+pub fn on_main(app: &AppHandle, f: impl FnOnce(&AppHandle) + Send + 'static) {
+    if MAIN_THREAD.get() == Some(&std::thread::current().id()) {
+        f(app);
+        return;
+    }
+    let a = app.clone();
+    let _ = app.run_on_main_thread(move || f(&a));
+}
 mod rec_core;
 mod recorder;
 mod settings;
@@ -290,6 +303,7 @@ pub fn run() {
             recorder::rec_thumb,
         ])
         .setup(|app| {
+            let _ = MAIN_THREAD.set(std::thread::current().id());
             let handle = app.handle().clone();
             let mut s = settings::load(&handle);
             if settings::restore_keys(&mut s) {

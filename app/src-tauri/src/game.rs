@@ -189,7 +189,7 @@ pub fn watch(app: AppHandle) {
             std::thread::sleep(Duration::from_millis(400));
             if !aware(&app) {
                 if IN_GAME.swap(false, Ordering::Relaxed) {
-                    apply(&app);
+                    crate::on_main(&app, apply);
                 }
                 continue;
             }
@@ -213,12 +213,13 @@ pub fn watch(app: AppHandle) {
                 }
             }
             if IN_GAME.swap(is_game, Ordering::Relaxed) != is_game {
-                apply(&app);
+                // Окна и клавиши — в главном потоке (см. on_main)
+                crate::on_main(&app, apply);
             } else if is_game {
                 // В игре раз в ~2 с проверяем, что закреплённые окна и подсказка не ушли под игру
                 tick = tick.wrapping_add(1);
                 if tick % 5 == 0 {
-                    crate::pins::raise_overlays(&app);
+                    crate::on_main(&app, crate::pins::raise_overlays);
                 }
             }
         }

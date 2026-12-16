@@ -1,3 +1,4 @@
+import '@fontsource-variable/manrope';
 import { mount } from 'svelte';
 import Rec from './Rec.svelte';
 import { trackErrors } from './lib/stats';

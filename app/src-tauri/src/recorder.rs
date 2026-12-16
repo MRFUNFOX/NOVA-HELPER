@@ -271,12 +271,14 @@ fn pick_encoder(app: &AppHandle) -> Option<String> {
     None
 }
 
-fn spawn(app: &AppHandle, g: &mut Inner) -> Result<(), String> {
+/// `mon` — монитор игры, узнанный ДО блокировки: размеры мониторов спрашиваются через главный поток,
+/// а главный поток (клавиши Alt+F9/F10) сам ждёт этот замок — иначе взаимная блокировка
+fn spawn(app: &AppHandle, g: &mut Inner, mon: (u32, (i32, i32), (u32, u32))) -> Result<(), String> {
     let s = load(app);
     let dir = seg_dir(app);
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let next = segments(app).last().map_or(0, |n| n + 1);
-    let (idx, origin, size) = monitor(app);
+    let (idx, origin, size) = mon;
     let enc = g.encoder.clone().unwrap_or_else(|| "h264_mf".into());
     let args = core::capture_args(g.source, &enc, &s, idx, origin, size, &dir.display().to_string(), next);
     let log = fs::File::create(dir.join("ffmpeg.log")).map_err(|e| e.to_string())?;
@@ -351,6 +353,13 @@ fn tick(app: &AppHandle) {
             }
         }
     }
+    // Нужен ли новый запуск ffmpeg — тогда заранее, без замка, узнаём монитор игры
+    let need_spawn = {
+        let mut g = lock();
+        let want = (s.replay_on || g.record_from.is_some()) && !g.broken;
+        want && g.child.as_mut().map_or(true, |c| !matches!(c.try_wait(), Ok(None)))
+    };
+    let mon = if need_spawn { Some(monitor(app)) } else { None };
     let mut g = lock();
     let want = (s.replay_on || g.record_from.is_some()) && !g.broken;
     if !want {
@@ -371,12 +380,14 @@ fn tick(app: &AppHandle) {
     if exited {
         let had = g.child.take().is_some();
         let ran = g.started.map_or(Duration::ZERO, |t| t.elapsed());
+        // Уведомление — после замка (окно уведомления тоже работает через главный поток)
+        let mut restarted = false;
         if had {
             if ran < Duration::from_secs(6) {
                 g.fails += 1;
             } else {
                 g.fails = 0;
-                crate::notice::show(app, "Откат остановился — перезапускаю", None, "warn", 6);
+                restarted = true;
             }
         }
         if g.fails >= 2 && g.source == Source::Ddagrab {
@@ -393,13 +404,20 @@ fn tick(app: &AppHandle) {
             give_up(app, "Не получается записывать экран");
             return;
         }
-        if let Err(e) = spawn(app, &mut g) {
+        let Some(mon) = mon else {
+            // Процесс закрылся между проверками — запустим на следующем шаге
+            return;
+        };
+        if let Err(e) = spawn(app, &mut g, mon) {
             g.broken = true;
             drop(g);
             give_up(app, &format!("Запись не запускается: {e}"));
             return;
         }
         drop(g);
+        if restarted {
+            crate::notice::show(app, "Откат остановился — перезапускаю", None, "warn", 6);
+        }
         changed(app);
         return;
     }
@@ -435,7 +453,8 @@ fn tick(app: &AppHandle) {
 }
 
 fn give_up(app: &AppHandle, why: &str) {
-    if let Some(c) = lock().child.take() {
+    let child = lock().child.take();
+    if let Some(c) = child {
         stop_child(c);
     }
     {
@@ -805,13 +824,14 @@ pub fn rec_remove(app: AppHandle) -> Result<RecState, String> {
     WATCHING.store(false, Ordering::SeqCst);
     keys(&app, false);
     hide_panel(&app);
-    {
+    let child = {
         let mut g = lock();
         g.record_from = None;
         g.record_started = None;
-        if let Some(c) = g.child.take() {
-            stop_child(c);
-        }
+        g.child.take()
+    };
+    if let Some(c) = child {
+        stop_child(c);
     }
     let mut s = load(&app);
     s.replay_on = false;

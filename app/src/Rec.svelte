@@ -251,11 +251,9 @@
 </div>
 
 <style>
-  @font-face { font-family: 'Mont'; src: url('./assets/fonts/montserrat-cyrillic-wght-normal.woff2') format('woff2'); font-weight: 100 900; unicode-range: U+0400-04FF; }
-  @font-face { font-family: 'Mont'; src: url('./assets/fonts/montserrat-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; unicode-range: U+0000-00FF, U+2010-2027; }
   :global(html), :global(body) { margin: 0; background: #151515; overflow: hidden; user-select: none; }
   svg { flex: none; }
-  .p { width: 507px; background: #151515; display: flex; flex-direction: column; font-family: 'Mont', system-ui, sans-serif; color: #eee; overflow: hidden; }
+  .p { width: 507px; background: #151515; display: flex; flex-direction: column; font-family: 'Manrope Variable', Manrope, 'Segoe UI', sans-serif; color: #eee; overflow: hidden; }
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
   button:disabled { cursor: default; }
   button:focus-visible { outline: 2px solid #ffc300; outline-offset: -2px; }

@@ -236,16 +236,19 @@ fn register_editor_key(app: &AppHandle, key: &str) -> Result<(), String> {
 /// Включить клавишу редактора (сочетание из настроек) или снять её
 fn set_editor_key(app: &AppHandle, on: bool) {
     let want = if on { settings::load(app).editor_hotkey } else { String::new() };
-    let mut cur = KEY_ON.lock().unwrap();
-    if *cur == want {
+    // Замок не держим, пока снимаем/ставим клавишу: плагин клавиш делает это через главный поток, а главный поток
+    // сам берёт этот замок (подсказка при закрытии окна) — взаимная блокировка, программа переставала
+    // закрываться крестиком и из трея (16.12.2026)
+    let old = std::mem::take(&mut *KEY_ON.lock().unwrap());
+    if old == want {
+        *KEY_ON.lock().unwrap() = old;
         return;
     }
-    if !cur.is_empty() {
-        let _ = app.global_shortcut().unregister(cur.as_str());
-        cur.clear();
+    if !old.is_empty() {
+        let _ = app.global_shortcut().unregister(old.as_str());
     }
     if !want.is_empty() && register_editor_key(app, &want).is_ok() {
-        *cur = want;
+        *KEY_ON.lock().unwrap() = want;
     }
 }
 

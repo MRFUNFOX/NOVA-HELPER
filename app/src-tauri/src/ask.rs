@@ -235,18 +235,21 @@ fn register(app: &AppHandle, key: &str) -> Result<(), String> {
 pub fn sync(app: &AppHandle) {
     let s = settings::load(app);
     let want = if s.ask_on && crate::game::in_game() { s.ask_hotkey.clone() } else { String::new() };
-    let mut cur = KEY_ON.lock().unwrap();
-    if *cur != want {
-        if !cur.is_empty() {
-            let _ = app.global_shortcut().unregister(cur.as_str());
-            cur.clear();
+    // Замок не держим, пока снимаем/ставим клавишу: плагин клавиш делает это через главный поток, а главный поток
+    // сам берёт этот замок (подсказка при закрытии окна) — взаимная блокировка, программа переставала
+    // закрываться крестиком и из трея (16.12.2026)
+    let old = std::mem::take(&mut *KEY_ON.lock().unwrap());
+    if old == want {
+        *KEY_ON.lock().unwrap() = old;
+    } else {
+        if !old.is_empty() {
+            let _ = app.global_shortcut().unregister(old.as_str());
         }
         if !want.is_empty() && register(app, &want).is_ok() {
-            *cur = want;
+            *KEY_ON.lock().unwrap() = want;
         }
     }
-    let on = !cur.is_empty();
-    drop(cur);
+    let on = !KEY_ON.lock().unwrap().is_empty();
     // Окно ответа готовим заранее (скрытым), чтобы «Слушаю…» появилось сразу
     if on {
         let _ = window(app);
@@ -320,22 +323,17 @@ pub fn set_ask_hotkey(app: AppHandle, hotkey: String) -> Result<settings::Settin
         return Ok(s);
     }
     // Проверяем, что сочетание свободно
-    {
-        let cur = KEY_ON.lock().unwrap();
-        if *cur != hotkey {
-            register(&app, &hotkey)?;
-            let _ = app.global_shortcut().unregister(hotkey.as_str());
-        }
+    let same = *KEY_ON.lock().unwrap() == hotkey;
+    if !same {
+        register(&app, &hotkey)?;
+        let _ = app.global_shortcut().unregister(hotkey.as_str());
     }
     s.ask_hotkey = hotkey;
     settings::save(&app, &s)?;
     // Перерегистрируем: старое снимется, новое встанет (если игрок в игре)
-    {
-        let mut cur = KEY_ON.lock().unwrap();
-        if !cur.is_empty() {
-            let _ = app.global_shortcut().unregister(cur.as_str());
-            cur.clear();
-        }
+    let old = std::mem::take(&mut *KEY_ON.lock().unwrap());
+    if !old.is_empty() {
+        let _ = app.global_shortcut().unregister(old.as_str());
     }
     sync(&app);
     let _ = app.emit("settings-changed", s.clone());
@@ -357,10 +355,9 @@ pub fn set_ask_on(app: AppHandle, on: bool) -> Result<settings::Settings, String
 #[tauri::command]
 pub fn suspend_ask_hotkey(app: AppHandle, suspended: bool) {
     if suspended {
-        let mut cur = KEY_ON.lock().unwrap();
-        if !cur.is_empty() {
-            let _ = app.global_shortcut().unregister(cur.as_str());
-            cur.clear();
+        let old = std::mem::take(&mut *KEY_ON.lock().unwrap());
+        if !old.is_empty() {
+            let _ = app.global_shortcut().unregister(old.as_str());
         }
     } else {
         sync(&app);
