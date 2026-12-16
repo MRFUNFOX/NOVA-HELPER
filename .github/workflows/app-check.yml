@@ -54,6 +54,15 @@ jobs:
         working-directory: app
         run: npm run build
 
+      # Тот же ffmpeg, что скачивает хелпер для записи: тест проверит, что он принимает наши параметры
+      - name: ffmpeg для теста записи
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/MRFUNFOX/NOVA-HELPER/releases/download/rec-tools/ffmpeg-win64-lgpl.zip -OutFile ff.zip
+          Expand-Archive ff.zip -DestinationPath ff
+          $exe = (Get-ChildItem ff -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName
+          "NOVA_FFMPEG=$exe" >> $env:GITHUB_ENV
+
       - name: Тесты программы
         working-directory: app/src-tauri
         run: cargo test --release

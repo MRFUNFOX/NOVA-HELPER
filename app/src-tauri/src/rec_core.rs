@@ -220,7 +220,7 @@ pub fn capture_args(
         }
     };
     // Звук от хелпера по локальному соединению: 4 канала — микрофон (0, 1) и компьютер (2, 3)
-    a.extend(["-thread_queue_size", "1024", "-f", "f32le", "-ar"].map(String::from));
+    a.extend(["-f", "f32le", "-ar"].map(String::from));
     a.push(AUDIO_RATE.to_string());
     a.push("-ac".into());
     a.push(AUDIO_CH.to_string());
@@ -288,6 +288,45 @@ pub fn clock(secs: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Настоящий ffmpeg (тот же, что скачивает хелпер): проверка, что он принимает наши параметры.
+    /// Запускается, только если задан NOVA_FFMPEG (проверка сборки на GitHub). Экран заменён тестовой картинкой.
+    #[test]
+    fn real_ffmpeg_accepts_args() {
+        use std::io::Write;
+        let Ok(bin) = std::env::var("NOVA_FFMPEG") else { return };
+        for tracks in ["mix", "split"] {
+            let dir = std::env::temp_dir().join(format!("nova-rec-test-{tracks}"));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let port = listener.local_addr().unwrap().port();
+            let feeder = std::thread::spawn(move || {
+                if let Ok((mut c, _)) = listener.accept() {
+                    let chunk = vec![0u8; (AUDIO_RATE as usize / 100) * AUDIO_CH as usize * 4];
+                    for _ in 0..600 {
+                        if c.write_all(&chunk).is_err() { break }
+                        std::thread::sleep(std::time::Duration::from_millis(10));
+                    }
+                }
+            });
+            let s = RecSettings { tracks: tracks.into(), fps: 30, res: "720p".into(), ..Default::default() }.sanitized();
+            let mut a = capture_args(Source::Gdigrab, "mpeg4", &s, 0, (0, 0), (1280, 720), dir.to_str().unwrap(), 0, port);
+            let from = a.iter().position(|x| x == "gdigrab").unwrap() - 1;
+            let to = a.iter().position(|x| x == "desktop").unwrap();
+            a.splice(from..=to, ["-f", "lavfi", "-i", "testsrc=size=1280x720:rate=30"].map(String::from));
+            let mut child = std::process::Command::new(&bin).args(&a)
+                .stdin(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn().unwrap();
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            let _ = child.stdin.take().unwrap().write_all(b"q");
+            let out = child.wait_with_output().unwrap();
+            let err = String::from_utf8_lossy(&out.stderr);
+            assert!(out.status.success(), "ffmpeg ({tracks}): {err}");
+            let segs = std::fs::read_dir(&dir).unwrap().filter(|e| e.as_ref().unwrap().path().extension().map_or(false, |x| x == "ts")).count();
+            assert!(segs >= 2, "ffmpeg ({tracks}) записал кусков: {segs}; {err}");
+            let _ = feeder.join();
+        }
+    }
 
     #[test]
     fn settings_are_clamped() {
