@@ -71,8 +71,6 @@
     return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
   }
   const clipsText = $derived(!st || st.clips.length === 0 ? 'Пока нет — сохраните откат или запись' : `${st.clips.length} ${plural(st.clips.length, 'сохранённый', 'сохранённых', 'сохранённых')}`);
-  const screenName = $derived(st?.screens.find((x) => x.id === st!.settings.screen)?.name.replace(/^Экран (\d+) · .*$/, 'Экран $1') ?? 'Основной');
-  const screenHint = $derived(st?.settings.screen === 'primary' ? 'Основной в настройках Windows' : st?.settings.screen === 'game' ? 'Монитор, где открыта игра' : (st?.screens.find((x) => x.id === st!.settings.screen)?.name.replace(/^Экран \d+ · /, '') ?? ''));
   const gb = $derived(st ? (st.sizeMb / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) : '');
 
   async function act(a: 'record' | 'save' | 'replay' | 'hide' | 'mic') {
@@ -253,15 +251,6 @@
         <button class="ib sm" aria-label="Больше" onclick={() => change('mbps', MBPS, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
       </span>
     </div>
-    <div class="r">
-      <svg width="28" height="28"><use href="#vd" /></svg>
-      <span class="t"><b>Экран</b><span>{screenHint}</span></span>
-      <span class="sel">
-        <button class="ib sm" aria-label="Предыдущий экран" onclick={() => change('screen', st!.screens.map((x) => x.id), -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
-        <i class="wide">{screenName}</i>
-        <button class="ib sm" aria-label="Следующий экран" onclick={() => change('screen', st!.screens.map((x) => x.id), 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
-      </span>
-    </div>
     <div class="sep"></div>
     <div class="r">
       <svg width="28" height="28"><use href="#tr" /></svg>
@@ -318,7 +307,6 @@
   .r2 .r { flex: 1; min-width: 0; padding-right: 8px; }
   .ib.act { width: 40px; height: 40px; color: #ffc300; border-radius: 10px; }
   .ib.act:disabled { color: #6b6b6b; }
-  .sel i.wide { min-width: 84px; }
   .go { color: #d8d8d8; }
   .stop { color: #ff6b6f; }
   .save { color: #ffc300; }

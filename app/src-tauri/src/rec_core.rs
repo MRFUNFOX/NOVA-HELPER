@@ -38,14 +38,11 @@ pub struct RecSettings {
     pub tracks: String,
     /// Битрейт видео, Мбит/с; 0 — подобрать по разрешению и кадрам
     pub mbps: u32,
-    /// Какой экран писать: «primary» — основной в Windows (как у NVIDIA), «game» — где игра,
-    /// «x,y» — монитор с левым верхним углом в этой точке
-    pub screen: String,
 }
 
 impl Default for RecSettings {
     fn default() -> Self {
-        Self { replay_on: false, minutes: 15, res: "1080p".into(), fps: 60, folder: String::new(), mic: true, sys: true, tracks: "mix".into(), mbps: 0, screen: "primary".into() }
+        Self { replay_on: false, minutes: 15, res: "1080p".into(), fps: 60, folder: String::new(), mic: true, sys: true, tracks: "mix".into(), mbps: 0 }
     }
 }
 
@@ -65,21 +62,12 @@ impl RecSettings {
         if !MBPS.contains(&self.mbps) {
             self.mbps = 0;
         }
-        if self.screen != "game" && parse_screen(&self.screen).is_none() {
-            self.screen = "primary".into();
-        }
         self
     }
 }
 
 /// Варианты битрейта в настройках, Мбит/с (0 — авто)
 pub const MBPS: [u32; 7] = [0, 10, 15, 20, 30, 40, 50];
-
-/// «x,y» → точка левого верхнего угла монитора
-pub fn parse_screen(s: &str) -> Option<(i32, i32)> {
-    let (x, y) = s.split_once(',')?;
-    Some((x.trim().parse().ok()?, y.trim().parse().ok()?))
-}
 
 /// Битрейт видео с учётом настройки, кбит/с
 pub fn video_kbps(s: &RecSettings) -> u32 {
@@ -404,16 +392,12 @@ mod tests {
     }
 
     #[test]
-    fn bitrate_and_screen_settings() {
+    fn bitrate_setting() {
         let s = RecSettings { mbps: 30, ..Default::default() };
         assert_eq!(video_kbps(&s), 30_000);
         assert!(capture_args(Source::Ddagrab, "h264_mf", &s, 0, (0, 0), (1920, 1080), "d", 0, 1).join(" ").contains("-b:v 30000k"));
         assert_eq!(video_kbps(&RecSettings::default()), 21_000);
-        let s = RecSettings { mbps: 33, screen: "abc".into(), ..Default::default() }.sanitized();
-        assert_eq!((s.mbps, s.screen.as_str()), (0, "primary"));
-        let s = RecSettings { screen: "-1920, 0".into(), ..Default::default() }.sanitized();
-        assert_eq!(parse_screen(&s.screen), Some((-1920, 0)));
-        assert_eq!(RecSettings { screen: "game".into(), ..Default::default() }.sanitized().screen, "game");
+        assert_eq!(RecSettings { mbps: 33, ..Default::default() }.sanitized().mbps, 0);
     }
 
     #[test]
