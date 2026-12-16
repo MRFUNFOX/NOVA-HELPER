@@ -36,11 +36,16 @@ pub struct RecSettings {
     pub sys: bool,
     /// «mix» — одной дорожкой, «split» — две дорожки: звук компьютера и микрофон
     pub tracks: String,
+    /// Битрейт видео, Мбит/с; 0 — подобрать по разрешению и кадрам
+    pub mbps: u32,
+    /// Какой экран писать: «primary» — основной в Windows (как у NVIDIA), «game» — где игра,
+    /// «x,y» — монитор с левым верхним углом в этой точке
+    pub screen: String,
 }
 
 impl Default for RecSettings {
     fn default() -> Self {
-        Self { replay_on: false, minutes: 15, res: "1080p".into(), fps: 60, folder: String::new(), mic: true, sys: true, tracks: "mix".into() }
+        Self { replay_on: false, minutes: 15, res: "1080p".into(), fps: 60, folder: String::new(), mic: true, sys: true, tracks: "mix".into(), mbps: 0, screen: "primary".into() }
     }
 }
 
@@ -57,8 +62,28 @@ impl RecSettings {
         if self.tracks != "split" {
             self.tracks = "mix".into();
         }
+        if !MBPS.contains(&self.mbps) {
+            self.mbps = 0;
+        }
+        if self.screen != "game" && parse_screen(&self.screen).is_none() {
+            self.screen = "primary".into();
+        }
         self
     }
+}
+
+/// Варианты битрейта в настройках, Мбит/с (0 — авто)
+pub const MBPS: [u32; 7] = [0, 10, 15, 20, 30, 40, 50];
+
+/// «x,y» → точка левого верхнего угла монитора
+pub fn parse_screen(s: &str) -> Option<(i32, i32)> {
+    let (x, y) = s.split_once(',')?;
+    Some((x.trim().parse().ok()?, y.trim().parse().ok()?))
+}
+
+/// Битрейт видео с учётом настройки, кбит/с
+pub fn video_kbps(s: &RecSettings) -> u32 {
+    if s.mbps > 0 { s.mbps * 1000 } else { bitrate_kbps(&s.res, s.fps) }
 }
 
 /// Размер картинки в ролике по выбору; `None` — как в игре (без масштабирования)
@@ -82,9 +107,9 @@ pub fn bitrate_kbps(res: &str, fps: u32) -> u32 {
     if fps >= 60 { base * 3 / 2 } else { base }
 }
 
-/// Сколько места займёт откат, МБ (для строки в настройках)
-pub fn replay_size_mb(res: &str, fps: u32, minutes: u32) -> u32 {
-    (bitrate_kbps(res, fps) as u64 * 60 * minutes as u64 / 8 / 1000) as u32
+/// Сколько места займёт мгновенный повтор, МБ (для строки в настройках)
+pub fn replay_size_mb(s: &RecSettings) -> u32 {
+    (video_kbps(s) as u64 * 60 * s.minutes as u64 / 8 / 1000) as u32
 }
 
 /// Номер куска из имени `seg_000123.ts`
@@ -231,7 +256,7 @@ pub fn capture_args(
         a.extend(["-preset", "p3", "-tune", "ll"].map(String::from));
     }
     a.push("-b:v".into());
-    a.push(format!("{}k", bitrate_kbps(&s.res, s.fps)));
+    a.push(format!("{}k", video_kbps(s)));
     // Ключевой кадр в начале каждого куска — каждый кусок можно склеивать отдельно
     let gop = (s.fps * SEG_SECS).to_string();
     a.extend(["-g".into(), gop.clone(), "-keyint_min".into(), gop]);
@@ -291,7 +316,7 @@ mod tests {
         assert_eq!(bitrate_kbps("1080p", 30), 14000);
         assert_eq!(bitrate_kbps("1080p", 60), 21000);
         // 15 минут 1080p60 ≈ 2,3 ГБ
-        let mb = replay_size_mb("1080p", 60, 15);
+        let mb = replay_size_mb(&RecSettings::default());
         assert!((2200..2400).contains(&mb), "{mb}");
     }
 
@@ -376,6 +401,19 @@ mod tests {
         assert!(j.contains("-f gdigrab -framerate 30 -draw_mouse 0 -offset_x -1920 -offset_y 0 -video_size 1920x1080 -i desktop"), "{j}");
         assert!(j.contains("[0:v]format=yuv420p[v]"), "{j}");
         assert!(!j.contains("nvenc"), "{j}");
+    }
+
+    #[test]
+    fn bitrate_and_screen_settings() {
+        let s = RecSettings { mbps: 30, ..Default::default() };
+        assert_eq!(video_kbps(&s), 30_000);
+        assert!(capture_args(Source::Ddagrab, "h264_mf", &s, 0, (0, 0), (1920, 1080), "d", 0, 1).join(" ").contains("-b:v 30000k"));
+        assert_eq!(video_kbps(&RecSettings::default()), 21_000);
+        let s = RecSettings { mbps: 33, screen: "abc".into(), ..Default::default() }.sanitized();
+        assert_eq!((s.mbps, s.screen.as_str()), (0, "primary"));
+        let s = RecSettings { screen: "-1920, 0".into(), ..Default::default() }.sanitized();
+        assert_eq!(parse_screen(&s.screen), Some((-1920, 0)));
+        assert_eq!(RecSettings { screen: "game".into(), ..Default::default() }.sanitized().screen, "game");
     }
 
     #[test]

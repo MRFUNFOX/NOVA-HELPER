@@ -20,7 +20,7 @@
   const RES_NAME: Record<string, string> = { '720p': '720p', '1080p': '1080p', '1440p': '1440p', native: 'Как в игре' };
   const MIN = [5, 10, 15, 20];
   const TRACKS: RecSettings['tracks'][] = ['mix', 'split'];
-  const ONOFF = [true, false];
+  const MBPS = [0, 10, 15, 20, 30, 40, 50];
   const FPS = [30, 60];
 
   function set(s: RecState) {
@@ -71,6 +71,8 @@
     return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
   }
   const clipsText = $derived(!st || st.clips.length === 0 ? 'Пока нет — сохраните откат или запись' : `${st.clips.length} ${plural(st.clips.length, 'сохранённый', 'сохранённых', 'сохранённых')}`);
+  const screenName = $derived(st?.screens.find((x) => x.id === st!.settings.screen)?.name.replace(/^Экран (\d+) · .*$/, 'Экран $1') ?? 'Основной');
+  const screenHint = $derived(st?.settings.screen === 'primary' ? 'Основной в настройках Windows' : st?.settings.screen === 'game' ? 'Монитор, где открыта игра' : (st?.screens.find((x) => x.id === st!.settings.screen)?.name.replace(/^Экран \d+ · /, '') ?? ''));
   const gb = $derived(st ? (st.sizeMb / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) : '');
 
   async function act(a: 'record' | 'save' | 'replay' | 'hide' | 'mic') {
@@ -108,6 +110,7 @@
   <symbol id="vd" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="11.5" rx="2" /><path d="M9 20h6M12 16.5V20" /></g></symbol>
   <symbol id="ky" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="6.5" width="18" height="11" rx="2" /><path d="M7.5 14h9" /></g></symbol>
   <symbol id="fd" viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7Z" fill="none" stroke="currentColor" stroke-width="2" /></symbol>
+  <symbol id="bt" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 18a8 8 0 1 1 16 0" /><path d="m12 18 4-6" /></g></symbol>
   <symbol id="tr" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8h3l2-3 3 7 2-4 2 2h6" /><path d="M3 17h4l2-2 3 4 2-3h7" /></g></symbol>
   <symbol id="tm" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="7.5" /><path d="M12 9v4l2.5 1.5M9.5 3h5" /></g></symbol>
 </defs></svg>
@@ -241,25 +244,25 @@
         <button class="ib sm" aria-label="Больше" onclick={() => change('fps', FPS, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
       </span>
     </div>
+    <div class="r">
+      <svg width="28" height="28"><use href="#bt" /></svg>
+      <span class="t"><b>Битрейт</b><span>Больше — чётче картинка и тяжелее файлы</span></span>
+      <span class="sel">
+        <button class="ib sm" aria-label="Меньше" onclick={() => change('mbps', MBPS, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
+        <i>{st.settings.mbps ? `${st.settings.mbps} Мбит/с` : `Авто · ${st.autoMbps}`}</i>
+        <button class="ib sm" aria-label="Больше" onclick={() => change('mbps', MBPS, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
+      </span>
+    </div>
+    <div class="r">
+      <svg width="28" height="28"><use href="#vd" /></svg>
+      <span class="t"><b>Экран</b><span>{screenHint}</span></span>
+      <span class="sel">
+        <button class="ib sm" aria-label="Предыдущий экран" onclick={() => change('screen', st!.screens.map((x) => x.id), -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
+        <i class="wide">{screenName}</i>
+        <button class="ib sm" aria-label="Следующий экран" onclick={() => change('screen', st!.screens.map((x) => x.id), 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
+      </span>
+    </div>
     <div class="sep"></div>
-    <div class="r">
-      <svg width="28" height="28"><use href="#mc" /></svg>
-      <span class="t"><b>Микрофон</b><span>Ваш голос · {st.keys[4]}</span></span>
-      <span class="sel">
-        <button class="ib sm" aria-label="Переключить" onclick={() => change('mic', ONOFF, 1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
-        <i class:y={st.settings.mic}>{st.settings.mic ? 'Вкл' : 'Выкл'}</i>
-        <button class="ib sm" aria-label="Переключить" onclick={() => change('mic', ONOFF, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
-      </span>
-    </div>
-    <div class="r">
-      <svg width="28" height="28"><use href="#sk" /></svg>
-      <span class="t"><b>Звук компьютера</b><span>Игра, Discord, музыка</span></span>
-      <span class="sel">
-        <button class="ib sm" aria-label="Переключить" onclick={() => change('sys', ONOFF, 1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
-        <i class:y={st.settings.sys}>{st.settings.sys ? 'Вкл' : 'Выкл'}</i>
-        <button class="ib sm" aria-label="Переключить" onclick={() => change('sys', ONOFF, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
-      </span>
-    </div>
     <div class="r">
       <svg width="28" height="28"><use href="#tr" /></svg>
       <span class="t"><b>Дорожки</b><span>{st.settings.tracks === 'split' ? 'Компьютер и микрофон — отдельно' : 'Весь звук вместе'}</span></span>
@@ -315,7 +318,7 @@
   .r2 .r { flex: 1; min-width: 0; padding-right: 8px; }
   .ib.act { width: 40px; height: 40px; color: #ffc300; border-radius: 10px; }
   .ib.act:disabled { color: #6b6b6b; }
-  .sel i.y { color: #ffc300; }
+  .sel i.wide { min-width: 84px; }
   .go { color: #d8d8d8; }
   .stop { color: #ff6b6f; }
   .save { color: #ffc300; }

@@ -153,6 +153,30 @@ pub struct Clip {
 }
 
 #[derive(Serialize, Clone)]
+pub struct Screen {
+    /// Значение настройки: «primary», «game» или «x,y»
+    pub id: String,
+    pub name: String,
+}
+
+/// Варианты экрана для настроек: основной, где игра и каждый монитор
+fn screens(app: &AppHandle) -> Vec<Screen> {
+    let mut v = vec![
+        Screen { id: "primary".into(), name: "Основной".into() },
+        Screen { id: "game".into(), name: "Где игра".into() },
+    ];
+    if let Some(w) = any_window(app) {
+        let primary = w.primary_monitor().ok().flatten().map(|m| *m.position());
+        for (i, m) in w.available_monitors().unwrap_or_default().iter().enumerate() {
+            let (p, s) = (m.position(), m.size());
+            let main = if Some(*p) == primary { ", основной" } else { "" };
+            v.push(Screen { id: format!("{},{}", p.x, p.y), name: format!("Экран {} · {}×{}{main}", i + 1, s.width, s.height) });
+        }
+    }
+    v
+}
+
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct RecState {
     pub installed: bool,
@@ -169,6 +193,9 @@ pub struct RecState {
     pub size_mb: u32,
     pub clips: Vec<Clip>,
     pub keys: [&'static str; 5],
+    pub screens: Vec<Screen>,
+    /// Битрейт «Авто» для текущего разрешения и кадров, Мбит/с
+    pub auto_mbps: u32,
     pub broken: bool,
 }
 
@@ -188,7 +215,9 @@ fn state(app: &AppHandle) -> RecState {
         recording,
         rec_secs,
         saving: SAVING.load(Ordering::Relaxed),
-        size_mb: core::replay_size_mb(&s.res, s.fps, s.minutes),
+        size_mb: core::replay_size_mb(&s),
+        screens: screens(app),
+        auto_mbps: core::bitrate_kbps(&s.res, s.fps) / 1000,
         folder: folder.display().to_string(),
         clips: clips(app, &folder),
         keys: [KEY_RECORD, KEY_SAVE, KEY_REPLAY, KEY_PANEL, KEY_MIC],
@@ -248,12 +277,24 @@ fn segments(app: &AppHandle) -> Vec<u64> {
     v
 }
 
-/// Монитор игры: номер (для ddagrab), положение и размер (для gdigrab)
+fn any_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
+    app.get_webview_window("main").or_else(|| app.webview_windows().into_values().next())
+}
+
+/// Экран для записи по настройке: основной в Windows (как у NVIDIA, по умолчанию), где игра или выбранный.
+/// Возвращает номер (для ddagrab), положение и размер (для gdigrab).
 fn monitor(app: &AppHandle) -> (u32, (i32, i32), (u32, u32)) {
-    let Some(w) = app.get_webview_window("main").or_else(|| app.webview_windows().into_values().next()) else {
-        return (0, (0, 0), (1920, 1080));
+    let Some(w) = any_window(app) else { return (0, (0, 0), (1920, 1080)) };
+    let setting = load(app).screen;
+    let m = match setting.as_str() {
+        "game" => crate::pins::game_monitor(&w),
+        "primary" => None,
+        s => core::parse_screen(s).and_then(|(x, y)| {
+            w.available_monitors().ok()?.into_iter().find(|m| m.position().x == x && m.position().y == y)
+        }),
     };
-    let Some(m) = crate::pins::game_monitor(&w) else { return (0, (0, 0), (1920, 1080)) };
+    // Выбранного монитора нет (отключили) — основной
+    let Some(m) = m.or_else(|| w.primary_monitor().ok().flatten()) else { return (0, (0, 0), (1920, 1080)) };
     let (p, s) = (*m.position(), *m.size());
     // Номер для ddagrab — по видеокарте (DXGI), как его считает ffmpeg, а не по списку мониторов Windows:
     // у владельца они не совпали, и записался второй монитор (16.12.2026). Не нашли — u32::MAX → gdigrab.
@@ -920,7 +961,9 @@ pub fn rec_save_settings(app: AppHandle, settings: RecSettings) -> Result<RecSta
     store(&app, &new)?;
     // Качество или дорожки изменились — ffmpeg перезапускается с новыми настройками (повтор начнётся заново).
     // Микрофон и звук компьютера включаются на лету, без перезапуска.
-    if (old.res.as_str(), old.fps, old.tracks.as_str()) != (new.res.as_str(), new.fps, new.tracks.as_str()) {
+    if (old.res.as_str(), old.fps, old.tracks.as_str(), old.mbps, old.screen.as_str())
+        != (new.res.as_str(), new.fps, new.tracks.as_str(), new.mbps, new.screen.as_str())
+    {
         let c = lock().child.take();
         if let Some(c) = c {
             stop_child(c);
