@@ -218,19 +218,18 @@ fn layer(app: &AppHandle) -> Option<WebviewWindow> {
 }
 
 fn register_editor_key(app: &AppHandle, key: &str) -> Result<(), String> {
-    app.global_shortcut()
-        .on_shortcut(key, |app, _s, e| {
-            if e.state == ShortcutState::Pressed {
-                let open = !EDITOR.load(Ordering::Relaxed);
-                if open {
-                    VIA_BUTTON.store(false, Ordering::Relaxed);
-                }
-                // Клавиша срабатывает в главном потоке — работаем в отдельном, чтобы окна не ждали сами себя
-                let app = app.clone();
-                std::thread::spawn(move || editor(&app, open));
+    crate::hotkeys::bind(app, "editor", key, |app, pressed| {
+        if pressed {
+            let open = !EDITOR.load(Ordering::Relaxed);
+            if open {
+                VIA_BUTTON.store(false, Ordering::Relaxed);
             }
-        })
-        .map_err(|_| format!("Сочетание «{key}» не подходит или уже занято другой программой. Выберите другое."))
+            // Работаем в отдельном потоке, чтобы окна не ждали сами себя
+            let app = app.clone();
+            std::thread::spawn(move || editor(&app, open));
+        }
+    })
+    .map(|_| ())
 }
 
 /// Включить клавишу редактора (сочетание из настроек) или снять её
@@ -245,7 +244,7 @@ fn set_editor_key(app: &AppHandle, on: bool) {
         return;
     }
     if !old.is_empty() {
-        let _ = app.global_shortcut().unregister(old.as_str());
+        crate::hotkeys::unbind(app, "editor");
     }
     if !want.is_empty() && register_editor_key(app, &want).is_ok() {
         *KEY_ON.lock().unwrap() = want;
@@ -435,21 +434,13 @@ pub async fn pins_sync(app: AppHandle) {
 #[tauri::command]
 pub async fn set_editor_hotkey(app: AppHandle, hotkey: String) -> Result<settings::Settings, String> {
     let mut s = settings::load(&app);
-    if hotkey == s.hotkey {
-        return Err("Это сочетание уже открывает саму программу. Выберите другое.".into());
-    }
     if s.editor_hotkey == hotkey {
         return Ok(s);
     }
+    crate::hotkeys::check(&app, &hotkey, "editor")?;
     let active = !KEY_ON.lock().unwrap().is_empty();
     if active {
-        // Проверяем, что новое сочетание свободно, прежде чем отпускать старое
         set_editor_key(&app, false);
-        if let Err(e) = register_editor_key(&app, &hotkey) {
-            set_editor_key(&app, true);
-            return Err(e);
-        }
-        let _ = app.global_shortcut().unregister(hotkey.as_str());
     }
     s.editor_hotkey = hotkey;
     settings::save(&app, &s)?;
@@ -461,12 +452,3 @@ pub async fn set_editor_hotkey(app: AppHandle, hotkey: String) -> Result<setting
     Ok(s)
 }
 
-/// Временно снять клавишу редактора, пока игрок записывает новое сочетание
-#[tauri::command]
-pub async fn suspend_editor_hotkey(app: AppHandle, suspended: bool) {
-    if suspended {
-        set_editor_key(&app, false);
-    } else {
-        sync(&app);
-    }
-}

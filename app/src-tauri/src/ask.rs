@@ -18,7 +18,6 @@ use std::sync::{
     Mutex,
 };
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Position, Size, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 pub const LABEL: &str = "ask";
 /// Ширина окна ответа по умолчанию (логические пиксели)
@@ -221,14 +220,12 @@ fn go_free(app: &AppHandle) {
 }
 
 fn register(app: &AppHandle, key: &str) -> Result<(), String> {
-    app.global_shortcut()
-        .on_shortcut(key, |app, _s, e| {
-            // Клавиша срабатывает в главном потоке — микрофон включаем в отдельном
-            let app = app.clone();
-            let down = e.state == ShortcutState::Pressed;
-            std::thread::spawn(move || if down { press(&app) } else { release(&app) });
-        })
-        .map_err(|_| format!("Сочетание «{key}» не подходит или уже занято другой программой. Выберите другое."))
+    crate::hotkeys::bind(app, "ask", key, |app, down| {
+        // Микрофон включаем в отдельном потоке
+        let app = app.clone();
+        std::thread::spawn(move || if down { press(&app) } else { release(&app) });
+    })
+    .map(|_| ())
 }
 
 /// Держать клавишу, только пока игрок в игре и функция включена
@@ -243,7 +240,7 @@ pub fn sync(app: &AppHandle) {
         *KEY_ON.lock().unwrap() = old;
     } else {
         if !old.is_empty() {
-            let _ = app.global_shortcut().unregister(old.as_str());
+            crate::hotkeys::unbind(app, "ask");
         }
         if !want.is_empty() && register(app, &want).is_ok() {
             *KEY_ON.lock().unwrap() = want;
@@ -312,28 +309,20 @@ pub fn ask_layout_save(app: AppHandle, layout: AskLayout) -> Result<(), String> 
     Ok(())
 }
 
-/// Сменить клавишу «держи и говори». Старая освобождается, только если новая зарегистрировалась.
+/// Сменить клавишу «держи и говори»
 #[tauri::command]
 pub fn set_ask_hotkey(app: AppHandle, hotkey: String) -> Result<settings::Settings, String> {
     let mut s = settings::load(&app);
-    if hotkey == s.hotkey || hotkey == s.editor_hotkey {
-        return Err("Это сочетание уже занято другой клавишей программы. Выберите другое.".into());
-    }
     if s.ask_hotkey == hotkey {
         return Ok(s);
     }
-    // Проверяем, что сочетание свободно
-    let same = *KEY_ON.lock().unwrap() == hotkey;
-    if !same {
-        register(&app, &hotkey)?;
-        let _ = app.global_shortcut().unregister(hotkey.as_str());
-    }
+    crate::hotkeys::check(&app, &hotkey, "ask")?;
     s.ask_hotkey = hotkey;
     settings::save(&app, &s)?;
     // Перерегистрируем: старое снимется, новое встанет (если игрок в игре)
     let old = std::mem::take(&mut *KEY_ON.lock().unwrap());
     if !old.is_empty() {
-        let _ = app.global_shortcut().unregister(old.as_str());
+        crate::hotkeys::unbind(&app, "ask");
     }
     sync(&app);
     let _ = app.emit("settings-changed", s.clone());
@@ -351,15 +340,3 @@ pub fn set_ask_on(app: AppHandle, on: bool) -> Result<settings::Settings, String
     Ok(s)
 }
 
-/// Временно снять клавишу, пока игрок записывает новое сочетание
-#[tauri::command]
-pub fn suspend_ask_hotkey(app: AppHandle, suspended: bool) {
-    if suspended {
-        let old = std::mem::take(&mut *KEY_ON.lock().unwrap());
-        if !old.is_empty() {
-            let _ = app.global_shortcut().unregister(old.as_str());
-        }
-    } else {
-        sync(&app);
-    }
-}

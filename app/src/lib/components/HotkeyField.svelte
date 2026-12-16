@@ -1,55 +1,64 @@
 <script lang="ts">
   import { backend } from '../backend';
   import { app } from '../state.svelte';
-  import { keys, pretty, recordHotkey } from '../hotkey';
+  import { ComboCapture, keys, pretty, type Recorded } from '../hotkey';
   import { track } from '../stats';
 
   /** main — клавиша вызова программы, editor — клавиша редактора закреплённых окон, ask — «держи и говори» в игре */
   let { kind = 'main' }: { kind?: 'main' | 'editor' | 'ask' } = $props();
   const value = $derived(kind === 'editor' ? (app.settings?.editorHotkey ?? 'Alt+Shift+Z') : kind === 'ask' ? (app.settings?.askHotkey ?? 'Alt+E') : (app.settings?.hotkey ?? ''));
-  const suspend = (on: boolean) => (kind === 'editor' ? backend.suspendEditorHotkey(on) : kind === 'ask' ? backend.suspendAskHotkey(on) : backend.suspendHotkey(on));
-
   let recording = $state(false);
   let error = $state('');
+  let note = $state('');
   let saved = $state(false);
   let box: HTMLButtonElement | undefined = $state();
+  let detach: (() => void) | null = null;
 
   async function start() {
     error = '';
+    note = '';
     saved = false;
     recording = true;
-    // Пока записываем, текущая клавиша не должна срабатывать и прятать окно
-    await suspend(true).catch(() => {});
+    // Пока записываем, клавиши хелпера не срабатывают и не перехватываются (иначе окно не увидит нажатие)
+    await backend.pauseHotkeys(true).catch(() => {});
     box?.focus();
+    const cap = new ComboCapture((r) => void finish(r));
+    const kd = (e: KeyboardEvent) => cap.key(e, true);
+    const ku = (e: KeyboardEvent) => cap.key(e, false);
+    const md = (e: MouseEvent) => cap.mouse(e, true);
+    const mu = (e: MouseEvent) => cap.mouse(e, false);
+    // Боковые кнопки мыши в окне — «назад/вперёд»: гасим
+    const aux = (e: MouseEvent) => e.button !== 0 && e.button !== 2 && e.preventDefault();
+    const list: [string, (e: never) => void][] = [['keydown', kd], ['keyup', ku], ['mousedown', md], ['mouseup', mu], ['auxclick', aux]];
+    for (const [t, f] of list) window.addEventListener(t, f as EventListener, true);
+    detach = () => list.forEach(([t, f]) => window.removeEventListener(t, f as EventListener, true));
   }
 
   async function stop() {
+    detach?.();
+    detach = null;
     recording = false;
-    await suspend(false).catch(() => {});
+    await backend.pauseHotkeys(false).catch(() => {});
   }
 
-  async function onKey(e: KeyboardEvent) {
-    if (!recording) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const r = recordHotkey(e);
-    if (r.ok === null) return;
-    if (r.ok === false) {
-      error = r.reason;
-      await stop();
+  async function finish(r: Recorded) {
+    await stop();
+    if (!r.ok) {
+      if (!r.cancel) error = r.reason;
       return;
     }
-    recording = false;
     try {
       app.settings = kind === 'editor' ? await backend.setEditorHotkey(r.hotkey) : kind === 'ask' ? await backend.setAskHotkey(r.hotkey) : await backend.setHotkey(r.hotkey);
       track(kind === 'editor' ? 'editor_key' : kind === 'ask' ? 'ask_key' : 'main_key', { key: r.hotkey });
       if (kind === 'editor') app.editorKey = r.hotkey;
       saved = true;
+      note = r.note ?? '';
     } catch (err) {
-      error = String(err);
-      await suspend(false).catch(() => {});
+      error = String(err).replace(/^Error: /, '');
     }
   }
+
+  $effect(() => () => detach?.());
 </script>
 
 <div class="field">
@@ -58,7 +67,6 @@
     class="keys"
     class:recording
     onclick={() => (recording ? stop() : start())}
-    onkeydown={onKey}
     onblur={() => recording && stop()}
     aria-label={recording ? 'Нажмите новое сочетание клавиш' : `${kind === 'editor' ? 'Клавиша редактора' : kind === 'ask' ? 'Клавиша вопроса голосом' : 'Клавиша вызова'}: ${pretty(value)}. Нажмите, чтобы изменить`}
   >
@@ -71,8 +79,8 @@
   <button class="btn" onclick={() => (recording ? stop() : start())}>{recording ? 'Отмена' : 'Изменить'}</button>
 </div>
 {#if error}<p class="msg error" role="alert">{error}</p>
-{:else if saved}<p class="msg ok">Готово. {kind === 'ask' ? `Теперь вопрос голосом — держи ${pretty(value)}.` : `Теперь ${kind === 'editor' ? 'редактор окон' : 'окно'} открывается на ${pretty(value)}.`}</p>
-{:else if recording}<p class="msg muted">Любая клавиша или сочетание, например Alt + Q или F8. Одна клавиша без Alt и Ctrl будет срабатывать и в игре, и в чате. Esc — отмена.</p>{/if}
+{:else if saved}<p class="msg ok">Готово. {kind === 'ask' ? `Теперь вопрос голосом — держи ${pretty(value)}.` : `Теперь ${kind === 'editor' ? 'редактор окон' : 'окно'} открывается на ${pretty(value)}.`}{note ? ` ${note}` : ''}</p>
+{:else if recording}<p class="msg muted">Зажмите любую клавишу, сочетание из нескольких клавиш или боковую кнопку мыши и отпустите. Esc — отмена.</p>{/if}
 
 <style>
   .field { display: flex; gap: 8px; align-items: center; }

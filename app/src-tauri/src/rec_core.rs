@@ -38,11 +38,18 @@ pub struct RecSettings {
     pub tracks: String,
     /// Битрейт видео, Мбит/с; 0 — подобрать по разрешению и кадрам
     pub mbps: u32,
+    /// Клавиши в порядке KEY_NAMES: запись, сохранить повтор, повтор вкл/выкл, панель, микрофон
+    pub keys: Vec<String>,
 }
+
+/// Клавиши записи по умолчанию (порядок как в RecSettings.keys)
+pub const DEFAULT_KEYS: [&str; 5] = ["Alt+F9", "Alt+F10", "Alt+Shift+F10", "Alt+X", "Ctrl+Alt+M"];
+/// Названия действий для игрока
+pub const KEY_NAMES: [&str; 5] = ["Запись", "Сохранить повтор", "Мгновенный повтор", "Панель записи", "Микрофон"];
 
 impl Default for RecSettings {
     fn default() -> Self {
-        Self { replay_on: false, minutes: 15, res: "1080p".into(), fps: 60, folder: String::new(), mic: true, sys: true, tracks: "mix".into(), mbps: 0 }
+        Self { replay_on: false, minutes: 15, res: "1080p".into(), fps: 60, folder: String::new(), mic: true, sys: true, tracks: "mix".into(), mbps: 0, keys: DEFAULT_KEYS.map(String::from).to_vec() }
     }
 }
 
@@ -61,6 +68,13 @@ impl RecSettings {
         }
         if !MBPS.contains(&self.mbps) {
             self.mbps = 0;
+        }
+        // Пусто или старые настройки без клавиш — стандартные
+        self.keys.resize(DEFAULT_KEYS.len(), String::new());
+        for (k, d) in self.keys.iter_mut().zip(DEFAULT_KEYS) {
+            if k.trim().is_empty() {
+                *k = d.into();
+            }
         }
         self
     }

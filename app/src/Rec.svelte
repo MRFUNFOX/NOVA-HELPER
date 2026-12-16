@@ -4,9 +4,10 @@
   // Окно «rec» во всю высоту монитора игры, ширина ~26% экрана. Вёрстка рассчитана на 507 px и
   // масштабируется под ширину окна, поэтому на любом мониторе выглядит одинаково.
   import { backend, type RecState, type RecSettings } from './lib/backend';
+  import { ComboCapture, keys as keyCaps, pretty, type Recorded } from './lib/hotkey';
 
   let st = $state<RecState | null>(null);
-  let view = $state<'main' | 'set' | 'replay'>('main');
+  let view = $state<'main' | 'set' | 'replay' | 'keys'>('main');
   let zoom = $state(1);
   let since = $state(Date.now());
   let now = $state(Date.now());
@@ -48,7 +49,8 @@
     const tick = setInterval(() => (now = Date.now()), 500);
     const esc = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (view !== 'main') view = 'main';
+      if (view === 'keys') view = 'set';
+      else if (view !== 'main') view = 'main';
       else void backend.recAction('hide');
     };
     window.addEventListener('keydown', esc);
@@ -88,6 +90,70 @@
     progress = 0;
     try { set(await backend.recInstall()); } catch (e) { err = String(e); void backend.recState().then(set); }
   }
+  // ---------- клавиши ----------
+  const KEY_ROWS = [
+    { icon: 'rc', name: 'Запись', what: 'Начать и остановить' },
+    { icon: 'sv', name: 'Сохранить повтор', what: 'Последние минуты в ролик' },
+    { icon: 'rp', name: 'Мгновенный повтор', what: 'Включить и выключить' },
+    { icon: 'pn', name: 'Эта панель', what: 'Открыть и закрыть' },
+    { icon: 'mc', name: 'Микрофон', what: 'Приглушить и вернуть' },
+  ];
+  /** Сочетание для подписи: «Alt + F10» */
+  const k = (i: number) => (st ? pretty(st.keys[i] ?? '') : '');
+  let capturing = $state<number | null>(null);
+  let keyErr = $state<{ i: number; text: string } | null>(null);
+  let keyNote = $state<{ i: number; text: string } | null>(null);
+  let detach: (() => void) | null = null;
+
+  async function captureKey(i: number) {
+    if (capturing === i) return void stopCapture();
+    await stopCapture();
+    keyErr = null;
+    keyNote = null;
+    capturing = i;
+    await backend.pauseHotkeys(true).catch(() => {});
+    const cap = new ComboCapture((r) => void gotKey(i, r));
+    const kd = (e: KeyboardEvent) => cap.key(e, true);
+    const ku = (e: KeyboardEvent) => cap.key(e, false);
+    const md = (e: MouseEvent) => cap.mouse(e, true);
+    const mu = (e: MouseEvent) => cap.mouse(e, false);
+    const aux = (e: MouseEvent) => e.button !== 0 && e.button !== 2 && e.preventDefault();
+    const list: [string, (e: never) => void][] = [['keydown', kd], ['keyup', ku], ['mousedown', md], ['mouseup', mu], ['auxclick', aux]];
+    for (const [t, f] of list) window.addEventListener(t, f as EventListener, true);
+    detach = () => list.forEach(([t, f]) => window.removeEventListener(t, f as EventListener, true));
+  }
+  async function stopCapture() {
+    detach?.();
+    detach = null;
+    if (capturing === null) return;
+    capturing = null;
+    await backend.pauseHotkeys(false).catch(() => {});
+  }
+  async function gotKey(i: number, r: Recorded) {
+    await stopCapture();
+    if (!r.ok) {
+      if (!r.cancel) keyErr = { i, text: r.reason };
+      return;
+    }
+    try {
+      set(await backend.recSetKey(i, r.hotkey));
+      if (r.note) keyNote = { i, text: r.note };
+    } catch (e) {
+      keyErr = { i, text: String(e).replace(/^Error: /, '') };
+    }
+  }
+  async function resetKeys() {
+    await stopCapture();
+    keyErr = null;
+    keyNote = null;
+    try { set(await backend.recSetKey(null, '')); } catch (e) { keyErr = { i: -1, text: String(e).replace(/^Error: /, '') }; }
+  }
+  // Ушли с экрана клавиш — запись сочетания прекращается
+  $effect(() => {
+    if (view !== 'keys') void stopCapture();
+  });
+  $effect(() => () => detach?.());
+
   const open = (clip?: string) => void backend.recOpen(clip).catch((e) => (err = String(e)));
   const dur = (s: number) => (s ? clock(s) : '');
 </script>
@@ -104,6 +170,7 @@
   <symbol id="pl" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor" /></symbol>
   <symbol id="sp" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" /></symbol>
   <symbol id="mc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></g></symbol>
+  <symbol id="pn" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M9.5 4.5v15" /></g></symbol>
   <symbol id="sk" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h4l5 4v-13l-5 4H4Z" /><path d="M16.5 9a4.5 4.5 0 0 1 0 6" /></g></symbol>
   <symbol id="vd" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="11.5" rx="2" /><path d="M9 20h6M12 16.5V20" /></g></symbol>
   <symbol id="ky" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="6.5" width="18" height="11" rx="2" /><path d="M7.5 14h9" /></g></symbol>
@@ -116,8 +183,8 @@
 <div class="p" style="zoom: {zoom}; height: {100 / zoom}vh">
   <header class="hd">
     {#if view !== 'main'}
-      <button class="ib back" aria-label="Назад" onclick={() => (view = 'main')}><svg width="22" height="22"><use href="#lf" /></svg></button>
-      <span>{view === 'set' ? 'Настройки' : 'Мгновенный повтор'}</span>
+      <button class="ib back" aria-label="Назад" onclick={() => (view = view === 'keys' ? 'set' : 'main')}><svg width="22" height="22"><use href="#lf" /></svg></button>
+      <span>{view === 'set' ? 'Настройки' : view === 'keys' ? 'Клавиши' : 'Мгновенный повтор'}</span>
     {:else}
       <span>Запись и откат</span>
     {/if}
@@ -164,30 +231,30 @@
     {#if st.recording}
       <button class="r rec" onclick={() => act('record')}>
         <svg width="28" height="28"><use href="#rc" /></svg>
-        <span class="t"><b>Остановить запись</b><span>{st.keys[0]} - Остановить</span></span>
+        <span class="t"><b>Остановить запись</b><span>{k(0)} - Остановить</span></span>
         <svg class="stop" width="22" height="22"><use href="#sp" /></svg>
       </button>
     {:else}
       <button class="r" onclick={() => act('record')} disabled={st.saving}>
         <svg width="28" height="28"><use href="#rc" /></svg>
-        <span class="t"><b>Запись</b><span>{st.saving ? 'Сохраняю ролик…' : `${st.keys[0]} - Начать`}</span></span>
+        <span class="t"><b>Запись</b><span>{st.saving ? 'Сохраняю ролик…' : `${k(0)} - Начать`}</span></span>
         <svg class="go" width="22" height="22"><use href="#pl" /></svg>
       </button>
     {/if}
     <div class="r2">
       <button class="r" onclick={() => (view = 'replay')}>
         <svg width="28" height="28"><use href="#rp" /></svg>
-        <span class="t"><b>Мгновенный повтор</b><span>{st.replayOn ? (st.saving ? 'Сохраняю ролик…' : `${st.keys[1]} - Сохранить последние ${st.settings.minutes} минут`) : 'Выключен · нажмите, чтобы включить'}</span></span>
+        <span class="t"><b>Мгновенный повтор</b><span>{st.replayOn ? (st.saving ? 'Сохраняю ролик…' : `${k(1)} - Сохранить последние ${st.settings.minutes} минут`) : 'Выключен · нажмите, чтобы включить'}</span></span>
         {#if !st.replayOn}<svg class="go" width="22" height="22"><use href="#ch" /></svg>{/if}
       </button>
       {#if st.replayOn}
-        <button class="ib act" aria-label="Сохранить последние {st.settings.minutes} минут" title="Сохранить ({st.keys[1]})" disabled={st.saving} onclick={() => act('save')}><svg width="24" height="24"><use href="#sv" /></svg></button>
+        <button class="ib act" aria-label="Сохранить последние {st.settings.minutes} минут" title="Сохранить ({k(1)})" disabled={st.saving} onclick={() => act('save')}><svg width="24" height="24"><use href="#sv" /></svg></button>
       {/if}
     </div>
     <div class="sep"></div>
     <button class="r" onclick={() => act('mic')}>
       <svg width="28" height="28"><use href="#mc" /></svg>
-      <span class="t"><b>Микрофон</b><span>{st.keys[4]} - Включить и выключить</span></span>
+      <span class="t"><b>Микрофон</b><span>{k(4)} - Включить и выключить</span></span>
       <span class="sel" class:on={st.settings.mic}><svg width="18" height="18"><use href="#lf" /></svg><i>{st.settings.mic ? 'Вкл' : 'Выкл'}</i><svg width="18" height="18"><use href="#ch" /></svg></span>
     </button>
     {#if st.broken}<p class="note warn">Запись выключилась из-за ошибки. Включите повтор или запись ещё раз.</p>{/if}
@@ -203,12 +270,12 @@
   {:else if view === 'replay'}
     <button class="r" onclick={() => act('replay')}>
       <svg width="28" height="28"><use href="#rp" /></svg>
-      <span class="t"><b>Мгновенный повтор</b><span>{st.keys[2]} - Включить и выключить</span></span>
+      <span class="t"><b>Мгновенный повтор</b><span>{k(2)} - Включить и выключить</span></span>
       <span class="sel" class:on={st.replayOn}><svg width="18" height="18"><use href="#lf" /></svg><i>{st.replayOn ? 'Вкл' : 'Выкл'}</i><svg width="18" height="18"><use href="#ch" /></svg></span>
     </button>
     <button class="r" onclick={() => act('save')} disabled={!st.replayOn || st.saving}>
       <svg width="28" height="28"><use href="#sv" /></svg>
-      <span class="t"><b>Сохранить</b><span>{st.replayOn ? (st.saving ? 'Сохраняю ролик…' : `${st.keys[1]} - Последние ${st.settings.minutes} минут`) : 'Сначала включите повтор'}</span></span>
+      <span class="t"><b>Сохранить</b><span>{st.replayOn ? (st.saving ? 'Сохраняю ролик…' : `${k(1)} - Последние ${st.settings.minutes} минут`) : 'Сначала включите повтор'}</span></span>
       <svg class="save" width="24" height="24"><use href="#sv" /></svg>
     </button>
     <div class="sep"></div>
@@ -221,9 +288,9 @@
         <button class="ib sm" aria-label="Больше" onclick={() => change('minutes', MIN, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
       </span>
     </div>
-    <p class="note">Пока повтор включён, хелпер держит наготове последние {st.settings.minutes} минут игры. Сохранить их можно клавишами {st.keys[1]} или кнопкой на главном экране.</p>
+    <p class="note">Пока повтор включён, хелпер держит наготове последние {st.settings.minutes} минут игры. Сохранить их можно клавишами {k(1)} или кнопкой на главном экране.</p>
     {#if err}<p class="note warn">{err}</p>{/if}
-  {:else}
+  {:else if view === 'set'}
     <div class="r">
       <svg width="28" height="28"><use href="#vd" /></svg>
       <span class="t"><b>Разрешение</b><span>Размер картинки в ролике</span></span>
@@ -268,11 +335,31 @@
       <span class="t"><b>Папка с роликами</b><span title={st.folder}>{st.folder}</span></span>
       <svg class="go" width="22" height="22"><use href="#ch" /></svg>
     </button>
-    <div class="r">
+    <button class="r" onclick={() => (view = 'keys')}>
       <svg width="28" height="28"><use href="#ky" /></svg>
-      <span class="t"><b>Клавиши</b><span title={st.keys.join(' · ')}>{st.keys.join(' · ')}</span></span>
-    </div>
+      <span class="t"><b>Клавиши</b><span>Нажмите, чтобы изменить</span></span>
+      <svg class="go" width="22" height="22"><use href="#ch" /></svg>
+    </button>
     {#if err}<p class="note warn">{err}</p>{/if}
+  {:else if view === 'keys'}
+    <div class="gap"></div>
+    {#each KEY_ROWS as row, i (i)}
+      <div class="r" class:on={capturing === i || keyErr?.i === i}>
+        <svg width="28" height="28"><use href="#{row.icon}" /></svg>
+        <span class="t"><b>{row.name}</b><span>{capturing === i ? 'Esc — отмена' : row.what}</span></span>
+        <button class="kc" class:wait={capturing === i} class:bad={keyErr?.i === i} aria-label={capturing === i ? 'Нажмите новое сочетание' : `${row.name}: ${k(i)}. Нажмите, чтобы изменить`} onclick={() => captureKey(i)}>
+          {#if capturing === i}Нажмите сочетание…{:else}{#each keyCaps(st.keys[i] ?? '') as c, j (j)}{#if j}<i>+</i>{/if}<kbd>{c}</kbd>{/each}{/if}
+        </button>
+      </div>
+      {#if keyErr?.i === i}<p class="note warn">{keyErr.text}</p>{/if}
+      {#if keyNote?.i === i}<p class="note">{keyNote.text}</p>{/if}
+    {/each}
+    <div class="sep"></div>
+    <p class="note wide">Нажмите на сочетание, зажмите новые клавиши и отпустите. Подойдёт любая клавиша, нампад, несколько клавиш сразу или боковые кнопки мыши.</p>
+    {#if keyErr?.i === -1}<p class="note warn wide">{keyErr.text}</p>{/if}
+    <div class="bot">
+      <button class="reset" onclick={resetKeys}>Вернуть стандартные</button>
+    </div>
   {/if}
 </div>
 
@@ -327,6 +414,17 @@
   .bot { margin-top: auto; padding-bottom: 12px; }
   .note { margin: 4px 16px 4px 62px; font-size: 13px; line-height: 1.4; color: #9a9a9a; }
   .note.warn { color: #ff8a8d; }
+  .note.wide { margin-left: 16px; }
+  .gap { height: 8px; flex: none; }
+  .r.on { background: rgba(255, 255, 255, 0.05); }
+  .kc { display: flex; align-items: center; gap: 5px; padding: 6px 8px; border-radius: 8px; background: #232323; border: 1px solid #333; flex: none; max-width: 60%; flex-wrap: wrap; justify-content: flex-end; }
+  .kc:hover { border-color: #555; }
+  .kc kbd { font-family: inherit; font-size: 13px; font-weight: 600; background: #3a3a3a; border-radius: 5px; padding: 4px 8px; color: #f2f2f2; box-shadow: 0 2px 0 #0b0b0b; }
+  .kc i { font-style: normal; color: #777; font-size: 12px; }
+  .kc.wait { border-color: #ffc300; background: rgba(255, 195, 0, 0.1); color: #ffc300; font-size: 13.5px; font-weight: 600; padding: 9px 12px; }
+  .kc.bad { border-color: #ff6b6f; }
+  .reset { display: block; margin-left: auto; padding: 18px 16px; color: #ffc300; font-weight: 600; font-size: 15px; }
+  .reset:hover { color: #ffd23d; }
   .setup { display: flex; flex-direction: column; gap: 10px; padding: 24px 16px; font-size: 14px; color: #b9b9b9; line-height: 1.4; }
   .setup b { color: #f2f2f2; font-size: 16px; font-weight: 600; }
   .btn { align-self: flex-start; margin-top: 6px; padding: 10px 18px; border-radius: 6px; background: #ffc300; color: #141414; font-weight: 700; }

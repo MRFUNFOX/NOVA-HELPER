@@ -22,7 +22,6 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_opener::OpenerExt;
 
 /// Закреплённая копия ffmpeg в нашем релизе (BtbN N-129876-gaf226e2171-20261211, win64 LGPL, только ffmpeg.exe + LICENSE.txt)
@@ -34,11 +33,14 @@ const TOOLS_VERSION: &str = "N-129876-20261211";
 
 const PANEL: &str = "rec";
 /// Клавиши (этап 1 — постоянные; настройка — этап 3)
-pub const KEY_RECORD: &str = "Alt+F9";
-pub const KEY_SAVE: &str = "Alt+F10";
-pub const KEY_REPLAY: &str = "Alt+Shift+F10";
-pub const KEY_PANEL: &str = "Alt+X";
-pub const KEY_MIC: &str = "Ctrl+Alt+M";
+/// Номера клавиш в RecSettings.keys
+const K_RECORD: usize = 0;
+const K_SAVE: usize = 1;
+const K_REPLAY: usize = 2;
+const K_PANEL: usize = 3;
+const K_MIC: usize = 4;
+/// Имена действий для общего механизма клавиш (hotkeys.rs)
+const KEY_IDS: [&str; 5] = ["rec_record", "rec_save", "rec_replay", "rec_panel", "rec_mic"];
 
 struct Inner {
     child: Option<Child>,
@@ -113,11 +115,17 @@ pub fn installed(app: &AppHandle) -> bool {
 }
 
 pub fn load(app: &AppHandle) -> RecSettings {
-    let s = settings_path(app)
+    let mut s = settings_path(app)
         .and_then(|p| fs::read_to_string(p).ok())
         .and_then(|t| serde_json::from_str::<RecSettings>(&t).ok())
         .unwrap_or_default()
         .sanitized();
+    // Сочетание, которое хелпер не понимает (руками правили файл) — стандартное
+    for (k, d) in s.keys.iter_mut().zip(core::DEFAULT_KEYS) {
+        if crate::hotkeys_core::parse(k).is_err() {
+            *k = d.into();
+        }
+    }
     crate::rec_audio::MIC_ON.store(s.mic, Ordering::Relaxed);
     crate::rec_audio::SYS_ON.store(s.sys, Ordering::Relaxed);
     s
@@ -168,7 +176,8 @@ pub struct RecState {
     /// Сколько места займёт откат, МБ
     pub size_mb: u32,
     pub clips: Vec<Clip>,
-    pub keys: [&'static str; 5],
+    /// Клавиши записи (порядок как в настройках)
+    pub keys: Vec<String>,
     /// Битрейт «Авто» для текущего разрешения и кадров, Мбит/с
     pub auto_mbps: u32,
     pub broken: bool,
@@ -194,7 +203,7 @@ fn state(app: &AppHandle) -> RecState {
         auto_mbps: core::bitrate_kbps(&s.res, s.fps) / 1000,
         folder: folder.display().to_string(),
         clips: clips(app, &folder),
-        keys: [KEY_RECORD, KEY_SAVE, KEY_REPLAY, KEY_PANEL, KEY_MIC],
+        keys: s.keys.clone(),
         broken,
         settings: s,
     }
@@ -612,7 +621,7 @@ pub fn save_replay(app: &AppHandle) {
         return;
     }
     if !load(app).replay_on {
-        crate::notice::show(app, &format!("Мгновенный повтор выключен · включить: {KEY_REPLAY}"), None, "warn", 6);
+        crate::notice::show(app, &format!("Мгновенный повтор выключен · включить: {}", key(app, K_REPLAY)), None, "warn", 6);
         return;
     }
     if SAVING.swap(true, Ordering::SeqCst) {
@@ -625,7 +634,7 @@ pub fn save_replay(app: &AppHandle) {
         let r = glue(&app, "Повтор", &idx);
         SAVING.store(false, Ordering::SeqCst);
         match r {
-            Ok((_, secs)) => crate::notice::show(&app, &format!("Сохранено: {}", minutes_text(secs)), Some(KEY_PANEL), "check", 6),
+            Ok((_, secs)) => crate::notice::show(&app, &format!("Сохранено: {}", minutes_text(secs)), Some(key(&app, K_PANEL).as_str()), "check", 6),
             Err(e) => crate::notice::show(&app, &e, None, "warn", 6),
         }
         changed(&app);
@@ -648,7 +657,7 @@ pub fn toggle_record(app: &AppHandle) {
             g.record_from = Some(next);
             g.record_started = Some(Instant::now());
             drop(g);
-            crate::notice::show(app, &format!("Запись идёт · остановить: {KEY_RECORD}"), None, "rec", 5);
+            crate::notice::show(app, &format!("Запись идёт · остановить: {}", key(app, K_RECORD)), None, "rec", 5);
             changed(app);
         }
         Some(from) => {
@@ -684,7 +693,7 @@ pub fn toggle_record(app: &AppHandle) {
                 let r = glue(&app, "Запись", &idx);
                 SAVING.store(false, Ordering::SeqCst);
                 match r {
-                    Ok(_) => crate::notice::show(&app, &format!("Запись сохранена · {}", core::clock(secs)), Some(KEY_PANEL), "check", 6),
+                    Ok(_) => crate::notice::show(&app, &format!("Запись сохранена · {}", core::clock(secs)), Some(key(&app, K_PANEL).as_str()), "check", 6),
                     Err(e) => crate::notice::show(&app, &e, None, "warn", 6),
                 }
                 changed(&app);
@@ -721,7 +730,7 @@ pub fn toggle_replay(app: &AppHandle) {
         g.fails = 0;
     }
     let text = if s.replay_on {
-        format!("Мгновенный повтор включён · сохранить: {KEY_SAVE}")
+        format!("Мгновенный повтор включён · сохранить: {}", key(app, K_SAVE))
     } else {
         "Мгновенный повтор выключен".to_string()
     };
@@ -731,39 +740,53 @@ pub fn toggle_replay(app: &AppHandle) {
 
 // ---------- клавиши ----------
 
+/// Клавиша действия, как её показать игроку
+fn key(app: &AppHandle, i: usize) -> String {
+    crate::hotkeys_core::pretty(&load(app).keys[i])
+}
+
+/// Клавиши и названия записи — для проверки, не занято ли сочетание (только когда запись установлена)
+pub fn configured_keys(app: &AppHandle) -> Vec<(&'static str, &'static str, String)> {
+    if !installed(app) {
+        return vec![];
+    }
+    let s = load(app);
+    KEY_IDS.iter().zip(core::KEY_NAMES).zip(s.keys).map(|((id, n), k)| (*id, n, k)).collect()
+}
+
+/// Назначить клавишу действия; false — сочетание заняла другая программа (сработают обе)
+fn bind_key(app: &AppHandle, i: usize, combo: &str) -> bool {
+    let r = crate::hotkeys::bind(app, KEY_IDS[i], combo, move |app, pressed| {
+        if !pressed {
+            return;
+        }
+        match i {
+            K_RECORD => toggle_record(app),
+            K_SAVE => save_replay(app),
+            K_REPLAY => toggle_replay(app),
+            K_MIC => toggle_mic(app),
+            _ => toggle_panel(app),
+        }
+    });
+    let windows_can = crate::hotkeys_core::parse(combo).is_ok_and(|c| crate::hotkeys_core::windows_can(&c));
+    !(windows_can && r == Ok(crate::hotkeys::How::Shared))
+}
+
 fn keys(app: &AppHandle, on: bool) {
     if KEYS_ON.swap(on, Ordering::SeqCst) == on {
         return;
     }
-    let gs = app.global_shortcut();
-    let all = [KEY_RECORD, KEY_SAVE, KEY_REPLAY, KEY_PANEL, KEY_MIC];
     if !on {
-        for k in all {
-            let _ = gs.unregister(k);
+        for id in KEY_IDS {
+            crate::hotkeys::unbind(app, id);
         }
         return;
     }
-    let mut busy = vec![];
-    for k in all {
-        let r = gs.on_shortcut(k, move |app, _s, e| {
-            if e.state != ShortcutState::Pressed {
-                return;
-            }
-            match k {
-                KEY_RECORD => toggle_record(app),
-                KEY_SAVE => save_replay(app),
-                KEY_REPLAY => toggle_replay(app),
-                KEY_MIC => toggle_mic(app),
-                _ => toggle_panel(app),
-            }
-        });
-        if r.is_err() {
-            busy.push(k);
-        }
-    }
+    let s = load(app);
+    let busy: Vec<String> = (0..KEY_IDS.len()).filter(|&i| !bind_key(app, i, &s.keys[i])).map(|i| crate::hotkeys_core::pretty(&s.keys[i])).collect();
     if !busy.is_empty() {
         let app = app.clone();
-        let text = format!("Клавиши заняты другой программой: {}", busy.join(", "));
+        let text = format!("{} заняты другой программой — сработают обе. Сменить: Настройки → Клавиши", busy.join(", "));
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_secs(4));
             crate::notice::show(&app, &text, None, "warn", 10);
@@ -890,7 +913,7 @@ pub async fn rec_install(app: AppHandle) -> Result<RecState, String> {
         return Err(e);
     }
     start(&app);
-    crate::notice::show(&app, &format!("Запись и откат установлены · панель: {KEY_PANEL}"), None, "check", 8);
+    crate::notice::show(&app, &format!("Запись и откат установлены · панель: {}", key(&app, K_PANEL)), None, "check", 8);
     changed(&app);
     Ok(state(&app))
 }
@@ -922,7 +945,8 @@ pub fn rec_remove(app: AppHandle) -> Result<RecState, String> {
 #[tauri::command]
 pub fn rec_save_settings(app: AppHandle, settings: RecSettings) -> Result<RecState, String> {
     let old = load(&app);
-    let new = RecSettings { replay_on: old.replay_on, ..settings }.sanitized();
+    // Клавиши меняются только через rec_set_key (с проверкой)
+    let new = RecSettings { replay_on: old.replay_on, keys: old.keys.clone(), ..settings }.sanitized();
     store(&app, &new)?;
     // Качество или дорожки изменились — ffmpeg перезапускается с новыми настройками (повтор начнётся заново).
     // Микрофон и звук компьютера включаются на лету, без перезапуска.
@@ -930,6 +954,37 @@ pub fn rec_save_settings(app: AppHandle, settings: RecSettings) -> Result<RecSta
         let c = lock().child.take();
         if let Some(c) = c {
             stop_child(c);
+        }
+    }
+    changed(&app);
+    Ok(state(&app))
+}
+
+/// Сменить клавишу действия (номер — как в настройках); `None` — вернуть все стандартные
+#[tauri::command]
+pub fn rec_set_key(app: AppHandle, index: Option<usize>, combo: String) -> Result<RecState, String> {
+    let mut s = load(&app);
+    let new: Vec<String> = match index {
+        Some(i) if i < s.keys.len() => {
+            let mut k = s.keys.clone();
+            k[i] = combo;
+            k
+        }
+        Some(_) => return Err("Нет такого действия".into()),
+        None => core::DEFAULT_KEYS.map(String::from).to_vec(),
+    };
+    // Внутри записи — без повторов; с остальными клавишами хелпера — через общую проверку
+    for (i, c) in new.iter().enumerate() {
+        crate::hotkeys::check(&app, c, KEY_IDS[i])?;
+        if let Some(j) = new.iter().position(|x| crate::hotkeys_core::same(x, c)).filter(|&j| j != i) {
+            return Err(format!("{} уже стоит на «{}». Выберите другое сочетание.", crate::hotkeys_core::pretty(c), core::KEY_NAMES[j]));
+        }
+    }
+    s.keys = new;
+    store(&app, &s)?;
+    if KEYS_ON.load(Ordering::SeqCst) {
+        for i in 0..KEY_IDS.len() {
+            bind_key(&app, i, &s.keys[i]);
         }
     }
     changed(&app);

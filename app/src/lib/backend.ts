@@ -3,6 +3,7 @@
  * вместо программы работает заглушка с настоящей базой из dev/mock-db.json —
  * так интерфейс можно смотреть и проверять без сборки .exe.
  */
+import { pretty as prettyCombo } from './hotkey';
 import type { RuleDocument } from '@shared/types';
 import type { Changelog, Manifest } from '@shared/format';
 import type { Pin } from './pins';
@@ -76,11 +77,11 @@ export interface PinsState { enabled: boolean; pins: Pin[]; editorKey: string; e
 export interface ChatMsg { role: 'system' | 'user' | 'assistant'; content: string }
 
 /** Плагин «Запись и откат» */
-export interface RecSettings { replayOn: boolean; minutes: number; res: '720p' | '1080p' | '1440p' | 'native'; fps: number; folder: string; mic: boolean; sys: boolean; tracks: 'mix' | 'split'; mbps: number }
+export interface RecSettings { replayOn: boolean; minutes: number; res: '720p' | '1080p' | '1440p' | 'native'; fps: number; folder: string; mic: boolean; sys: boolean; tracks: 'mix' | 'split'; mbps: number; keys: string[] }
 export interface RecClip { name: string; secs: number }
 export interface RecState {
   installed: boolean; installing: boolean; replayOn: boolean; running: boolean; recording: boolean; recSecs: number; saving: boolean;
-  settings: RecSettings; folder: string; sizeMb: number; clips: RecClip[]; keys: [string, string, string, string, string]; broken: boolean;
+  settings: RecSettings; folder: string; sizeMb: number; clips: RecClip[]; keys: string[]; broken: boolean;
   autoMbps: number;
 }
 export type RecAction = 'record' | 'save' | 'replay' | 'hide' | 'panel' | 'mic';
@@ -114,9 +115,9 @@ export const backend = {
   getSettings: () => invoke<Settings>('get_settings'),
   saveSettings: (s: Settings) => invoke<Settings>('save_settings', { new: s }),
   setHotkey: (hotkey: string) => invoke<Settings>('set_hotkey', { hotkey }),
-  suspendHotkey: (suspended: boolean) => invoke<void>('suspend_hotkey', { suspended }),
+  /** Пока игрок записывает новое сочетание — клавиши хелпера не срабатывают и не перехватываются */
+  pauseHotkeys: (on: boolean) => invoke<void>('hotkeys_pause', { on }),
   setEditorHotkey: (hotkey: string) => invoke<Settings>('set_editor_hotkey', { hotkey }),
-  suspendEditorHotkey: (suspended: boolean) => invoke<void>('suspend_editor_hotkey', { suspended }),
 
   // ── Закреплённые пункты поверх игры ──
   pinsGet: () => invoke<PinsState>('pins_get'),
@@ -171,6 +172,8 @@ export const backend = {
   recRemove: () => invoke<RecState>('rec_remove'),
   recSaveSettings: (settings: RecSettings) => invoke<RecState>('rec_save_settings', { settings }),
   recAction: (action: RecAction) => invoke<RecState>('rec_action', { action }),
+  /** Сменить клавишу действия записи; index null — вернуть все стандартные */
+  recSetKey: (index: number | null, combo: string) => invoke<RecState>('rec_set_key', { index, combo }),
   recOpen: (clip?: string) => invoke<void>('rec_open', { clip: clip ?? null }),
   recThumb: (clip: string) => invoke<string | null>('rec_thumb', { clip }),
   voiceRemove: () => invoke<void>('voice_remove'),
@@ -185,7 +188,6 @@ export const backend = {
   askLayoutSave: (layout: AskLayout) => invoke<void>('ask_layout_save', { layout }),
   setAskHotkey: (hotkey: string) => invoke<Settings>('set_ask_hotkey', { hotkey }),
   setAskOn: (on: boolean) => invoke<Settings>('set_ask_on', { on }),
-  suspendAskHotkey: (suspended: boolean) => invoke<void>('suspend_ask_hotkey', { suspended }),
   /** deep — длинная ситуация или спор: нейросеть рассуждает глубже */
   aiChat: (id: string, deep: boolean, messages: ChatMsg[]) => invoke<{ text: string; model: string; reasoning?: string }>('ai_chat', { id, deep, messages }),
 
@@ -324,7 +326,7 @@ function mockRec(): RecState {
   const p = new URLSearchParams(location.search);
   mockState.rec = {
     installed: !p.has('recoff'), installing: false, replayOn: !p.has('replayoff'), running: true, recording: p.has('recording'), recSecs: p.has('recording') ? 134 : 0, saving: false,
-    settings: { replayOn: !p.has('replayoff'), minutes: 15, res: '1080p', fps: 60, folder: '', mic: true, sys: true, tracks: 'mix', mbps: 0 },
+    settings: { replayOn: !p.has('replayoff'), minutes: 15, res: '1080p', fps: 60, folder: '', mic: true, sys: true, tracks: 'mix', mbps: 0, keys: ['Alt+F9', 'Alt+F10', 'Alt+Shift+F10', 'Alt+X', 'Ctrl+Alt+M'] },
     autoMbps: 21, folder: 'C:\\Users\\Игрок\\Videos\\NOVA HELPER', sizeMb: 2306,
     clips: p.has('noclips') ? [] : [{ name: 'Повтор 2026-12-11 22-40-05.mp4', secs: 900 }, { name: 'Запись 2026-12-11 21-12-44.mp4', secs: 277 }, { name: 'Повтор 2026-12-10 23-02-19.mp4', secs: 900 }, { name: 'Повтор 2026-12-10 20-15-00.mp4', secs: 600 }, { name: 'Запись 2026-12-09 19-30-10.mp4', secs: 75 }],
     keys: ['Alt+F9', 'Alt+F10', 'Alt+Shift+F10', 'Alt+X', 'Ctrl+Alt+M'], broken: false,
@@ -369,6 +371,15 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
       const r = mockRec(); const s = args?.settings as RecSettings;
       r.settings = { ...s, replayOn: r.replayOn };
       r.sizeMb = Math.round(({ '720p': 6000, '1440p': 24000, native: 20000 } as Record<string, number>)[s.res] ?? 14000) * (s.fps >= 60 ? 1.5 : 1) * 60 * s.minutes / 8 / 1000;
+      mockRecChanged(); return { ...r };
+    }
+    case 'rec_set_key': {
+      const r = mockRec(); const i = args?.index as number | null; const c = String(args?.combo ?? '');
+      const def = ['Alt+F9', 'Alt+F10', 'Alt+Shift+F10', 'Alt+X', 'Ctrl+Alt+M'];
+      const next = i === null ? def : r.settings.keys.map((k, j) => (j === i ? c : k));
+      const norm = (x: string) => x.split('+').sort().join('+');
+      if (i !== null) { const j = next.findIndex((k, n) => n !== i && norm(k) === norm(c)); if (j >= 0) throw new Error(`${c} уже стоит на «${['Запись', 'Сохранить повтор', 'Мгновенный повтор', 'Панель записи', 'Микрофон'][j]}». Выберите другое сочетание.`); }
+      r.settings.keys = next; r.keys = [...next];
       mockRecChanged(); return { ...r };
     }
     case 'rec_action': {
@@ -640,15 +651,13 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
       if (args!.hotkey === mockState.settings.hotkey) throw 'Это сочетание уже открывает саму программу. Выберите другое.';
       mockState.settings = { ...mockState.settings, editorHotkey: String(args!.hotkey) };
       return { ...mockState.settings };
-    case 'suspend_editor_hotkey':
+    case 'hotkeys_pause':
       return;
     case 'ask_show':
       mockEmit('ask-state', args!.state);
       return;
     case 'ask_hide':
     case 'ask_size':
-    case 'suspend_ask_hotkey':
-      return;
     case 'ask_layout':
       return { layout: mockState.settings.askLayout ?? { x: Math.max(0, innerWidth - 420), y: 120, w: 380, bg: 88, font: 15, locked: false },
         show: mockState.settings.askShow ?? 0, on: !!mockState.settings.askOn || params.has('askon'), menuKey: mockState.settings.hotkey, key: mockState.settings.askHotkey ?? 'Alt+E', menu: params.has('menu') };

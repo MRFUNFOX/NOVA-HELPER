@@ -18,6 +18,8 @@ pub fn on_main(app: &AppHandle, f: impl FnOnce(&AppHandle) + Send + 'static) {
     let a = app.clone();
     let _ = app.run_on_main_thread(move || f(&a));
 }
+mod hotkeys;
+mod hotkeys_core;
 mod rec_audio;
 mod rec_core;
 mod recorder;
@@ -37,22 +39,19 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter, Manager, WindowEvent,
 };
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 /// Клавиша вызова меню сейчас работает (зарегистрирована). Нет — её заняла другая программа:
 /// Центр показывает это на главной, а не молчит (проверка 10.12.2026).
 static HOTKEY_OK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
-/// Зарегистрировать горячую клавишу. Если сочетание занято другой программой — ошибка с понятным текстом.
+/// Назначить клавишу вызова меню (любая клавиша, сочетание или кнопка мыши — см. hotkeys.rs)
 fn register_hotkey(app: &AppHandle, hotkey: &str) -> Result<(), String> {
-    let gs = app.global_shortcut();
-    let r = gs
-        .on_shortcut(hotkey, |app, _shortcut, event| {
-            if event.state == ShortcutState::Pressed {
-                overlay::toggle(app);
-            }
-        })
-        .map_err(|_| format!("Сочетание «{hotkey}» не подходит или уже занято другой программой. Выберите другое."));
+    let r = hotkeys::bind(app, "menu", hotkey, |app, pressed| {
+        if pressed {
+            overlay::toggle(app);
+        }
+    })
+    .map(|_| ());
     HOTKEY_OK.store(r.is_ok(), std::sync::atomic::Ordering::Relaxed);
     let _ = app.emit("hotkey-status", r.is_ok());
     r
@@ -100,15 +99,14 @@ fn save_settings(app: AppHandle, new: Settings) -> Result<Settings, String> {
     Ok(merged)
 }
 
-/// Сменить клавишу вызова. Старая освобождается, только если новая зарегистрировалась.
+/// Сменить клавишу вызова. Старая остаётся, если новую поставить нельзя.
 #[tauri::command]
 fn set_hotkey(app: AppHandle, hotkey: String) -> Result<Settings, String> {
     let mut s = settings::load(&app);
     if s.hotkey == hotkey {
         return Ok(s);
     }
-    let gs = app.global_shortcut();
-    let _ = gs.unregister(s.hotkey.as_str());
+    hotkeys::check(&app, &hotkey, "menu")?;
     if let Err(e) = register_hotkey(&app, &hotkey) {
         let _ = register_hotkey(&app, &s.hotkey);
         return Err(e);
@@ -117,17 +115,6 @@ fn set_hotkey(app: AppHandle, hotkey: String) -> Result<Settings, String> {
     settings::save(&app, &s)?;
     let _ = app.emit("settings-changed", s.clone());
     Ok(s)
-}
-
-/// Временно снять клавишу, пока пользователь записывает новое сочетание в настройках
-#[tauri::command]
-fn suspend_hotkey(app: AppHandle, suspended: bool) -> Result<(), String> {
-    let s = settings::load(&app);
-    if suspended {
-        app.global_shortcut().unregister(s.hotkey.as_str()).map_err(|e| e.to_string())
-    } else {
-        register_hotkey(&app, &s.hotkey)
-    }
 }
 
 /// Крестик Центра: всегда в трей (решение владельца 10.12.2026, «как у NVIDIA»). Выход — из меню значка.
@@ -246,7 +233,7 @@ pub fn run() {
             get_settings,
             save_settings,
             set_hotkey,
-            suspend_hotkey,
+            hotkeys::hotkeys_pause,
             hide_main,
             minimize_main,
             finish_first_run,
@@ -283,7 +270,6 @@ pub fn run() {
             gamemenu::game_menu_save,
             gamemenu::game_menu_hide,
             pins::set_editor_hotkey,
-            pins::suspend_editor_hotkey,
             overlay::hint_move,
             ai::ai_complete,
             ai::ai_chat,
@@ -294,12 +280,12 @@ pub fn run() {
             ask::ask_layout_save,
             ask::set_ask_hotkey,
             ask::set_ask_on,
-            ask::suspend_ask_hotkey,
             recorder::rec_state,
             recorder::rec_install,
             recorder::rec_remove,
             recorder::rec_save_settings,
             recorder::rec_action,
+            recorder::rec_set_key,
             recorder::rec_open,
             recorder::rec_thumb,
         ])
