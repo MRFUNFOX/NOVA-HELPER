@@ -338,8 +338,16 @@ fn spawn(app: &AppHandle, g: &mut Inner, mon: (u32, (i32, i32), (u32, u32))) -> 
     }
     let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).map_err(|e| e.to_string())?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
-    let args = core::capture_args(source, &enc, &s, idx.min(15), origin, size, &dir.display().to_string(), next, port);
-    let log = fs::File::create(dir.join("ffmpeg.log")).map_err(|e| e.to_string())?;
+    let mut args = core::capture_args(source, &enc, &s, idx.min(15), origin, size, &dir.display().to_string(), next, port);
+    // Для разбора проблем: раз в 2 секунды ffmpeg пишет, сколько кадров повторил и выбросил (progress.txt)
+    let progress = dir.join("progress.txt").display().to_string();
+    args.splice(0..0, ["-progress".to_string(), progress, "-stats_period".into(), "2".into()]);
+    let mut log = fs::File::create(dir.join("ffmpeg.log")).map_err(|e| e.to_string())?;
+    {
+        use std::io::Write;
+        let _ = writeln!(log, "NOVA HELPER {} · источник {source:?} · кодер {enc} · монитор {idx} {}x{} · {} {} к/с · битрейт {} кбит/с\nffmpeg {}\n",
+            app.package_info().version, size.0, size.1, s.res, s.fps, core::video_kbps(&s), args.join(" "));
+    }
     let child = command(app, &args).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(log).spawn().map_err(|e| e.to_string())?;
     job::attach(&child);
     g.audio = Some(crate::rec_audio::start(listener));
