@@ -29,6 +29,8 @@
   import { gm, glassVars, RAIL, type WinId } from './lib/gamemenu.svelte';
 
   let started = $state(false);
+  // «Запись и откат» работает только у команды: вышел из «Управления» или доступ отозвали — плагин сразу замолкает
+  $effect(() => { void backend.recAllow(app.pluginsEnabled).catch(() => {}); });
   $effect(() => {
     prices.quiet = true;
     void gm.load();

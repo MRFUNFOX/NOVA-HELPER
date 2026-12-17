@@ -91,6 +91,9 @@ static REC: LazyLock<Mutex<Inner>> = LazyLock::new(|| {
 static SAVING: AtomicBool = AtomicBool::new(false);
 static INSTALLING: AtomicBool = AtomicBool::new(false);
 static WATCHING: AtomicBool = AtomicBool::new(false);
+/// Доступ к плагину (решение владельца 17.12.2026: пока только команде). Его даёт окно программы через rec_allow:
+/// пока не разрешили — плагин не пишет и не ловит клавиши, даже если установлен.
+static ALLOWED: AtomicBool = AtomicBool::new(false);
 static KEYS_ON: AtomicBool = AtomicBool::new(false);
 /// Окно, активное до открытия панели (игра), — вернём ему фокус
 static PREVIOUS: AtomicIsize = AtomicIsize::new(0);
@@ -443,7 +446,7 @@ fn audio_files(app: &AppHandle) -> Vec<(std::time::SystemTime, PathBuf)> {
 // ---------- сторож ----------
 
 pub fn start(app: &AppHandle) {
-    if !installed(app) {
+    if !ALLOWED.load(Ordering::SeqCst) || !installed(app) {
         return;
     }
     keys(app, true);
@@ -1017,6 +1020,9 @@ pub fn rec_state(app: AppHandle) -> RecState {
 
 #[tauri::command]
 pub async fn rec_install(app: AppHandle) -> Result<RecState, String> {
+    if !ALLOWED.load(Ordering::SeqCst) {
+        return Err("Плагин пока доступен только команде".into());
+    }
     if INSTALLING.swap(true, Ordering::SeqCst) {
         return Err("Установка уже идёт".into());
     }
@@ -1031,6 +1037,37 @@ pub async fn rec_install(app: AppHandle) -> Result<RecState, String> {
     crate::notice::show(&app, &format!("Запись и откат установлены · панель: {}", key(&app, K_PANEL)), None, "check", 8);
     changed(&app);
     Ok(state(&app))
+}
+
+/// Остановить плагин, не удаляя его: сторож, клавиши, запись, звук
+fn pause(app: &AppHandle) {
+    WATCHING.store(false, Ordering::SeqCst);
+    keys(app, false);
+    hide_panel(app);
+    let child = {
+        let mut g = lock();
+        g.record_from = None;
+        g.record_started = None;
+        g.child.take()
+    };
+    if let Some(c) = child {
+        stop_child(c);
+    }
+    end_audio();
+}
+
+/// Разрешить или запретить плагин (окно программы знает, в команде ли игрок). Запрет — плагин сразу замолкает.
+#[tauri::command]
+pub fn rec_allow(app: AppHandle, on: bool) -> RecState {
+    let was = ALLOWED.swap(on, Ordering::SeqCst);
+    if on && !was {
+        start(&app);
+        changed(&app);
+    } else if !on && was {
+        pause(&app);
+        changed(&app);
+    }
+    state(&app)
 }
 
 #[tauri::command]
@@ -1108,6 +1145,9 @@ pub fn rec_set_key(app: AppHandle, index: Option<usize>, combo: String) -> Resul
 
 #[tauri::command]
 pub fn rec_action(app: AppHandle, action: String) -> RecState {
+    if !ALLOWED.load(Ordering::SeqCst) {
+        return state(&app);
+    }
     match action.as_str() {
         "record" => toggle_record(&app),
         "save" => save_replay(&app),

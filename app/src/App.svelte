@@ -25,6 +25,8 @@
   app.center = true;
   let started = $state(false);
 
+  // «Запись и откат» работает только у команды: вышел из «Управления» или доступ отозвали — плагин сразу замолкает
+  $effect(() => { void backend.recAllow(app.pluginsEnabled).catch(() => {}); });
   $effect(() => {
     app.start()
       .then(async () => {

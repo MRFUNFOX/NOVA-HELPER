@@ -170,6 +170,8 @@ export const backend = {
   recState: () => invoke<RecState>('rec_state'),
   recInstall: () => invoke<RecState>('rec_install'),
   recRemove: () => invoke<RecState>('rec_remove'),
+  /** Доступ к плагину «Запись и откат»: пока только команде; без доступа плагин молчит */
+  recAllow: (on: boolean) => invoke<RecState>('rec_allow', { on }),
   recSaveSettings: (settings: RecSettings) => invoke<RecState>('rec_save_settings', { settings }),
   recAction: (action: RecAction) => invoke<RecState>('rec_action', { action }),
   /** Сменить клавишу действия записи; index null — вернуть все стандартные */
@@ -370,6 +372,7 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
       r.installing = false; r.installed = true; mockRecChanged();
       return { ...r };
     }
+    case 'rec_allow': return { ...mockRec() };
     case 'rec_remove': { const r = mockRec(); r.installed = false; r.replayOn = false; mockRecChanged(); return { ...r }; }
     case 'rec_save_settings': {
       const r = mockRec(); const s = args?.settings as RecSettings;

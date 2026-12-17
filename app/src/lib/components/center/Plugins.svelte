@@ -50,7 +50,18 @@
 <div class="shelf">
   {#each PLUGINS as p (p.id)}
     <!-- «Запись и откат» доступна команде (вошли в «Управление») и в режиме разработчика; остальным — «Скоро» (решение владельца 17.12.2026) -->
-    {#if p.id === 'rec' && rs && (app.pluginsEnabled || rs.installed)}
+    {#if p.id === 'rec' && rs && !app.pluginsEnabled && rs.installed}
+      <!-- Стоит, но доступа нет (вышел из команды): плагин не работает, можно только удалить -->
+      <article class="c-card pc soon" aria-label="{p.name}: нет доступа">
+        <span class="st"><i></i>Нет доступа</span>
+        <div class="cv" style="background-image: url(&quot;{p.cover}&quot;)"></div>
+        <div class="pi">
+          <b>{p.name}</b><small>Пока доступен только команде. Плагин выключен.</small>
+          <div class="acts">{#if ask}<button class="del" onclick={remove}>Удалить?</button>{:else}<button class="ghost wide" onclick={() => (ask = true)}>Удалить</button>{/if}</div>
+          {#if err}<small class="err">{err}</small>{/if}
+        </div>
+      </article>
+    {:else if p.id === 'rec' && rs && app.pluginsEnabled}
       <article class="c-card pc" aria-label="{p.name}: {rs.installed ? 'установлен' : 'доступен'}">
         <span class="st" class:ok={rs.installed} class:av={!rs.installed}><i></i>{rs.installed ? (rs.recording ? 'Идёт запись' : rs.replayOn ? 'Откат включён' : 'Установлен') : 'Доступно'}</span>
         <div class="cv" style="background-image: url(&quot;{p.cover}&quot;)"></div>
@@ -113,6 +124,7 @@
   .go:hover { filter: brightness(1.08); }
   .ghost { width: 32px; display: grid; place-items: center; background: var(--c-card2); color: rgba(255, 255, 255, 0.7); }
   .ghost:hover { color: #ff6b6f; }
+  .ghost.wide { width: auto; padding: 0 14px; font-weight: 700; }
   .del { padding: 0 14px; background: rgba(255, 90, 95, 0.16); color: #ff6b6f; }
   .sz { font-size: 12px; color: var(--c-mute); white-space: nowrap; }
   .keys kbd { font: inherit; font-weight: 800; color: #fff; padding: 1px 6px; border-radius: 6px; background: var(--c-card2); }
