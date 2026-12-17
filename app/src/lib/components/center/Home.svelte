@@ -60,7 +60,7 @@
   });
 
   // ── Версия программы ──
-  const rel = $derived(visibleChangelog(app.pluginsEnabled)[0]);
+  const rel = $derived(visibleChangelog()[0]);
   const relTitle = $derived(rel?.items[0]?.split(/[:.—]/)[0]?.trim() ?? '');
   const relText = $derived.by(() => {
     const t = withKey(rel?.items[0]?.slice(relTitle.length).replace(/^[\s:.—]+/, '') ?? '', app.settings?.hotkey);

@@ -1,26 +1,23 @@
 <script lang="ts">
   /**
-   * Плашка «Что нового» после обновления: всё, что появилось с 0.9.11 (для игроков — с 0.9.10).
-   * Одна и та же в Центре и в меню в игре. Плагины не упоминаем — это сюрприз на потом.
+   * Плашка «Что нового» после обновления 0.9.39 (для всех): главное — «Учёт» с каталогом и складом.
+   * Одна и та же в Центре и в меню в игре. Плагины — только «скоро», без подробностей.
    */
   import Icon, { type IconName } from './Icon.svelte';
   import { NEWS_ID } from '../updateNews';
-
-  let { onClose, onWiki, inGame = false }: { onClose: () => void; onWiki: () => void; inGame?: boolean } = $props();
-
-  const ART = 'https://wiki.nova-rp.com/img/wiki/';
-  const arts = [`${ART}resources/vehicles-card.webp`, `${ART}resources/inventory.webp`, `${ART}catalog-3d/pets.webp`];
+  let { onClose, onGo, inGame = false }: { onClose: () => void; onGo: () => void; inGame?: boolean } = $props();
+  // Картинки — с вики NOVA (разрешено): инвентарь и пара предметов из каталога
+  const CDN = 'https://cdn.nova-gamecloud.com/images/';
+  const arts = ['https://wiki.nova-rp.com/img/wiki/resources/inventory.webp', `${CDN}other_items/105.png`, `${CDN}other_items/102.png`];
   let broken = $state<Record<string, boolean>>({});
-
   const more: { icon: IconName; title: string; text: string }[] = [
-    { icon: 'window', title: 'Центр управления', text: 'Состояние хелпера, правки правил «было | стало» и настройки в одном окне.' },
-    { icon: 'pin', title: 'Окна не прячутся', text: 'Закреплённые пункты больше не уходят под игру.' },
-    { icon: 'alert', title: 'Подсказка для полного экрана', text: 'Хелпер подскажет, какой режим экрана выбрать.' },
-    { icon: 'download', title: 'Новая версия — сразу видно', text: 'Короткое уведомление сверху в игре.' },
-    { icon: 'keyboard', title: 'Клавиши и звук', text: 'Все клавиши в одном разделе и громкость скупщика.' },
-    { icon: 'shield', title: 'Чинится само', text: 'Испорченные файлы правил скачиваются заново сами.' },
+    { icon: 'gavel', title: 'Звёзды и срок', text: 'В Уголовном кодексе у статей видно звёзды розыска и сколько срок длится в реальном времени.' },
+    { icon: 'keyboard', title: 'Любые клавиши', text: 'Нампад, сочетания из нескольких клавиш и боковые кнопки мыши.' },
+    { icon: 'window', title: 'Новый вид', text: '«Заработок» и окна поверх игры — в стиле вики, у скупщика картинки товаров.' },
+    { icon: 'book', title: 'Вики целиком', text: 'Картинки у всех разделов: Криминал, Семьи, Донат и другие.' },
+    { icon: 'layers', title: 'Плагины — скоро', text: 'Загляните во вкладку «Плагины»: там уже ждут первые два.' },
+    { icon: 'check', title: 'Исправлено', text: 'Программа снова всегда закрывается крестиком и из трея.' },
   ];
-
   function onKey(e: KeyboardEvent) {
     if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
   }
@@ -32,20 +29,19 @@
   <div class="nw" role="dialog" aria-modal="true" aria-labelledby="nw-title">
     <div class="glow" aria-hidden="true"></div>
     <button class="x" onclick={onClose} aria-label="Закрыть"><Icon name="close" size={18} /></button>
-
     <header>
       <span class="ver"><Icon name="spark" size={14} />Обновление {NEWS_ID}</span>
       <h2 id="nw-title">Что нового в хелпере</h2>
-      <p>Коротко обо всём, что появилось за последние обновления.</p>
+      <p>Главное в этом обновлении — коротко.</p>
     </header>
 
     <section class="hero">
       <div class="txt">
         <span class="tag">Новое</span>
-        <h3>Вики NOVA прямо в хелпере</h3>
-        <p>Все гайды — от квеста новичка до бизнеса и фракций. Предметы со всеми расцветками, транспорт с ценами, бронежилеты, тюнинг, питомцы, тату и крафт. С картинками и поиском — {inGame ? 'не выходя из игры' : 'и в Центре, и в игре'}.</p>
+        <h3>«Учёт»: деньги и склад</h3>
+        <p>Калькулятор вырос. Выбирайте предмет из каталога NOVA — с картинкой, цветом и количеством, — и склад посчитается сам: купил — прибавилось, продал — убавилось. Сразу видно, сколько всё стоит у скупщика. Старые записи не пропадут — программа поможет указать, что в них было.</p>
         <div class="btns">
-          <button class="go" onclick={onWiki}><Icon name="book" size={16} />Открыть вики</button>
+          <button class="go" onclick={onGo}><Icon name="calc" size={16} />Открыть «Учёт»</button>
           <button class="ok" onclick={onClose}>Понятно</button>
         </div>
       </div>
@@ -98,8 +94,8 @@
   .art { position: relative; min-height: 170px; }
   .art img { position: absolute; object-fit: contain; filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.55)); }
   .a0 { width: 92%; right: -6%; top: 2%; }
-  .a1 { width: 52%; left: -2%; bottom: -4%; }
-  .a2 { width: 34%; right: -3%; bottom: -8%; }
+  .a1 { width: 26%; left: 2%; bottom: 4%; }
+  .a2 { width: 22%; right: 2%; bottom: -2%; }
 
   .more { list-style: none; margin: 12px 0 2px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .more li { display: flex; gap: 12px; padding: 12px 14px; border-radius: 16px; background: #18181b; border: 1px solid rgba(255, 255, 255, 0.05); }

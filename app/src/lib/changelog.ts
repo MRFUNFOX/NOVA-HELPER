@@ -8,7 +8,7 @@ export interface AppRelease {
   /** Дата выпуска, ГГГГ-ММ-ДД */
   date: string;
   items: string[];
-  /** Тестовая версия: в «Что нового» видна только команде (там бывают плагины — игрокам пока сюрприз) */
+  /** Тестовая версия: в «Что нового» не показывается (решение владельца 17.12.2026 — отдельно команде не пишем) */
   test?: true;
 }
 
@@ -471,5 +471,5 @@ export const APP_CHANGELOG: AppRelease[] = [
   },
 ];
 
-/** Что показывать в «Что нового»: тестовые версии — только команде */
-export const visibleChangelog = (team: boolean) => (team ? APP_CHANGELOG : APP_CHANGELOG.filter((r) => !r.test));
+/** Что показывать в «Что нового»: тестовые версии не показываем никому — их суть войдёт в запись для всех */
+export const visibleChangelog = () => APP_CHANGELOG.filter((r) => !r.test);

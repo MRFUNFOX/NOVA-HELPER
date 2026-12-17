@@ -61,7 +61,7 @@
 
   {#if tab === 'app'}
     <p class="lead muted">Что нового в NOVA HELPER. Программа обновляется сама.</p>
-    {#each visibleChangelog(app.pluginsEnabled) as r (r.version)}
+    {#each visibleChangelog() as r (r.version)}
       <section class="release">
         <h2>Версия {r.version}<span class="date">{appDate(r.date)}</span>{#if isCurrent(r.version)}<span class="tag">у вас сейчас</span>{/if}</h2>
         <ul class="items">

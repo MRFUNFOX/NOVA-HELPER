@@ -87,10 +87,10 @@
   let newsUnseen = $state(!newsSeen());
   $effect(() => { if (firstRun) { markNewsSeen(); newsUnseen = false; } });
   const newsOpen = $derived(started && newsUnseen && !!app.settings?.firstRunDone && !consentOpen && !ai.setupOpen && !app.updateDialog && !app.guideOpen);
-  function closeUpdateNews(wiki: boolean) {
+  function closeUpdateNews(go: boolean) {
     markNewsSeen(); newsUnseen = false;
-    track('news', { id: NEWS_ID, wiki: wiki ? 1 : 0 });
-    if (wiki) app.view = { kind: 'wiki' };
+    track('news', { id: NEWS_ID, go: go ? 1 : 0 });
+    if (go) app.view = { kind: 'calc' };
   }
 
   function onKeydown(e: KeyboardEvent) {
@@ -128,7 +128,7 @@
       </div>
     </div>
   {/if}
-  {#if newsOpen}<UpdateNews onClose={() => closeUpdateNews(false)} onWiki={() => closeUpdateNews(true)} />{/if}
+  {#if newsOpen}<UpdateNews onClose={() => closeUpdateNews(false)} onGo={() => closeUpdateNews(true)} />{/if}
   {#if app.toast}
     {#key app.toast}
       <div class="toast" class:error={app.toast.tone === 'error'} role="status" in:fly={{ y: 12, duration: ms(220) }} out:fade={{ duration: ms(150) }}>

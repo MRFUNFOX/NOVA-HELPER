@@ -85,7 +85,7 @@
 
 {#if mode === 'app'}
   <div class="one">
-    {#each visibleChangelog(app.pluginsEnabled) as r (r.version)}
+    {#each visibleChangelog() as r (r.version)}
       <article class="c-card rel">
         <div class="rh"><b>Версия {r.version}</b><small>{appDate(r.date)}</small>{#if r.version === app.version}<span class="chip g">у вас сейчас</span>{/if}</div>
         <ul>{#each r.items as it (it)}<li>{withKey(it, app.settings?.hotkey)}</li>{/each}</ul>

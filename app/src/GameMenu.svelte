@@ -201,10 +201,10 @@
 
   // Плашка «Что нового» — если после обновления игрок сразу пошёл в игру, а не в Центр
   let newsUnseen = $state(!newsSeen());
-  function closeUpdateNews(wiki: boolean) {
+  function closeUpdateNews(go: boolean) {
     markNewsSeen(); newsUnseen = false;
-    track('news', { id: NEWS_ID, wiki: wiki ? 1 : 0, where: 'game' });
-    if (wiki && !isOpen('wiki')) gm.toggle('wiki');
+    track('news', { id: NEWS_ID, go: go ? 1 : 0, where: 'game' });
+    if (go && !isOpen('calc')) gm.toggle('calc');
   }
 </script>
 
@@ -334,7 +334,7 @@
   {/if}
   <!-- Окно «Вышла новая версия»: кнопка «Проверить» в настройках и «Обновить у себя» в «Выпусках» работают и в игре -->
   {#if !gm.passive && newsUnseen && app.settings?.firstRunDone && !app.guideOpen && !ai.setupOpen}
-    <UpdateNews inGame onClose={() => closeUpdateNews(false)} onWiki={() => closeUpdateNews(true)} />
+    <UpdateNews inGame onClose={() => closeUpdateNews(false)} onGo={() => closeUpdateNews(true)} />
   {/if}
   {#if !gm.passive}<UpdateDialog />{/if}
   {#if app.toast}
