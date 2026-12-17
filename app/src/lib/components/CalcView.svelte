@@ -220,7 +220,7 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="calc" class:page class:adding={adding || linking} onkeydown={onKey}>
+<div class="calc" class:page onkeydown={onKey}>
   {#if page}
     <div class="ptitle"><h1>Учёт</h1></div>
   {/if}
@@ -676,8 +676,8 @@
   .limit { margin: 0; text-align: center; font-size: 12.5px; color: var(--text-muted); }
 
   /* Новая запись / новый профиль — на всё окно */
-  /* Пока открыта новая запись — сводку под ней не видно (окно в игре бывает полупрозрачным) */
-  .calc.adding > :not(.sheet) { visibility: hidden; }
+  /* Пока открыт любой лист (новая запись, новый профиль, старые записи) — то, что под ним, не видно: фон листа прозрачный */
+  .calc:has(> .sheet) > :not(.sheet) { visibility: hidden; }
   .sheet { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; background: #1b1c1f; }
   .page .sheet { left: 0; right: 0; }
   .shead { display: flex; align-items: center; gap: 6px; padding: 10px 10px 0 8px; flex-shrink: 0; }
