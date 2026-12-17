@@ -64,11 +64,10 @@
   .panel.flat :global(.calc) { width: 100%; max-width: 1000px; margin: 0 auto; }
   .panel.flat :global(.calc .top) { padding: 0 16px; }
   .panel.flat :global(.calc .scroll) { padding: 0 16px 24px; }
-  /* Узор из треугольников с плиток вики (тот же файл, что в окнах в игре) — сверху справа, тает вниз */
-  .panel.flat :global(.calc .hero) { padding: 20px 22px; border-radius: 24px; background: url('../../../assets/wiki-pattern.png') right -60px top -8px / 720px auto no-repeat, var(--c-card); }
-  .panel.flat :global(.calc .dhead) { background: url('../../../assets/wiki-pattern.png') right -120px top -4px / 520px auto no-repeat; }
-  .panel.flat :global(.calc .chart) { background: url('../../../assets/wiki-pattern.png') right -80px top -6px / 620px auto no-repeat, var(--c-card); }
-  .panel.flat :global(.calc .sheet .mbox) { background: url('../../../assets/wiki-pattern.png') right -100px top -10px / 560px auto no-repeat, var(--c-card); }
+  /* Узор треугольниками, как на плитках вики: ровная сетка, тает из правого верхнего угла к левому нижнему */
+  .panel.flat :global(.calc .hero) { position: relative; isolation: isolate; padding: 20px 22px; border-radius: 24px; background: var(--c-card); overflow: hidden; }
+  .panel.flat :global(.calc :is(.hero, .dhead, .chart)::before) { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: url('../../../assets/wiki-tri.svg') right top / 30px 26px repeat; opacity: 0.07; -webkit-mask-image: linear-gradient(225deg, #000 0%, rgb(0 0 0 / 0.5) 25%, transparent 55%); mask-image: linear-gradient(225deg, #000 0%, rgb(0 0 0 / 0.5) 25%, transparent 55%); }
+  .panel.flat :global(.calc :is(.dhead, .chart)) { position: relative; isolation: isolate; }
   .panel.flat :global(.calc .hero .seg), .panel.flat :global(.calc .hero .bal) { background: var(--c-card2); }
   .panel.flat :global(.calc .hero .pbtn) { border: 0; border-radius: 99px; background: var(--c-card2); padding-right: 14px; }
   .panel.flat :global(.calc .hero .av) { border-radius: 99px; }
