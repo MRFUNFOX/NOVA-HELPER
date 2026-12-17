@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isNew } from '../../newmark.svelte';
   // Разделы меню в игре — в Центре (решение владельца 10.12.2026: «вернём функционал из игры в центр»):
   // Правила, Законы, Заработок (скупщики и калькулятор), ИИ-помощник. Те же компоненты, что в меню в игре.
   import GameDocs from '../game/GameDocs.svelte';
@@ -33,7 +34,7 @@
   {#if kind === 'earn' && app.buyersEnabled && app.calcEnabled}
     <div class="c-seg" role="tablist" aria-label="Что показывать">
       <button role="tab" aria-selected={earn === 'buyers'} class:on={earn === 'buyers'} onclick={() => (app.view = { kind: 'buyers' })}>Скупщики</button>
-      <button role="tab" aria-selected={earn === 'calc'} class:on={earn === 'calc'} onclick={() => (app.view = { kind: 'calc' })}>Учёт</button>
+      <button role="tab" aria-selected={earn === 'calc'} class:on={earn === 'calc'} onclick={() => (app.view = { kind: 'calc' })}>Учёт{#if isNew('calc')}<i class="new">NEW</i>{/if}</button>
     </div>
   {:else if kind === 'ai' && ai.ready}
     <div class="c-seg">
@@ -55,6 +56,8 @@
 </div>
 
 <style>
+  .new { margin-left: 6px; padding: 1px 6px; border-radius: 99px; font-style: normal; font-size: 10px; font-weight: 900; letter-spacing: 0.04em; background: var(--accent); color: var(--on-accent); vertical-align: 1px; }
+  [aria-selected='true'] .new { background: var(--on-accent); color: var(--accent); }
   .panel { flex: 1; min-height: 0; margin: 0 56px 24px; display: flex; flex-direction: column; overflow: hidden; background: var(--c-card); }
   /* Вики — без отдельной рамки, прямо на странице Центра, как остальные разделы */
   .panel.flat { margin: 0 40px; background: transparent; border: 0; border-radius: 0; }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isNew } from './lib/newmark.svelte';
   // Меню поверх игры: горизонтальная полоска с разделами, окна разделов над ней.
   // Утверждённый дизайн — claude/game-menu-spec.md, образец — прототип в Claude Design.
   import { untrack } from 'svelte';
@@ -288,7 +289,7 @@
           <button class="nb" class:icon={vertical || it.iconOnly} class:on={anyOpen || show} class:open={anyOpen} aria-label={it.label} aria-haspopup="menu" aria-expanded={show} onclick={() => ddClick(it.group)}>
             <Icon name={it.icon} size={18} />
             {#if !vertical && !it.iconOnly}<span>{it.label}</span><span class="chev" class:up={!show === !barTop}><Icon name="chevron" size={13} /></span>{/if}
-            {#if gBadge}<span class="badge yellow">{gBadge}</span>{/if}
+            {#if gBadge}<span class="badge yellow">{gBadge}</span>{:else if it.kids.some((k) => !k.soon && isNew(k.id))}<span class="newdot" title="Есть новое"></span>{/if}
           </button>
           {#if show}
             <span class="bridge" aria-hidden="true"></span>
@@ -297,7 +298,7 @@
                 {@const on = !k.soon && isOpen(k.id)}
                 <button class="mi" class:on class:soon={k.soon} role="menuitemcheckbox" aria-checked={on} aria-disabled={k.soon} onclick={() => ddPick(k)}>
                   <span class="mico"><Icon name={k.icon} size={17} /></span>
-                  <span class="mt"><b>{k.label}{#if k.id === 'calc' && !k.soon}<em>β</em>{/if}{#if k.soon}<i>скоро</i>{/if}</b><span>{on ? 'Открыто — нажмите, чтобы закрыть' : k.sub}</span></span>
+                  <span class="mt"><b>{k.label}{#if !k.soon && isNew(k.id)}<em>NEW</em>{/if}{#if k.soon}<i>скоро</i>{/if}</b><span>{on ? 'Открыто — нажмите, чтобы закрыть' : k.sub}</span></span>
                   {#if k.badge}<span class="badge static" class:yellow={k.yellow}>{k.badge}</span>{/if}
                   {#if on}<span class="mdot"></span>{/if}
                 </button>
@@ -444,7 +445,8 @@
   .mi.on .mico { background: rgba(255, 195, 0, 0.16); color: var(--accent); }
   .mt { flex: 1; display: flex; flex-direction: column; gap: 2px; }
   .mt b { font-size: 13.5px; display: flex; align-items: center; gap: 6px; }
-  .mt em { font-style: normal; padding: 0 5px; border-radius: 5px; font-size: 10.5px; font-weight: 800; background: var(--accent); color: var(--on-accent); }
+  .newdot { position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5); }
+  .mt em { font-style: normal; margin-left: 6px; padding: 0 6px; border-radius: 99px; font-size: 10px; letter-spacing: 0.04em; vertical-align: 1px; font-weight: 800; background: var(--accent); color: var(--on-accent); }
   .mt span { font-size: 11.5px; font-weight: 600; color: var(--text-muted); }
   .mt i { font-style: normal; padding: 1px 6px; border-radius: 5px; font-size: 10.5px; font-weight: 700; background: #2c2d32; color: var(--text-muted); }
   .mi.soon { cursor: default; opacity: 0.55; }

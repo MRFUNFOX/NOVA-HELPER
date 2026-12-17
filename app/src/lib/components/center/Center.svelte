@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isNew } from '../../newmark.svelte';
   // Центр (основное окно с 0.9.14, дизайн утверждён 10.12.2026): шапка со звездой из знака и волнами,
   // текстовые вкладки Главная / Обновления / Плагины, справа «Меню игры», «Управление», «Настройки».
   // Правил, законов и поиска здесь нет — они в меню в игре (Alt+Q).
@@ -94,14 +95,14 @@
       <!-- Всё из меню в игре — одним выпадающим списком (предложение владельца 10.12.2026) -->
       <div class="dd" bind:this={ddBox}>
         <button class="ddb" class:on={tool} aria-haspopup="menu" aria-expanded={ddOpen} onclick={() => (ddOpen = !ddOpen)}>
-          {tool ? TOOL_NAME[curTool] : 'Инструменты'}<svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class:up={ddOpen}><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
+          {tool ? TOOL_NAME[curTool] : 'Инструменты'}{#if !tool && tools.some((t) => isNew(t.id))}<i class="newdot" title="Есть новое"></i>{/if}<svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class:up={ddOpen}><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
         </button>
         {#if ddOpen}
           <div class="ddm" role="menu">
             {#each tools as t (t.id)}
               <button role="menuitem" class:on={curTool === t.id && tool} onclick={() => pick(t.id)}>
                 <span class="c-tile sm"><Icon name={t.icon} size={16} /></span>
-                <span><b>{t.name}</b><small>{t.text}</small></span>
+                <span><b>{t.name}{#if isNew(t.id)}<i class="new">NEW</i>{/if}</b><small>{t.text}</small></span>
               </button>
             {/each}
           </div>
@@ -187,6 +188,9 @@
   .ddm b { display: block; font-size: 13px; font-weight: 700; }
   .ddm small { display: block; font-size: 11.5px; color: var(--c-mute); margin-top: 1px; }
   .ddm .c-tile.sm { width: 32px; height: 32px; border-radius: 9px; }
+  /* Метка NEW у новых разделов (newmark.svelte.ts) */
+  .new { margin-left: 6px; padding: 1px 6px; border-radius: 99px; font-style: normal; font-size: 10px; font-weight: 900; letter-spacing: 0.04em; background: var(--accent); color: var(--on-accent); vertical-align: 2px; }
+  .newdot { display: inline-block; width: 7px; height: 7px; margin-left: 5px; border-radius: 50%; background: var(--accent); vertical-align: 3px; }
   .tools { margin-left: auto; display: flex; align-items: center; gap: 2px; height: 100%; }
   .ib { position: relative; width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: rgba(255, 255, 255, 0.75); cursor: pointer; }
   .ib:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }

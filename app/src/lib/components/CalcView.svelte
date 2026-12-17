@@ -7,6 +7,9 @@
   import { backend } from '../backend';
   import CalcEntryForm from './CalcEntryForm.svelte';
   import CalcLink from './CalcLink.svelte';
+  import { markSeen } from '../newmark.svelte';
+  // Открыли «Учёт» — метка NEW гаснет (и в Центре, и в игре)
+  markSeen('calc');
   import { askedLink, linkSession, toLink } from '../calcLink';
   import { CALC_LIMIT, calcPinKey, type CalcPinData, type Pin } from '../pins';
   import { calc } from '../calc.svelte';
