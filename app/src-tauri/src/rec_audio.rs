@@ -106,10 +106,11 @@ fn open(dev: cpal::Device, loopback: bool, buf: Buf) -> Option<cpal::Stream> {
 fn take(buf: &Buf, n: usize) -> Vec<f32> {
     let mut out = vec![0.0f32; n * 2];
     if let Ok(mut b) = buf.lock() {
-        // Накопилось больше 0,25 с — устройство спешит: выбрасываем старое, оставляем 0,05 с
-        let max = AUDIO_RATE as usize / 4 * 2;
+        // Запас в буфере = на столько звук отстаёт от картинки. Больше 0,06 с (устройство отдаёт пачками
+        // или после паузы) — выбрасываем старое, оставляем 0,02 с. Раньше держали до 0,25 с — звук опаздывал (17.12.2026)
+        let max = AUDIO_RATE as usize * 6 / 100 * 2;
         if b.len() > max {
-            let keep = AUDIO_RATE as usize / 20 * 2;
+            let keep = AUDIO_RATE as usize / 50 * 2;
             let drop = b.len() - keep;
             b.drain(..drop);
         }
@@ -224,8 +225,12 @@ mod tests {
     fn take_pads_and_trims() {
         let b: Buf = Arc::new(Mutex::new(VecDeque::from(vec![0.5; 4])));
         assert_eq!(take(&b, 3), vec![0.5, 0.5, 0.5, 0.5, 0.0, 0.0]);
-        // Больше 0,25 с — оставляем последние 0,05 с
+        // Больше 0,06 с — оставляем последние 0,02 с
         let b: Buf = Arc::new(Mutex::new(VecDeque::from(vec![0.1; 48_000])));
+        let _ = take(&b, 0);
+        assert_eq!(b.lock().unwrap().len(), 1_920);
+        // 0,05 с не трогаем
+        let b: Buf = Arc::new(Mutex::new(VecDeque::from(vec![0.1; 4_800])));
         let _ = take(&b, 0);
         assert_eq!(b.lock().unwrap().len(), 4_800);
     }
