@@ -83,7 +83,9 @@
   .chip.on { background: var(--accent); color: #1a1400; }
   .x { width: 34px; height: 34px; border: 0; border-radius: 50%; background: #232327; color: var(--text-dim); display: grid; place-items: center; cursor: pointer; }
   .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-  .search { height: 44px; border-radius: 999px; padding: 0 18px; border: 1px solid var(--border-strong); background: #111214; color: var(--text); padding: 0 14px; font: inherit; font-size: 14px; }
+  /* Сжимается только список предметов — шапка, вкладки, поиск и низ всегда полной высоты */
+  .head, .tabs, .search, .more, .foot { flex-shrink: 0; }
+  .search { height: 44px; border-radius: 999px; border: 1px solid var(--border-strong); background: #111214; color: var(--text); padding: 0 18px; font: inherit; font-size: 14px; }
   .search:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; overflow: auto; min-height: 0; flex: 1; padding: 2px; }
   .card { background: #111214; border: 0; border-radius: 16px; padding: 10px; color: var(--text); text-align: center; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; font: inherit; }
