@@ -6,7 +6,7 @@
   import { ai } from '../../ai.svelte';
   import { backend } from '../../backend';
   import { keys } from '../../hotkey';
-  import { APP_CHANGELOG, withKey } from '../../changelog';
+  import { visibleChangelog, withKey } from '../../changelog';
 
   // ── Состояние игры: запущена ли и не на полный ли экран. Спрашиваем, пока Центр на экране ──
   let game = $state<{ running: boolean; fullscreen: boolean }>({ running: false, fullscreen: false });
@@ -60,7 +60,7 @@
   });
 
   // ── Версия программы ──
-  const rel = APP_CHANGELOG[0];
+  const rel = $derived(visibleChangelog(app.pluginsEnabled)[0]);
   const relTitle = $derived(rel?.items[0]?.split(/[:.—]/)[0]?.trim() ?? '');
   const relText = $derived.by(() => {
     const t = withKey(rel?.items[0]?.slice(relTitle.length).replace(/^[\s:.—]+/, '') ?? '', app.settings?.hotkey);

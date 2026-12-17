@@ -109,7 +109,7 @@
         {/if}
       </div>
       <button class:on={tab === 'changes'} aria-current={tab === 'changes' ? 'page' : undefined} onclick={() => go('changes')}>Обновления{#if app.recentChanges}<em>{app.recentChanges > 99 ? '99+' : app.recentChanges}</em>{/if}</button>
-      <button class:on={tab === 'plugins'} aria-current={tab === 'plugins' ? 'page' : undefined} onclick={() => go('plugins')}>Плагины</button>
+      {#if app.pluginsEnabled}<button class:on={tab === 'plugins'} aria-current={tab === 'plugins' ? 'page' : undefined} onclick={() => go('plugins')}>Плагины</button>{/if}
     </nav>
     <div class="tools" data-tauri-drag-region>
       <button class="ib tip" aria-label="Меню игры" onclick={() => backend.gameMenuOpen().catch(() => {})}>
@@ -139,7 +139,7 @@
       {#if tab === 'home'}<Home />
       {:else if tab === 'rules' || tab === 'laws' || tab === 'earn' || tab === 'ai' || tab === 'wiki'}<Tools kind={tab} />
       {:else if tab === 'changes'}<Updates />
-      {:else if tab === 'plugins'}<Plugins />
+      {:else if tab === 'plugins' && app.pluginsEnabled}<Plugins />
       {:else if tab === 'settings'}<CenterSettings />
       {:else}<CenterAdmin />{/if}
     </div>

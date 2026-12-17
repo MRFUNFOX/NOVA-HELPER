@@ -216,6 +216,8 @@ class AppState {
   get buyersEnabled() { return this.pinsEnabled && (PUBLIC.buyers || this.devMode); }
   /** Калькулятор прибыли (экспериментально): открыт всем или режим разработчика */
   get calcEnabled() { return PUBLIC.calc || this.devMode; }
+  /** Вкладка «Плагины»: игрокам пока не видна, команда продолжает тестировать */
+  get pluginsEnabled() { return PUBLIC.plugins || this.devMode || learn.staffHere; }
   isPinned(nodeId: string) { return this.pins.some((p) => !p.kind && p.nodeId === nodeId); }
   /** Закреплённые пункты правил (без окон скупщика и калькулятора) */
   get rulePins() { return this.pins.filter((p) => !p.kind); }
