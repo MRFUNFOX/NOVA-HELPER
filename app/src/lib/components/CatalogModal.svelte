@@ -74,8 +74,9 @@
 </div>
 
 <style>
-  .back { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.6); display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 20px; }
-  .box { width: min(860px, 100%); max-height: min(760px, 100%); display: flex; flex-direction: column; gap: 12px; background: #161618; border-radius: 22px; padding: 18px 20px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.7), 0 0 0 1px #2a2a2e; }
+  .back { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.6); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); place-items: center; padding: 20px; box-sizing: border-box; }
+  /* Высота окна ограничена экраном: список прокручивается внутри, а не вылезает за край (так было в игре) */
+  .box { width: min(860px, 100%); max-height: min(760px, 100%); min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; background: #161618; border-radius: 22px; padding: 18px 20px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.7), 0 0 0 1px #2a2a2e; }
   .head { display: flex; align-items: center; gap: 10px; } .head b { font-size: 17px; }
   .grow { flex: 1; min-width: 0; }
   .chip { display: inline-flex; align-items: center; border: 0; border-radius: 999px; background: #1f1f22; padding: 6px 11px; color: rgba(255, 255, 255, 0.75); font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
