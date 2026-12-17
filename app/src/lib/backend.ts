@@ -337,6 +337,9 @@ function mockRecChanged() { mockEmit('rec-state', { ...mockRec() }); }
 
 /** Пример закреплённых окон для тестовой страницы слоя (pins.html?sample) */
 const SAMPLE_PINS: Pin[] = [
+  // Окна калькулятора (данные — из профиля p1 в localStorage nova.calc, если он есть)
+  { key: 'calc:sum:p1:week', docId: '', nodeId: '', badge: 'Итог', doc: 'Калькулятор · Основной', law: false, text: '', punish: [], kind: 'calc', calc: { type: 'sum', prof: 'p1', period: 'week' }, x: 420, y: 40, w: 320 },
+  { key: 'calc:list:p1:', docId: '', nodeId: '', badge: 'Записи', doc: 'Калькулятор · Основной', law: false, text: '', punish: [], kind: 'calc', calc: { type: 'list', prof: 'p1', period: 'week' }, x: 790, y: 40, w: 320 },
   { key: 'a#4.1', docId: 'a', nodeId: '4.1', badge: '4.1', doc: 'Общие правила проекта', law: false, text: 'Запрещено убийство игрока без весомой IC-причины (DeathMatch, DM).', punish: ['JAIL 120 мин'] },
   { key: 'b#2.7', docId: 'b', nodeId: '2.7', badge: '2.7', doc: 'Правила зелёных зон', law: false, text: 'В зелёной зоне запрещены любые нападения, ограбления и похищения.', punish: ['JAIL 60 мин'] },
   { key: 'c#6.2', docId: 'c', nodeId: '6.2', badge: 'ст. 6.2', doc: 'Уголовный кодекс', law: true, text: 'Убийство, то есть умышленное причинение смерти другому человеку — 1 год лишения свободы.', punish: ['1 год лишения свободы'], stars: 3, jur: 'Федеральная', x: 1560, y: 330, bg: 30, font: 13, locked: true },

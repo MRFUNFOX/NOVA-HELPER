@@ -47,8 +47,8 @@
   {#each recent as e (e.id)}
     {@const c = catOf(e.k, e.cat)}
     <div class="row">
-      <i style="background: {c.color}33; color: {c.color}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={c.icon} /></svg></i>
-      <span class="t">{e.note || e.cat} <small>{when(e.at)}</small></span>
+      {#if e.it?.img}<img class="pic" src={e.it.img} alt="" />{:else}<i style="background: {c.color}33; color: {c.color}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={c.icon} /></svg></i>{/if}
+      <span class="t">{e.it ? `${e.it.n}${e.it.q > 1 ? ` × ${e.it.q}` : ''}` : e.note || e.cat} <small>{when(e.at)}</small></span>
       <b style="color: {e.k === 'inc' ? GREEN : RED}">{e.k === 'inc' ? '+' : '−'}{money(e.sum)}</b>
     </div>
   {:else}
@@ -82,7 +82,7 @@
 
 <style>
   .h { display: flex; align-items: center; gap: 7px; margin-bottom: 0.55em; min-width: 0; }
-  .badge { flex-shrink: 0; padding: 1px 7px; border-radius: 5px; background: rgba(255, 195, 0, 0.25); color: var(--accent-soft); font-weight: 800; font-size: 0.86em; }
+  .badge { flex-shrink: 0; padding: 1px 8px; border-radius: 999px; background: rgba(255, 195, 0, 0.25); color: var(--accent-soft); font-weight: 800; font-size: 0.86em; }
   .doc { min-width: 0; font-size: 0.82em; color: rgba(255, 255, 255, 0.65); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .none { margin: 0; font-size: 0.9em; color: rgba(255, 255, 255, 0.65); }
   b, span, small { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
@@ -97,6 +97,7 @@
   .goal b.done { color: var(--accent); }
   .row { display: flex; align-items: center; gap: 9px; padding: 0.28em 0; }
   .row i { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; flex-shrink: 0; }
+  .row .pic { width: 24px; height: 24px; object-fit: contain; flex-shrink: 0; margin: -1px; }
   .row .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.93em; }
   .row small { color: rgba(255, 255, 255, 0.5); font-size: 0.85em; }
   .row b { font-size: 0.93em; white-space: nowrap; }

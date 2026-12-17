@@ -428,9 +428,10 @@
 
   .pin {
     position: absolute;
-    padding: 11px 13px 12px;
-    border-radius: 10px;
+    padding: 12px 14px 13px;
+    border-radius: 18px;
     background: var(--bg);
+    isolation: isolate;
     color: #fff;
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
     font-size: var(--font);
@@ -444,14 +445,16 @@
   .pin.sel { outline: 2px solid var(--accent); z-index: 3; }
   .pin.locked { outline-color: rgba(255, 255, 255, 0.2); }
   .h { display: flex; align-items: center; gap: 7px; margin-bottom: 0.4em; min-width: 0; }
-  .badge { flex-shrink: 0; padding: 1px 7px; border-radius: 5px; background: rgba(255, 195, 0, 0.25); color: var(--accent-soft); font-weight: 800; font-size: 0.86em; }
+  /* Вид как у вики: узор треугольниками из правого верхнего угла, метки-«таблетки» */
+  .pin::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; background: url('./assets/wiki-tri.svg') right top / 30px 26px repeat; opacity: 0.07; -webkit-mask-image: linear-gradient(225deg, #000 0%, rgb(0 0 0 / 0.5) 25%, transparent 55%); mask-image: linear-gradient(225deg, #000 0%, rgb(0 0 0 / 0.5) 25%, transparent 55%); }
+  .badge { flex-shrink: 0; padding: 1px 8px; border-radius: 999px; background: rgba(255, 195, 0, 0.25); color: var(--accent-soft); font-weight: 800; font-size: 0.86em; }
   .doc { min-width: 0; font-size: 0.82em; color: rgba(255, 255, 255, 0.65); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .text { margin: 0; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
   .pun { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 0.5em; }
-  .pun span { padding: 2px 8px; border-radius: 5px; background: rgba(255, 90, 95, 0.3); color: #ffc2c4; font-size: 0.86em; font-weight: 800; }
+  .pun span { padding: 2px 9px; border-radius: 999px; background: rgba(255, 90, 95, 0.3); color: #ffc2c4; font-size: 0.86em; font-weight: 800; }
   .pun i { font-style: normal; font-weight: 600; color: rgba(255, 220, 222, 0.75); }
   .badge .pic { width: 1.5em; height: 1.5em; object-fit: contain; margin: -0.3em 0.35em -0.3em -0.2em; vertical-align: middle; }
-  .jur { flex-shrink: 0; padding: 1px 6px; border-radius: 5px; background: rgba(143, 176, 255, 0.22); color: #b8ccff; font-weight: 700; font-size: 0.78em; }
+  .jur { flex-shrink: 0; padding: 1px 8px; border-radius: 999px; background: rgba(143, 176, 255, 0.22); color: #b8ccff; font-weight: 700; font-size: 0.78em; }
   .jur[data-j='Региональная'] { background: rgba(111, 220, 154, 0.2); color: #9ce8bb; }
   .jur[data-j='Финансовая'] { background: rgba(255, 195, 0, 0.2); color: var(--accent-soft); }
   .want { margin-top: 0.45em; display: flex; align-items: center; gap: 6px; font-size: 0.82em; font-weight: 700; color: rgba(255, 255, 255, 0.6); }
