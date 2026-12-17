@@ -17,6 +17,14 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.36',
+    date: '2026-12-17',
+    items: [
+      'Тестовая версия: каталог в игре открывается по центру экрана и больше не обрезается снизу.',
+      'Новые разделы отмечены меткой NEW — она гаснет, как только вы их откроете.',
+    ],
+  },
+  {
     version: '0.9.35',
     date: '2026-12-17',
     items: [
