@@ -17,8 +17,9 @@
   let progress = $state(0);
 
   const SHOW = 4;
-  const RES: RecSettings['res'][] = ['720p', '1080p', '1440p', 'native'];
-  const RES_NAME: Record<string, string> = { '720p': '720p', '1080p': '1080p', '1440p': '1440p', native: 'Как в игре' };
+  const RES: RecSettings['res'][] = ['360p', '480p', '720p', '1080p', '1440p', 'native'];
+  const RES_NAME: Record<string, string> = { '360p': '360p', '480p': '480p', '720p': '720p', '1080p': '1080p', '1440p': '1440p', native: 'Как в игре' };
+  const ENGINE: boolean[] = [false, true];
   const MIN = [5, 10, 15, 20];
   const TRACKS: RecSettings['tracks'][] = ['mix', 'split'];
   const MBPS = [0, 10, 15, 20, 30, 40, 50];
@@ -332,6 +333,17 @@
       </span>
     </div>
     <p class="note">{st.settings.tracks === 'split' ? 'В ролике две звуковые дорожки: 1 — компьютер, 2 — микрофон. Удобно для монтажа: голос можно приглушить отдельно.' : 'Голос и звук компьютера смешаны в одну дорожку — ролик сразу можно выкладывать.'}</p>
+    <div class="sep"></div>
+    <!-- Проверка нового механизма записи (v2): только повтор, без звука — шаг 1 из claude/recorder-v2-spec.md -->
+    <div class="r">
+      <svg width="28" height="28"><use href="#vd" /></svg>
+      <span class="t"><b>Механизм записи</b><span>{st.settings.engine2 ? 'Новый — проверка: только повтор, пока без звука' : 'Прежний'}</span></span>
+      <span class="sel">
+        <button class="ib sm" aria-label="Меньше" onclick={() => change('engine2', ENGINE, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
+        <i>{st.settings.engine2 ? 'Новый' : 'Прежний'}</i>
+        <button class="ib sm" aria-label="Больше" onclick={() => change('engine2', ENGINE, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
+      </span>
+    </div>
     <div class="sep"></div>
     <button class="r" onclick={() => open()}>
       <svg width="28" height="28"><use href="#fd" /></svg>

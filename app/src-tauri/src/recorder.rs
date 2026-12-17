@@ -202,6 +202,9 @@ fn state(app: &AppHandle) -> RecState {
     let (running, recording, rec_secs, broken) = {
         let mut g = lock();
         let running = g.child.as_mut().is_some_and(|c| matches!(c.try_wait(), Ok(None)));
+        // Новый механизм: try_lock — сторож мог держать замок двигателя (без ожидания, чтобы не зависнуть)
+        #[cfg(windows)]
+        let running = running || ENGINE2.try_lock().map(|e| e.as_ref().is_some_and(|en| en.running())).unwrap_or(false);
         (running, g.record_from.is_some(), g.record_started.map_or(0, |t| t.elapsed().as_secs()), g.broken)
     };
     RecState {
@@ -469,8 +472,105 @@ pub fn start(app: &AppHandle) {
     });
 }
 
+// ---------- новый механизм (v2, проверка командой) ----------
+
+#[cfg(windows)]
+static ENGINE2: Mutex<Option<crate::rec2::Engine>> = Mutex::new(None);
+
+/// Сторож для нового механизма: держим двигатель запущенным, пока включён повтор; старый ffmpeg не нужен
+#[cfg(windows)]
+fn tick2(app: &AppHandle, s: &RecSettings) {
+    // Старый механизм мог работать до переключения — останавливаем
+    let old = lock().child.take();
+    if let Some(c) = old {
+        stop_child(c);
+        end_audio();
+        clear_segments(app);
+    }
+    let mut e = ENGINE2.lock().unwrap();
+    let want = s.replay_on && WATCHING.load(Ordering::SeqCst) && !lock().broken;
+    if !want {
+        let en = e.take();
+        drop(e);
+        if let Some(en) = en { en.stop(); changed(app); }
+        return;
+    }
+    if let Some(en) = e.as_ref() {
+        if en.running() { return; }
+        let err = en.error.lock().unwrap().clone().unwrap_or_else(|| "остановился".into());
+        e.take();
+        log2(app, &format!("Двигатель остановился: {err}"));
+        let mut g = lock();
+        g.fails += 1;
+        if g.fails >= 3 {
+            g.broken = true;
+            drop(g);
+            give_up(app, &format!("Новая запись не работает: {err}"));
+            return;
+        }
+    }
+    let dir = seg_dir(app);
+    let _ = fs::create_dir_all(&dir);
+    let cfg = crate::rec2::Cfg { res: s.res.clone(), fps: s.fps, minutes: s.minutes, dir };
+    match crate::rec2::Engine::start(cfg) {
+        Ok(en) => {
+            let info = en.info.lock().unwrap().clone();
+            log2(app, &format!("NOVA HELPER {} · новый механизм · {info}", app.package_info().version));
+            *e = Some(en);
+            drop(e);
+            changed(app);
+        }
+        Err(err) => {
+            drop(e);
+            log2(app, &format!("Не запустился: {err}"));
+            let mut g = lock();
+            g.fails += 1;
+            if g.fails >= 3 {
+                g.broken = true;
+                drop(g);
+                give_up(app, &format!("Новая запись не запускается: {err}"));
+            }
+        }
+    }
+}
+
+/// Лог нового механизма: rec-temp/rec2.log (дописываем, раз в минуту — счётчики кадров)
+#[cfg(windows)]
+fn log2(app: &AppHandle, line: &str) {
+    use std::io::Write;
+    let p = seg_dir(app).join("rec2.log");
+    if fs::metadata(&p).is_ok_and(|m| m.len() > 2_000_000) { let _ = fs::remove_file(&p); }
+    if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(&p) {
+        let (y, mo, d, h, mi, se) = local_now();
+        let _ = writeln!(f, "{y}-{mo:02}-{d:02} {h:02}:{mi:02}:{se:02} {line}");
+    }
+}
+
+#[cfg(windows)]
+fn save2(app: &AppHandle) -> Result<(String, u64), String> {
+    let s = load(app);
+    let out_dir = clips_dir(app, &s);
+    fs::create_dir_all(&out_dir).map_err(|_| format!("Не могу создать папку {}", out_dir.display()))?;
+    let (y, mo, d, h, mi, se) = local_now();
+    let out = out_dir.join(core::clip_name("Повтор", y, mo, d, h, mi, se));
+    let g = ENGINE2.lock().unwrap();
+    let en = g.as_ref().ok_or("Повтор ещё не готов — подождите пару секунд")?;
+    let st = (en.stats.frames.load(Ordering::Relaxed), en.stats.repeats.load(Ordering::Relaxed), en.stats.dropped.load(Ordering::Relaxed));
+    en.save(s.minutes * 60, &ffmpeg(app), &out)?;
+    drop(g);
+    log2(app, &format!("Сохранён повтор {} · кадров {} · повторов (игра не менялась) {} · не успел кодер {}", out.display(), st.0, st.1, st.2));
+    Ok((out.display().to_string(), s.minutes as u64 * 60))
+}
+
 fn tick(app: &AppHandle) {
     let s = load(app);
+    #[cfg(windows)]
+    if s.engine2 {
+        tick2(app, &s);
+        return;
+    }
+    #[cfg(windows)]
+    if let Some(en) = ENGINE2.lock().unwrap().take() { en.stop(); }
     let need_encoder = lock().encoder.is_none();
     if need_encoder && (s.replay_on || lock().record_from.is_some()) {
         // Проверка кодеров — до секунды на каждый, без блокировки
@@ -745,8 +845,10 @@ pub fn save_replay(app: &AppHandle) {
     let app = app.clone();
     changed(&app);
     std::thread::spawn(move || {
-        let idx = core::pick_replay(&segments(&app), load(&app).minutes);
-        let r = glue(&app, "Повтор", &idx);
+        #[cfg(windows)]
+        let r = if load(&app).engine2 { save2(&app) } else { glue(&app, "Повтор", &core::pick_replay(&segments(&app), load(&app).minutes)) };
+        #[cfg(not(windows))]
+        let r = glue(&app, "Повтор", &core::pick_replay(&segments(&app), load(&app).minutes));
         SAVING.store(false, Ordering::SeqCst);
         match r {
             Ok((_, secs)) => crate::notice::show(&app, &format!("Сохранено: {}", minutes_text(secs)), Some(key(&app, K_PANEL).as_str()), "check", 6),
@@ -759,6 +861,10 @@ pub fn save_replay(app: &AppHandle) {
 /// Alt+F9: начать или остановить запись
 pub fn toggle_record(app: &AppHandle) {
     if !installed(app) {
+        return;
+    }
+    if load(app).engine2 {
+        crate::notice::show(app, "В новом механизме пока есть только повтор — обычная запись будет в следующей версии", None, "warn", 6);
         return;
     }
     let mut g = lock();
@@ -1048,6 +1154,8 @@ pub async fn rec_install(app: AppHandle) -> Result<RecState, String> {
 /// Остановить плагин, не удаляя его: сторож, клавиши, запись, звук
 fn pause(app: &AppHandle) {
     WATCHING.store(false, Ordering::SeqCst);
+    #[cfg(windows)]
+    if let Some(en) = ENGINE2.lock().unwrap().take() { en.stop(); }
     keys(app, false);
     hide_panel(app);
     let child = {
@@ -1079,6 +1187,8 @@ pub fn rec_allow(app: AppHandle, on: bool) -> RecState {
 #[tauri::command]
 pub fn rec_remove(app: AppHandle) -> Result<RecState, String> {
     WATCHING.store(false, Ordering::SeqCst);
+    #[cfg(windows)]
+    if let Some(en) = ENGINE2.lock().unwrap().take() { en.stop(); }
     keys(&app, false);
     hide_panel(&app);
     let child = {
@@ -1113,6 +1223,14 @@ pub fn rec_save_settings(app: AppHandle, settings: RecSettings) -> Result<RecSta
         if let Some(c) = c {
             stop_child(c);
         }
+    }
+    // Новый механизм: размер, кадры, длина или сам механизм поменялись — двигатель перезапустится на следующем шаге сторожа
+    #[cfg(windows)]
+    if (old.res.as_str(), old.fps, old.minutes, old.engine2) != (new.res.as_str(), new.fps, new.minutes, new.engine2) {
+        if let Some(en) = ENGINE2.lock().unwrap().take() { en.stop(); }
+        let mut g = lock();
+        g.fails = 0;
+        g.broken = false;
     }
     changed(&app);
     Ok(state(&app))

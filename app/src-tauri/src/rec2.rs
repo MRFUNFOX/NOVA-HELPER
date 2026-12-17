@@ -1,0 +1,535 @@
+//! «Запись и откат» v2 — двигатель (только Windows). Спецификация: claude/recorder-v2-spec.md.
+//!
+//! Захват Windows (окно игры, иначе монитор) → видеопроцессор видеокарты (размер + BGRA→NV12) →
+//! кодер H.264 видеокарты через Media Foundation → круговой файл (rec2_core::Ring).
+//! Кадр всё время на видеокарте. Кадры идут по часам ровно 30/60 в секунду: нового кадра от Windows нет —
+//! повторяем последний (игра не менялась), а сколько повторов — пишем в лог.
+//! Звука на шаге 1 нет.
+
+#![cfg(windows)]
+
+use crate::rec2_core::{self as core, Ring};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use windows::core::{Interface, GUID};
+use windows::Graphics::Capture::{Direct3D11CaptureFramePool, GraphicsCaptureItem, GraphicsCaptureSession};
+use windows::Graphics::DirectX::Direct3D11::IDirect3DDevice;
+use windows::Graphics::DirectX::DirectXPixelFormat;
+use windows::Win32::Foundation::{HMODULE, HWND, RECT};
+use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_HARDWARE;
+use windows::Win32::Graphics::Direct3D11::*;
+use windows::Win32::Graphics::Dxgi::Common::*;
+use windows::Win32::Graphics::Dxgi::IDXGIDevice;
+use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, HMONITOR, MONITORINFO, MONITOR_DEFAULTTOPRIMARY};
+use windows::Win32::Media::MediaFoundation::*;
+use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
+use windows::Win32::System::Variant::VARIANT;
+use windows::Win32::System::WinRT::Direct3D11::{CreateDirect3D11DeviceFromDXGIDevice, IDirect3DDxgiInterfaceAccess};
+use windows::Win32::System::WinRT::Graphics::Capture::IGraphicsCaptureItemInterop;
+use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, GetClientRect};
+
+/// Что и как писать
+#[derive(Clone, Debug)]
+pub struct Cfg {
+    /// «360p» … «native»
+    pub res: String,
+    pub fps: u32,
+    pub minutes: u32,
+    /// Папка для служебного файла буфера
+    pub dir: PathBuf,
+}
+
+/// Счётчики для лога и окна
+#[derive(Default)]
+pub struct Stats {
+    pub frames: AtomicU64,
+    /// Кадров, когда Windows не дала новый кадр (повтор последнего)
+    pub repeats: AtomicU64,
+    /// Кадров, которые кодер не успел принять
+    pub dropped: AtomicU64,
+}
+
+pub struct Engine {
+    stop: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+    ring: Arc<Mutex<Option<Ring>>>,
+    pub stats: Arc<Stats>,
+    pub info: Arc<Mutex<String>>,
+    /// Ошибка, из-за которой двигатель остановился сам
+    pub error: Arc<Mutex<Option<String>>>,
+    /// Начало работы — от него считается время кадров
+    t0: Instant,
+    fps: u32,
+}
+
+impl Engine {
+    pub fn start(cfg: Cfg) -> Result<Engine, String> {
+        let stop = Arc::new(AtomicBool::new(false));
+        let ring: Arc<Mutex<Option<Ring>>> = Arc::new(Mutex::new(None));
+        let stats = Arc::new(Stats::default());
+        let info = Arc::new(Mutex::new(String::new()));
+        let error = Arc::new(Mutex::new(None));
+        let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
+        let t0 = Instant::now();
+        let fps = cfg.fps.clamp(30, 60);
+        let th = {
+            let (stop, ring, stats, info, error) = (stop.clone(), ring.clone(), stats.clone(), info.clone(), error.clone());
+            std::thread::Builder::new().name("rec2".into()).spawn(move || {
+                let r = run(&cfg, t0, &stop, &ring, &stats, &info, &tx);
+                if let Err(e) = r {
+                    let _ = tx.send(Err(e.clone()));
+                    *error.lock().unwrap() = Some(e);
+                }
+            }).map_err(|e| e.to_string())?
+        };
+        // Ждём, пока двигатель скажет «готов» или ошибку настройки
+        match rx.recv_timeout(Duration::from_secs(10)) {
+            Ok(Ok(())) => Ok(Engine { stop, thread: Some(th), ring, stats, info, error, t0, fps }),
+            Ok(Err(e)) => { let _ = th.join(); Err(e) }
+            Err(_) => { stop.store(true, Ordering::SeqCst); Err("Запись не запустилась за 10 секунд".into()) }
+        }
+    }
+
+    pub fn running(&self) -> bool { self.thread.as_ref().is_some_and(|t| !t.is_finished()) }
+
+    /// Сохранить последние `secs` секунд в `out` (.mp4). Склейку в mp4 делает ffmpeg (-c copy), без перекодирования.
+    pub fn save(&self, secs: u32, ffmpeg: &Path, out: &Path) -> Result<(), String> {
+        let tmp = out.with_extension("h264");
+        {
+            let mut g = self.ring.lock().unwrap();
+            let r = g.as_mut().ok_or("Буфер ещё не готов")?;
+            let now = self.t0.elapsed().as_micros() as u64;
+            let from = now.saturating_sub(secs as u64 * 1_000_000);
+            let pk = r.range(from);
+            if pk.is_empty() { return Err("В буфере пока пусто".into()); }
+            let mut f = std::io::BufWriter::new(std::fs::File::create(&tmp).map_err(|e| e.to_string())?);
+            use std::io::Write;
+            for p in &pk {
+                let b = r.read(p).map_err(|e| e.to_string())?;
+                f.write_all(&b).map_err(|e| e.to_string())?;
+            }
+            f.flush().map_err(|e| e.to_string())?;
+        }
+        let mut c = std::process::Command::new(ffmpeg);
+        {
+            use std::os::windows::process::CommandExt;
+            c.creation_flags(0x0800_0000); // без окна консоли
+        }
+        let st = c
+            .args(["-hide_banner", "-loglevel", "error", "-y", "-fflags", "+genpts", "-r"])
+            .arg(self.fps.to_string())
+            .arg("-i").arg(&tmp)
+            .args(["-c", "copy", "-movflags", "+faststart"])
+            .arg(out)
+            .output()
+            .map_err(|e| e.to_string())?;
+        let _ = std::fs::remove_file(&tmp);
+        if !st.status.success() {
+            return Err(format!("Не удалось собрать ролик: {}", String::from_utf8_lossy(&st.stderr).trim()));
+        }
+        Ok(())
+    }
+
+    pub fn stop(mut self) { self.halt(); }
+    fn halt(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(t) = self.thread.take() { let _ = t.join(); }
+    }
+}
+impl Drop for Engine { fn drop(&mut self) { self.halt(); } }
+
+/// Окно GTA (класс окна игры RAGE/GTA V), иначе — None (пишем монитор)
+fn game_window() -> Option<HWND> {
+    unsafe { FindWindowW(windows::core::w!("grcWindow"), None).ok().filter(|h| !h.is_invalid()) }
+}
+
+fn hr<T>(r: windows::core::Result<T>, what: &str) -> Result<T, String> { r.map_err(|e| format!("{what}: {e}")) }
+
+#[allow(clippy::too_many_arguments)]
+fn run(
+    cfg: &Cfg, t0: Instant, stop: &AtomicBool, ring_slot: &Mutex<Option<Ring>>, stats: &Stats,
+    info: &Mutex<String>, ready: &std::sync::mpsc::Sender<Result<(), String>>,
+) -> Result<(), String> {
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        hr(MFStartup(MF_VERSION, MFSTARTUP_FULL), "Media Foundation")?;
+    }
+    // ── Видеокарта ──
+    let (dev, ctx) = unsafe {
+        let mut dev = None;
+        let mut ctx = None;
+        hr(D3D11CreateDevice(None, D3D_DRIVER_TYPE_HARDWARE, HMODULE::default(),
+            D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT, None, D3D11_SDK_VERSION,
+            Some(&mut dev), None, Some(&mut ctx)), "Видеокарта")?;
+        (dev.ok_or("Видеокарта")?, ctx.ok_or("Видеокарта")?)
+    };
+    unsafe {
+        if let Ok(mt) = dev.cast::<ID3D11Multithread>() { let _ = mt.SetMultithreadProtected(true); }
+    }
+    // ── Что снимаем ──
+    let hwnd = game_window();
+    let interop = hr(windows::core::factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>(), "Захват Windows")?;
+    let (item, mon_size, what): (GraphicsCaptureItem, (u32, u32), String) = unsafe {
+        match hwnd {
+            Some(h) => {
+                let mut rc = RECT::default();
+                let _ = GetClientRect(h, &mut rc);
+                let it = hr(interop.CreateForWindow::<GraphicsCaptureItem>(h), "Окно игры")?;
+                ((it), ((rc.right - rc.left).max(2) as u32, (rc.bottom - rc.top).max(2) as u32), "окно игры".into())
+            }
+            None => {
+                let m: HMONITOR = MonitorFromWindow(HWND::default(), MONITOR_DEFAULTTOPRIMARY);
+                let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+                let _ = GetMonitorInfoW(m, &mut mi);
+                let r = mi.rcMonitor;
+                let it = hr(interop.CreateForMonitor::<GraphicsCaptureItem>(m), "Монитор")?;
+                (it, ((r.right - r.left) as u32, (r.bottom - r.top) as u32), "монитор".into())
+            }
+        }
+    };
+    let isz = hr(item.Size(), "Размер окна")?;
+    let src_size = (isz.Width.max(2) as u32, isz.Height.max(2) as u32);
+    let _ = mon_size;
+    let out = core::out_size(&cfg.res, src_size);
+    let fps = cfg.fps.clamp(30, 60);
+    let kbps = core::bitrate_kbps(out.1, fps);
+
+    let d3d: IDirect3DDevice = unsafe {
+        let dxgi: IDXGIDevice = hr(dev.cast(), "DXGI")?;
+        hr(CreateDirect3D11DeviceFromDXGIDevice(&dxgi), "Устройство захвата")?.cast().map_err(|e| e.to_string())?
+    };
+    let pool = hr(Direct3D11CaptureFramePool::CreateFreeThreaded(&d3d, DirectXPixelFormat::B8G8R8A8UIntNormalized, 2, isz), "Пул кадров")?;
+    let session: GraphicsCaptureSession = hr(pool.CreateCaptureSession(&item), "Сессия захвата")?;
+    let _ = session.SetIsCursorCaptureEnabled(false);
+    let _ = session.SetIsBorderRequired(false); // Windows 11: без жёлтой рамки
+    hr(session.StartCapture(), "Старт захвата")?;
+
+    // ── Свой кадр-источник (копия последнего от Windows) и видеопроцессор ──
+    let tex = |w: u32, h: u32, fmt: DXGI_FORMAT, bind: D3D11_BIND_FLAG| -> Result<ID3D11Texture2D, String> {
+        let desc = D3D11_TEXTURE2D_DESC {
+            Width: w, Height: h, MipLevels: 1, ArraySize: 1, Format: fmt,
+            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 }, Usage: D3D11_USAGE_DEFAULT,
+            BindFlags: bind.0 as u32, CPUAccessFlags: 0, MiscFlags: 0,
+        };
+        let mut t = None;
+        unsafe { hr(dev.CreateTexture2D(&desc, None, Some(&mut t)), "Текстура")?; }
+        t.ok_or_else(|| "Текстура".to_string())
+    };
+    let src = tex(src_size.0, src_size.1, DXGI_FORMAT_B8G8R8A8_UNORM, D3D11_BIND_RENDER_TARGET)?;
+    // Несколько кадров NV12 по кругу: кодер может держать кадр, пока мы готовим следующий
+    let nv12: Vec<ID3D11Texture2D> = (0..6).map(|_| tex(out.0, out.1, DXGI_FORMAT_NV12, D3D11_BIND_RENDER_TARGET)).collect::<Result<_, _>>()?;
+
+    let vdev: ID3D11VideoDevice = hr(dev.cast(), "Видеопроцессор")?;
+    let vctx: ID3D11VideoContext = hr(ctx.cast(), "Видеопроцессор")?;
+    let content = D3D11_VIDEO_PROCESSOR_CONTENT_DESC {
+        InputFrameFormat: D3D11_VIDEO_FRAME_FORMAT_PROGRESSIVE,
+        InputFrameRate: DXGI_RATIONAL { Numerator: fps, Denominator: 1 },
+        InputWidth: src_size.0, InputHeight: src_size.1,
+        OutputFrameRate: DXGI_RATIONAL { Numerator: fps, Denominator: 1 },
+        OutputWidth: out.0, OutputHeight: out.1,
+        Usage: D3D11_VIDEO_USAGE_PLAYBACK_NORMAL,
+    };
+    let (venum, vproc) = unsafe {
+        let e = hr(vdev.CreateVideoProcessorEnumerator(&content), "Видеопроцессор")?;
+        let p = hr(vdev.CreateVideoProcessor(&e, 0), "Видеопроцессор")?;
+        (e, p)
+    };
+    let in_view = unsafe {
+        let d = D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC {
+            FourCC: 0, ViewDimension: D3D11_VPIV_DIMENSION_TEXTURE2D,
+            Anonymous: D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC_0 { Texture2D: D3D11_TEX2D_VPIV { MipSlice: 0, ArraySlice: 0 } },
+        };
+        let mut v = None;
+        hr(vdev.CreateVideoProcessorInputView(&src, &venum, &d, Some(&mut v)), "Видеопроцессор (вход)")?;
+        v.ok_or("Видеопроцессор (вход)")?
+    };
+    let out_views: Vec<ID3D11VideoProcessorOutputView> = nv12.iter().map(|t| unsafe {
+        let d = D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC {
+            ViewDimension: D3D11_VPOV_DIMENSION_TEXTURE2D,
+            Anonymous: D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC_0 { Texture2D: D3D11_TEX2D_VPOV { MipSlice: 0 } },
+        };
+        let mut v = None;
+        hr(vdev.CreateVideoProcessorOutputView(t, &venum, &d, Some(&mut v)), "Видеопроцессор (выход)")?;
+        v.ok_or_else(|| "Видеопроцессор (выход)".to_string())
+    }).collect::<Result<_, _>>()?;
+    unsafe {
+        // Игра — полный диапазон RGB, ролик — BT.709 ограниченный (как ждут плееры)
+        let cs_in = D3D11_VIDEO_PROCESSOR_COLOR_SPACE { _bitfield: 0 }; // RGB 0-255
+        vctx.VideoProcessorSetStreamColorSpace(&vproc, 0, &cs_in);
+        let cs_out = D3D11_VIDEO_PROCESSOR_COLOR_SPACE { _bitfield: 0b01_0100 }; // YCbCr_Matrix = BT.709, Nominal_Range = 16–235
+        vctx.VideoProcessorSetOutputColorSpace(&vproc, &cs_out);
+        vctx.VideoProcessorSetStreamFrameFormat(&vproc, 0, D3D11_VIDEO_FRAME_FORMAT_PROGRESSIVE);
+    }
+
+    // ── Кодер видеокарты ──
+    let enc = Encoder::new(&dev, out, fps, kbps)?;
+    let ring = Ring::create(&cfg.dir.join("replay.buf"), core::ring_bytes(kbps, cfg.minutes)).map_err(|e| e.to_string())?;
+    *ring_slot.lock().unwrap() = Some(ring);
+    *info.lock().unwrap() = format!("захват: {what} {}x{} → {}x{} · {fps} к/с · {} кбит/с · кодер: {}", src_size.0, src_size.1, out.0, out.1, kbps, enc.name);
+    let _ = ready.send(Ok(()));
+
+    // ── Главный цикл: ровно fps кадров в секунду ──
+    let period = Duration::from_nanos(1_000_000_000 / fps as u64);
+    let mut n: u64 = 0;
+    let mut have = false;
+    let mut slot = 0usize;
+    let mut enc = enc;
+    while !stop.load(Ordering::SeqCst) {
+        let due = t0 + period * n as u32;
+        let now = Instant::now();
+        if due > now { std::thread::sleep(due - now); }
+        // Самый свежий кадр от Windows
+        let mut got = false;
+        while let Ok(f) = pool.TryGetNextFrame() {
+            if let Ok(s) = f.Surface() {
+                if let Ok(acc) = s.cast::<IDirect3DDxgiInterfaceAccess>() {
+                    if let Ok(t) = unsafe { acc.GetInterface::<ID3D11Texture2D>() } {
+                        let mut d = D3D11_TEXTURE2D_DESC::default();
+                        unsafe { t.GetDesc(&mut d); }
+                        // Окно поменяло размер — копируем, сколько влезает (перезапуск под новый размер — на шаге 3)
+                        if d.Width == src_size.0 && d.Height == src_size.1 {
+                            unsafe { ctx.CopyResource(&src, &t); }
+                        } else {
+                            let b = D3D11_BOX { left: 0, top: 0, front: 0, right: d.Width.min(src_size.0), bottom: d.Height.min(src_size.1), back: 1 };
+                            unsafe { ctx.CopySubresourceRegion(&src, 0, 0, 0, 0, &t, 0, Some(&b)); }
+                        }
+                        got = true;
+                        have = true;
+                    }
+                }
+            }
+            let _ = f.Close();
+        }
+        if !have { n += 1; continue; }
+        if !got { stats.repeats.fetch_add(1, Ordering::Relaxed); }
+        // Размер и цвет — на видеокарте
+        let ov = &out_views[slot];
+        let stream = D3D11_VIDEO_PROCESSOR_STREAM {
+            Enable: true.into(), OutputIndex: 0, InputFrameOrField: 0, PastFrames: 0, FutureFrames: 0,
+            ppPastSurfaces: std::ptr::null_mut(), pInputSurface: std::mem::ManuallyDrop::new(Some(in_view.clone())),
+            ppFutureSurfaces: std::ptr::null_mut(), ppPastSurfacesRight: std::ptr::null_mut(),
+            pInputSurfaceRight: std::mem::ManuallyDrop::new(None), ppFutureSurfacesRight: std::ptr::null_mut(),
+        };
+        let r = unsafe { vctx.VideoProcessorBlt(&vproc, ov, n as u32, &[stream]) };
+        if let Err(e) = r { return Err(format!("Видеопроцессор: {e}")); }
+        let ts = (n * 10_000_000) / fps as u64; // в сотнях наносекунд
+        let dur = 10_000_000 / fps as u64;
+        match enc.feed(&nv12[slot], ts, dur) {
+            Ok(true) => {}
+            Ok(false) => { stats.dropped.fetch_add(1, Ordering::Relaxed); }
+            Err(e) => return Err(e),
+        }
+        slot = (slot + 1) % nv12.len();
+        stats.frames.fetch_add(1, Ordering::Relaxed);
+        // Забрать готовые сжатые кадры
+        for (t100, data, key) in enc.drain()? {
+            if let Some(r) = ring_slot.lock().unwrap().as_mut() {
+                let _ = r.push(t100 / 10, &data, key);
+            }
+        }
+        n += 1;
+        // Сильно отстали (компьютер «уснул», долгая пауза) — не догоняем, а продолжаем с текущего момента
+        let lag = Instant::now().saturating_duration_since(t0 + period * n as u32);
+        if lag > Duration::from_secs(1) {
+            n = (t0.elapsed().as_nanos() / period.as_nanos()) as u64;
+        }
+    }
+    let _ = session.Close();
+    let _ = pool.Close();
+    Ok(())
+}
+
+/// Кодер H.264 видеокарты через Media Foundation (асинхронный аппаратный MFT)
+struct Encoder {
+    mft: IMFTransform,
+    events: IMFMediaEventGenerator,
+    _mgr: IMFDXGIDeviceManager,
+    /// Сколько раз кодер попросил кадр и ещё не получил
+    need: u32,
+    /// Сколько готовых сжатых кадров ждут, чтобы их забрали
+    have: u32,
+    /// SPS/PPS — дописываем перед ключевыми кадрами, если кодер их туда не кладёт
+    headers: Vec<u8>,
+    pub name: String,
+}
+
+const CODECAPI_AVENCCOMMONRATECONTROLMODE: GUID = GUID::from_u128(0x1c0608e9_370c_4710_8a58_cb6181c42423);
+const CODECAPI_AVENCCOMMONMEANBITRATE: GUID = GUID::from_u128(0xf7222374_2144_4815_b550_a37f8e12ee52);
+const CODECAPI_AVENCMPVGOPSIZE: GUID = GUID::from_u128(0x95f31b26_95a4_41aa_9303_246a7fc6eef1);
+const CODECAPI_AVLOWLATENCYMODE: GUID = GUID::from_u128(0x9c27891a_ed7a_40e1_88e8_b22727a024ee);
+
+fn var_u32(v: u32) -> VARIANT { VARIANT::from(v) }
+
+impl Encoder {
+    fn new(dev: &ID3D11Device, size: (u32, u32), fps: u32, kbps: u32) -> Result<Encoder, String> {
+        unsafe {
+            let input = MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: MFVideoFormat_NV12 };
+            let output = MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: MFVideoFormat_H264 };
+            let mut list: *mut Option<IMFActivate> = std::ptr::null_mut();
+            let mut count = 0u32;
+            hr(MFTEnumEx(MFT_CATEGORY_VIDEO_ENCODER, MFT_ENUM_FLAG_HARDWARE | MFT_ENUM_FLAG_SORTANDFILTER,
+                Some(&input), Some(&output), &mut list, &mut count), "Поиск кодера видеокарты")?;
+            if count == 0 || list.is_null() {
+                return Err("Кодер видеокарты не найден (нужна видеокарта NVIDIA, AMD или Intel с поддержкой H.264)".into());
+            }
+            let acts = std::slice::from_raw_parts(list, count as usize);
+            let act = acts[0].clone().ok_or("Кодер видеокарты")?;
+            let name = {
+                let mut p = windows::core::PWSTR::null();
+                let mut n = 0u32;
+                if act.GetAllocatedString(&MFT_FRIENDLY_NAME_Attribute, &mut p, &mut n).is_ok() && !p.is_null() {
+                    let s = p.to_string().unwrap_or_default();
+                    windows::Win32::System::Com::CoTaskMemFree(Some(p.0 as _));
+                    s
+                } else { "?".into() }
+            };
+            let mft: IMFTransform = hr(act.ActivateObject(), "Запуск кодера")?;
+            for a in acts.iter().flatten() { let _ = a; }
+            windows::Win32::System::Com::CoTaskMemFree(Some(list as _));
+
+            let attrs = hr(mft.GetAttributes(), "Кодер")?;
+            hr(attrs.SetUINT32(&MF_TRANSFORM_ASYNC_UNLOCK, 1), "Кодер (async)")?;
+            let _ = attrs.SetUINT32(&MF_LOW_LATENCY, 1);
+
+            let mut token = 0u32;
+            let mut mgr = None;
+            hr(MFCreateDXGIDeviceManager(&mut token, &mut mgr), "Связь кодера с видеокартой")?;
+            let mgr = mgr.ok_or("Связь кодера с видеокартой")?;
+            hr(mgr.ResetDevice(dev, token), "Связь кодера с видеокартой")?;
+            hr(mft.ProcessMessage(MFT_MESSAGE_SET_D3D_MANAGER, mgr.as_raw() as usize), "Кодер не принимает кадры с видеокарты")?;
+
+            let pack = |a: u32, b: u32| ((a as u64) << 32) | b as u64;
+            let ot = hr(MFCreateMediaType(), "Тип")?;
+            ot.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video).ok();
+            ot.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_H264).ok();
+            ot.SetUINT32(&MF_MT_AVG_BITRATE, kbps * 1000).ok();
+            ot.SetUINT64(&MF_MT_FRAME_SIZE, pack(size.0, size.1)).ok();
+            ot.SetUINT64(&MF_MT_FRAME_RATE, pack(fps, 1)).ok();
+            ot.SetUINT64(&MF_MT_PIXEL_ASPECT_RATIO, pack(1, 1)).ok();
+            ot.SetUINT32(&MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive.0 as u32).ok();
+            ot.SetUINT32(&MF_MT_MPEG2_PROFILE, eAVEncH264VProfile_High.0 as u32).ok();
+            hr(mft.SetOutputType(0, &ot, 0), "Кодер: формат H.264")?;
+
+            let it = hr(MFCreateMediaType(), "Тип")?;
+            it.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video).ok();
+            it.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_NV12).ok();
+            it.SetUINT64(&MF_MT_FRAME_SIZE, pack(size.0, size.1)).ok();
+            it.SetUINT64(&MF_MT_FRAME_RATE, pack(fps, 1)).ok();
+            it.SetUINT64(&MF_MT_PIXEL_ASPECT_RATIO, pack(1, 1)).ok();
+            it.SetUINT32(&MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive.0 as u32).ok();
+            hr(mft.SetInputType(0, &it, 0), "Кодер: формат кадра")?;
+
+            // Постоянный битрейт, ключевой кадр раз в 2 секунды (с него можно начать ролик), без задержки
+            if let Ok(api) = mft.cast::<ICodecAPI>() {
+                let _ = api.SetValue(&CODECAPI_AVENCCOMMONRATECONTROLMODE, &var_u32(eAVEncCommonRateControlMode_CBR.0 as u32));
+                let _ = api.SetValue(&CODECAPI_AVENCCOMMONMEANBITRATE, &var_u32(kbps * 1000));
+                let _ = api.SetValue(&CODECAPI_AVENCMPVGOPSIZE, &var_u32(fps * 2));
+                let _ = api.SetValue(&CODECAPI_AVLOWLATENCYMODE, &VARIANT::from(true));
+            }
+            let events: IMFMediaEventGenerator = hr(mft.cast(), "Кодер (события)")?;
+            hr(mft.ProcessMessage(MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, 0), "Кодер")?;
+            hr(mft.ProcessMessage(MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0), "Кодер")?;
+            Ok(Encoder { mft, events, _mgr: mgr, need: 0, have: 0, headers: Vec::new(), name })
+        }
+    }
+
+    fn pump(&mut self) -> Result<(), String> {
+        loop {
+            let ev = match unsafe { self.events.GetEvent(MF_EVENT_FLAG_NO_WAIT) } {
+                Ok(e) => e,
+                Err(_) => return Ok(()), // событий нет
+            };
+            let t = unsafe { ev.GetType() }.unwrap_or(0);
+            if t == METransformNeedInput.0 as u32 { self.need += 1; }
+            else if t == METransformHaveOutput.0 as u32 { self.have += 1; }
+        }
+    }
+
+    /// Отдать кадр. false — кодер не просил кадр (не успевает), кадр пропущен
+    fn feed(&mut self, tex: &ID3D11Texture2D, ts: u64, dur: u64) -> Result<bool, String> {
+        self.pump()?;
+        if self.need == 0 { return Ok(false); }
+        unsafe {
+            let buf = hr(MFCreateDXGISurfaceBuffer(&ID3D11Texture2D::IID, tex, 0, false), "Кадр для кодера")?;
+            let s = hr(MFCreateSample(), "Кадр для кодера")?;
+            hr(s.AddBuffer(&buf), "Кадр для кодера")?;
+            let _ = s.SetSampleTime(ts as i64);
+            let _ = s.SetSampleDuration(dur as i64);
+            hr(self.mft.ProcessInput(0, &s, 0), "Кодер не принял кадр")?;
+        }
+        self.need -= 1;
+        Ok(true)
+    }
+
+    /// Забрать сжатые кадры: (время в сотнях нс, данные Annex B, ключевой)
+    fn drain(&mut self) -> Result<Vec<(u64, Vec<u8>, bool)>, String> {
+        self.pump()?;
+        let mut out = Vec::new();
+        while self.have > 0 {
+            self.have -= 1;
+            let mut db = [MFT_OUTPUT_DATA_BUFFER::default()];
+            let mut status = 0u32;
+            let r = unsafe { self.mft.ProcessOutput(0, &mut db, &mut status) };
+            let sample: Option<IMFSample> = unsafe { std::mem::ManuallyDrop::take(&mut db[0].pSample) };
+            let _: Option<IMFCollection> = unsafe { std::mem::ManuallyDrop::take(&mut db[0].pEvents) };
+            if let Err(e) = r {
+                if e.code() == MF_E_TRANSFORM_STREAM_CHANGE {
+                    // Кодер уточнил формат — переустановить выходной тип
+                    unsafe {
+                        if let Ok(t) = self.mft.GetOutputAvailableType(0, 0) { let _ = self.mft.SetOutputType(0, &t, 0); }
+                    }
+                    continue;
+                }
+                if e.code() == MF_E_TRANSFORM_NEED_MORE_INPUT { continue; }
+                return Err(format!("Кодер: {e}"));
+            }
+            let Some(s) = sample else { continue };
+            unsafe {
+                let t = s.GetSampleTime().unwrap_or(0).max(0) as u64;
+                let key = s.GetUINT32(&MFSampleExtension_CleanPoint).unwrap_or(0) != 0;
+                let b = hr(s.ConvertToContiguousBuffer(), "Сжатый кадр")?;
+                let mut p = std::ptr::null_mut();
+                let mut len = 0u32;
+                hr(b.Lock(&mut p, None, Some(&mut len)), "Сжатый кадр")?;
+                let mut data = std::slice::from_raw_parts(p, len as usize).to_vec();
+                let _ = b.Unlock();
+                if self.headers.is_empty() {
+                    if let Ok(ot) = self.mft.GetOutputCurrentType(0) {
+                        if let Ok(sz) = ot.GetBlobSize(&MF_MT_MPEG_SEQUENCE_HEADER) {
+                            let mut h = vec![0u8; sz as usize];
+                            if ot.GetBlob(&MF_MT_MPEG_SEQUENCE_HEADER, &mut h, None).is_ok() { self.headers = h; }
+                        }
+                    }
+                    if self.headers.is_empty() && core::has_headers(&data) {
+                        // Возьмём SPS/PPS из самого кадра — всё до первого IDR
+                        if let Some(i) = data.windows(4).position(|w| w[0] == 0 && w[1] == 0 && w[2] == 1 && (w[3] & 0x1f) == 5) {
+                            self.headers = data[..i.saturating_sub(1)].to_vec();
+                        }
+                    }
+                }
+                let key = key || core::is_key(&data);
+                if key && !core::has_headers(&data) && !self.headers.is_empty() {
+                    let mut v = self.headers.clone();
+                    v.extend_from_slice(&data);
+                    data = v;
+                }
+                out.push((t, data, key));
+            }
+        }
+        Ok(out)
+    }
+}
+
+impl Drop for Encoder {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = self.mft.ProcessMessage(MFT_MESSAGE_NOTIFY_END_OF_STREAM, 0);
+            let _ = self.mft.ProcessMessage(MFT_MESSAGE_COMMAND_FLUSH, 0);
+            let _ = self.mft.ProcessMessage(MFT_MESSAGE_SET_D3D_MANAGER, 0);
+        }
+    }
+}

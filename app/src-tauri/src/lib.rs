@@ -22,6 +22,9 @@ mod hotkeys;
 mod hotkeys_core;
 mod rec_audio;
 mod rec_core;
+mod rec2_core;
+#[cfg(windows)]
+mod rec2;
 mod recorder;
 mod settings;
 mod sync;

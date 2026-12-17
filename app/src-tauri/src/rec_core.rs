@@ -40,6 +40,8 @@ pub struct RecSettings {
     pub mbps: u32,
     /// Клавиши в порядке KEY_NAMES: запись, сохранить повтор, повтор вкл/выкл, панель, микрофон
     pub keys: Vec<String>,
+    /// Новый механизм записи (v2, проверка командой): захват Windows + кодер видеокарты, один файл буфера
+    pub engine2: bool,
 }
 
 /// Клавиши записи по умолчанию (порядок как в RecSettings.keys)
@@ -49,7 +51,7 @@ pub const KEY_NAMES: [&str; 5] = ["Запись", "Сохранить повто
 
 impl Default for RecSettings {
     fn default() -> Self {
-        Self { replay_on: false, minutes: 15, res: "1080p".into(), fps: 60, folder: String::new(), mic: true, sys: true, tracks: "mix".into(), mbps: 0, keys: DEFAULT_KEYS.map(String::from).to_vec() }
+        Self { replay_on: false, minutes: 15, res: "1080p".into(), fps: 60, folder: String::new(), mic: true, sys: true, tracks: "mix".into(), mbps: 0, keys: DEFAULT_KEYS.map(String::from).to_vec(), engine2: false }
     }
 }
 
@@ -57,7 +59,7 @@ impl RecSettings {
     /// Привести к допустимым значениям (файл могли править руками)
     pub fn sanitized(mut self) -> Self {
         self.minutes = self.minutes.clamp(MIN_MINUTES, MAX_MINUTES);
-        if !["720p", "1080p", "1440p", "native"].contains(&self.res.as_str()) {
+        if !["360p", "480p", "720p", "1080p", "1440p", "native"].contains(&self.res.as_str()) {
             self.res = "1080p".into();
         }
         if self.fps != 30 && self.fps != 60 {
@@ -91,6 +93,8 @@ pub fn video_kbps(s: &RecSettings) -> u32 {
 /// Размер картинки в ролике по выбору; `None` — как в игре (без масштабирования)
 pub fn target_size(res: &str) -> Option<(u32, u32)> {
     match res {
+        "360p" => Some((640, 360)),
+        "480p" => Some((854, 480)),
         "720p" => Some((1280, 720)),
         "1080p" => Some((1920, 1080)),
         "1440p" => Some((2560, 1440)),
