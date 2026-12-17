@@ -92,7 +92,7 @@ export function stockDelta(e: Entry): number {
   return d * e.it.q;
 }
 export interface StockItem { key: string; r: string; n: string; img?: string; q: number; last: number }
-/** Склад профиля: остатки по каждому предмету (цвета — отдельно), свежие сверху; нулевые не показываем */
+/** Склад профиля: остатки по каждому предмету (цвета — отдельно), свежие сверху; нулевые не показываем, в минус не уходит */
 export function stockOf(p: Profile | undefined): StockItem[] {
   if (!p) return [];
   const m = new Map<string, StockItem>();
@@ -100,7 +100,8 @@ export function stockOf(p: Profile | undefined): StockItem[] {
     if (!e.it) continue;
     const key = `${e.it.r}|${e.it.img ?? ''}`;
     const x = m.get(key) ?? { key, r: e.it.r, n: e.it.n, img: e.it.img, q: 0, last: 0 };
-    x.q += stockDelta(e);
+    // Продал больше, чем было записано, — значит, предметы пришли откуда-то без записи: склад не уходит в минус
+    x.q = Math.max(0, x.q + stockDelta(e));
     x.last = e.at;
     m.set(key, x);
   }

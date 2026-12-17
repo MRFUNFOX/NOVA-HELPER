@@ -85,6 +85,17 @@ class Calc {
     this.add({ at: Date.now(), k: 'mov', cat: 'Сверка', sum: 0, it: { r: x.r, n: x.n, ...(x.img ? { img: x.img } : {}), q: Math.abs(diff), d: diff > 0 ? 1 : -1 } });
   }
 
+  /** Привязать предмет к старой записи (после обновления, где появился склад). links — [профиль, запись, предмет] */
+  attach(links: { prof: string; id: string; it: NonNullable<Entry['it']> }[]) {
+    if (!links.length) return;
+    this.profiles = this.profiles.map((p) => {
+      const mine = links.filter((l) => l.prof === p.id);
+      if (!mine.length) return p;
+      return { ...p, entries: p.entries.map((e) => { const l = mine.find((x) => x.id === e.id); return l && e.k !== 'mov' ? { ...e, it: { ...l.it, q: Math.max(1, Math.round(l.it.q)) } } : e; }) };
+    });
+    this.save();
+  }
+
   del(entryId: string) {
     const p = this.profile;
     if (!p) return;

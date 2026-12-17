@@ -32,3 +32,21 @@ describe('каталог для учёта', () => {
     expect(find(list, '', 'clothes')).toHaveLength(1);
   });
 });
+
+import { guess, type Thing } from './catalogPick';
+describe('догадка по старой записи', () => {
+  const T = (n: string): Thing => ({ r: `items/${n}`, n, sub: '', img: '', group: 'items', key: n.toLowerCase() });
+  const list = [T('Медь'), T('Медный провод'), T('Алмаз'), T('Аптечка'), T('Лосось')];
+  it('находит предмет по слову с окончанием и штуки', () => {
+    expect(guess(list, 'продал медь 50 шт')).toMatchObject({ t: { n: 'Медь' }, q: 50 });
+    expect(guess(list, 'алмазы x3')).toMatchObject({ t: { n: 'Алмаз' }, q: 3 });
+    expect(guess(list, 'аптечки 5')).toMatchObject({ t: { n: 'Аптечка' }, q: 5 });
+  });
+  it('деньги не считает штуками, пустое — не угадывает', () => {
+    expect(guess(list, 'лосось за 50к')).toMatchObject({ t: { n: 'Лосось' }, q: 1 });
+    expect(guess(list, 'смена дальнобоя')).toBeNull();
+    expect(guess([T('Заправленный свитер')], 'заправка')).toMatchObject({ sure: false });
+    expect(guess(list, 'алмазы x3')).toMatchObject({ sure: true });
+    expect(guess(list, '')).toBeNull();
+  });
+});

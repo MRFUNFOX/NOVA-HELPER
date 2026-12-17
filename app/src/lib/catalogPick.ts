@@ -71,3 +71,32 @@ export function find(list: Thing[], q: string, group: Group | 'all' = 'all', lim
 
 /** Выбранная вещь в записи учёта */
 export interface Picked { r: string; n: string; img?: string; q: number }
+
+const STOP = new Set(['продал', 'продала', 'продали', 'купил', 'купила', 'купили', 'штук', 'шт', 'за', 'на', 'и', 'в', 'с', 'у', 'по', 'для', 'скупщику', 'скупщик', 'рынок', 'рынке']);
+/**
+ * Догадка по тексту старой записи («продал медь 50 шт», «алмазы x3»): какой предмет и сколько штук.
+ * Число берём, только если оно похоже на штуки, а не на деньги («за 50к» — не штуки).
+ */
+/** sure — совпало уверенно (галочку ставим сразу); иначе предмет только предлагаем */
+export function guess(list: Thing[], text: string): { t: Thing; q: number; sure: boolean } | null {
+  const s = text.toLowerCase().replace(/ё/g, 'е');
+  const qm = s.match(/(\d+)\s*(?:шт|штук|ед)/) ?? s.match(/[x×х]\s*(\d+)/) ?? s.match(/(\d+)\s*[x×х](?![а-я])/) ?? s.match(/(?:^|\s)(\d{1,3})(?![\d\s]*(?:к|k|\$|млн|кк|тыс|р))(?=\s|$)/);
+  const q = qm ? Math.max(1, Math.min(99999, Number(qm[1]))) : 1;
+  const words = s.replace(/[\d$.,!?:;()«»"'+\-×]/g, ' ').split(/\s+/).filter((w) => w.length >= 3 && !STOP.has(w));
+  if (!words.length) return null;
+  const whole = find(list, words.join(' '), 'all', 1)[0];
+  if (whole) return { t: whole, q, sure: whole.key.startsWith(words[0]!) };
+  // По одному слову, отрезая окончания: «алмазы» → «алмаз», «меди» → «мед»
+  for (const w of [...words].sort((a, b) => b.length - a.length)) {
+    for (let cut = 0; cut <= 2 && w.length - cut >= 3; cut++) {
+      const st = w.slice(0, w.length - cut);
+      const hit = find(list, st, 'all', 5).find((t) => t.key.split(/[\s-]+/).some((p) => p.startsWith(st)));
+      if (hit) {
+        // Уверенно — только если это первое слово названия и отличается лишь окончанием («алмазы» — «алмаз»)
+        const first = hit.key.split(/[\s-]+/)[0]!;
+        return { t: hit, q, sure: first.startsWith(st) && Math.abs(first.length - w.length) <= 2 };
+      }
+    }
+  }
+  return null;
+}

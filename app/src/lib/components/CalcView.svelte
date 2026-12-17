@@ -6,6 +6,8 @@
   import { app } from '../state.svelte';
   import { backend } from '../backend';
   import CalcEntryForm from './CalcEntryForm.svelte';
+  import CalcLink from './CalcLink.svelte';
+  import { askedLink, linkSession, toLink } from '../calcLink';
   import { CALC_LIMIT, calcPinKey, type CalcPinData, type Pin } from '../pins';
   import { calc } from '../calc.svelte';
   import {
@@ -116,6 +118,12 @@
   }
   // ── Новая запись ──
   let adding = $state(false);
+  // После обновления со складом — один раз предложить указать предметы в старых записях
+  const unlinked = $derived(toLink(calc.profiles).length);
+  let linking = $state(false);
+  // Профили подгружаются не сразу — ждём, пока появятся старые записи, и показываем окно один раз
+  $effect(() => { if (unlinked && !askedLink() && !linkSession.later && !linkSession.shown) { linkSession.shown = true; linking = true; } });
+  function closeLink() { linking = false; linkSession.later = true; }
   function openAdd(k: Kind = 'inc') { addKind = k; adding = true; }
   function delEntry(id: string) { calc.del(id); app.notify('Запись удалена'); }
 
@@ -165,7 +173,7 @@
   }
   function onKey(e: KeyboardEvent) {
     if (e.key !== 'Escape') return;
-    if (dlg) dlg = null; else if (menu) menu = ''; else if (adding) adding = false; else if (creating && calc.profiles.length) creating = false; else return;
+    if (dlg) dlg = null; else if (menu) menu = ''; else if (linking) closeLink(); else if (adding) adding = false; else if (creating && calc.profiles.length) creating = false; else return;
     e.preventDefault(); e.stopPropagation();
   }
   const YEL = '#ffc300';
@@ -207,7 +215,7 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="calc" class:page class:adding onkeydown={onKey}>
+<div class="calc" class:page class:adding={adding || linking} onkeydown={onKey}>
   {#if page}
     <div class="ptitle"><h1>Учёт</h1><span class="xb" title="Функция в разработке: может меняться">Экспериментально</span></div>
   {/if}
@@ -298,7 +306,11 @@
         </div>
         {#if !stock.length}
           <div class="empty">Выберите предмет из каталога в записи — и он появится здесь.<br />Нашли или добыли что-то без денег — кнопка «Без денег».</div>
-        {:else}
+        {/if}
+        {#if unlinked}
+          <button class="relink" onclick={() => (linking = true)}>{@render ico('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1', 15)}Старые записи без предмета: {unlinked} — указать, что в них было</button>
+        {/if}
+        {#if stock.length}
           <div class="sgrid">
             {#each stock as x (x.key)}
               {@const pr = buyerPrice(x.n)}
@@ -437,7 +449,9 @@
   {/if}
 
   <!-- Новая запись -->
-  {#if adding && prof}
+  {#if linking}
+    <div class="sheet"><CalcLink onclose={closeLink} /></div>
+  {:else if adding && prof}
     <div class="sheet"><CalcEntryForm {prof} start={addKind} onclose={() => (adding = false)} onsaved={() => (tab = 'list')} /></div>
   {/if}
 
@@ -571,6 +585,8 @@
   .amt { font-size: 15px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
   /* Склад */
+  .relink { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 10px; padding: 10px 14px; border: 1px dashed var(--border-strong); border-radius: 14px; background: transparent; color: var(--text-dim); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; text-align: left; }
+  .relink:hover { color: var(--text); border-color: var(--accent); }
   .shd { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
   .shd b { display: block; font-size: 15px; } .shd span { font-size: 12.5px; color: var(--text-muted); }
   .sadd { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 0; border-radius: 99px; background: rgba(143, 176, 255, 0.16); color: #b8ccff; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; }

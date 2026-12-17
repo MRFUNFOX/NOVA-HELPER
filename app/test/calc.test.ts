@@ -189,3 +189,10 @@ describe('склад профиля', () => {
     expect(p[0]!.entries).toHaveLength(1);
   });
 });
+describe('склад не уходит в минус', () => {
+  it('продажа без покупки — ноль, а не минус; потом покупка считается с нуля', () => {
+    const mk = (id: string, at: number, k: 'inc' | 'exp', q: number): Entry => ({ id, at, k, cat: 'x', sum: 1, it: { r: 'items/1', n: 'Медь', q } });
+    expect(stockOf({ id: 'p', name: 'p', start: 0, created: 0, entries: [mk('a', 1, 'inc', 50)] })).toHaveLength(0);
+    expect(stockOf({ id: 'p', name: 'p', start: 0, created: 0, entries: [mk('a', 1, 'inc', 50), mk('b', 2, 'exp', 7)] })[0]!.q).toBe(7);
+  });
+});
