@@ -1,7 +1,7 @@
 // Калькулятор прибыли: чистые функции (без Svelte) — сводки, дни, категории, график.
 // Утверждённый дизайн — прототип «Калькулятор прибыли» в Claude Design.
 
-/** inc — заработал, exp — потратил, mov — предмет пришёл или ушёл без денег (нашёл, использовал, сверка) */
+/** inc — заработал, exp — потратил, mov — предмет пришёл или ушёл без денег (нашёл, использовал, изменил вручную) */
 export type Kind = 'inc' | 'exp' | 'mov';
 export type Period = 'day' | 'week' | 'month' | 'all';
 
@@ -73,12 +73,12 @@ export const CATS: Record<Kind, Cat[]> = {
     { name: 'Штраф', icon: I.fine, color: '#ff8a8a' }, { name: 'Бензин', icon: I.fuel, color: '#ff9f5a' },
     { name: 'Тюнинг', icon: I.tune, color: '#ffc300' }, { name: 'Другое', icon: I.other, color: '#9a9ea6' },
   ],
-  // Без денег: первые три — предмет пришёл, следующие три — ушёл; «Сверка» ставится сама
+  // Без денег: первые три — предмет пришёл, следующие три — ушёл; «Изменено» ставится сама
   mov: [
     { name: 'Добыл', icon: I.pick, color: '#9adf6f' }, { name: 'Нашёл', icon: I.find, color: '#5ad1c8' },
     { name: 'Подарили', icon: I.gift, color: '#ff6fae' }, { name: 'Использовал', icon: I.use, color: '#7aa2ff' },
     { name: 'Потерял', icon: I.lost, color: '#ff8a8a' }, { name: 'Отдал', icon: I.give, color: '#ff9f5a' },
-    { name: 'Сверка', icon: I.check, color: '#9a9ea6' },
+    { name: 'Изменено', icon: I.check, color: '#9a9ea6' },
   ],
 };
 /** Куда двигает предмет категория «без денег» */

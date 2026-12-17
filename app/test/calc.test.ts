@@ -199,7 +199,7 @@ describe('склад не уходит в минус', () => {
 describe('убрать со склада молча', () => {
   it('скрытая запись обнуляет предмет и не видна в истории', () => {
     const buy: Entry = { id: 'a', at: 1, k: 'exp', cat: 'Покупка', sum: 100, it: { r: 'items/1', n: 'Аптечка', q: 5 } };
-    const hid: Entry = { id: 'b', at: 2, k: 'mov', cat: 'Сверка', sum: 0, h: true, it: { r: 'items/1', n: 'Аптечка', q: 5, d: -1 } };
+    const hid: Entry = { id: 'b', at: 2, k: 'mov', cat: 'Изменено', sum: 0, h: true, it: { r: 'items/1', n: 'Аптечка', q: 5, d: -1 } };
     const p = sanitize([{ id: 'p', name: 'p', start: 0, entries: [buy, hid] }])[0]!;
     expect(stockOf(p)).toHaveLength(0);
     expect(shown(p.entries).map((e) => e.id)).toEqual(['a']);

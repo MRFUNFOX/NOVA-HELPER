@@ -115,7 +115,7 @@
   function doDrop(x: StockItem) { calc.dropStock(x); drop = ''; app.notify(`«${x.n}» — убрано со склада`); }
   function doFix(x: StockItem) {
     const v = digits(fixVal);
-    if (v !== x.q) { calc.reconcile(x, v); app.notify(`Сверка: ${x.n} — теперь ${v} шт.`); }
+    if (v !== x.q) { calc.reconcile(x, v); app.notify(`«${x.n}» — теперь ${v} шт.`); }
     fix = '';
   }
   // ── Новая запись ──
@@ -268,7 +268,6 @@
           <span class="thumbs">{#each stock.filter((x) => x.img && !missing[x.img]).slice(0, 5) as x (x.key)}<img src={x.img} alt="" />{/each}</span>
           <span class="grow"></span>
           {#if stockWorth}<span>у скупщика ≈ <b>{money(stockWorth)}</b></span>{/if}
-          {#if stock.some((x) => x.q < 0)}<span class="sbad" title="Где-то продано больше, чем записано — откройте склад и сверьте">сверьте</span>{/if}
         </button>
       {/if}
       {#if pg}
@@ -320,7 +319,7 @@
                 {#if x.img && !missing[x.img]}<img src={x.img} alt="" loading="lazy" onerror={() => lost(x.img)} />{:else}<span class="noimg">{@render ico('M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8', 22)}</span>{/if}
                 <b class="sn">{x.n}</b>
                 {#if fix === x.key}
-                  <label class="fx"><small>Сколько в игре?</small>
+                  <label class="fx"><small>Сколько у вас?</small>
                     <!-- svelte-ignore a11y_autofocus -->
                     <input type="text" inputmode="numeric" value={fixVal} oninput={(e) => (fixVal = String(digits((e.currentTarget as HTMLInputElement).value)))} onkeydown={(e) => { if (e.key === 'Enter') doFix(x); if (e.key === 'Escape') fix = ''; }} autofocus />
                   </label>
@@ -331,8 +330,8 @@
                 {:else}
                   <button class="sx" title="Убрать со склада (без записи)" aria-label="Убрать {x.n} со склада" onclick={() => { drop = x.key; fix = ''; }}>{@render ico('M6 6l12 12M18 6L6 18', 13)}</button>
                   <span class="sq">{x.q} шт.</span>
-                  <small class="sp">{x.q < 0 ? 'Продано больше, чем записано — сверьте' : pr ? `≈ ${money(pr * x.q)} · ${money(pr)}/шт.` : ' '}</small>
-                  <button class="sfix" onclick={() => openFix(x)}>Сверить с игрой</button>
+                  <small class="sp">{pr ? `≈ ${money(pr * x.q)} · ${money(pr)}/шт.` : ' '}</small>
+                  <button class="sfix" onclick={() => openFix(x)}>Изменить</button>
                 {/if}
               </div>
             {/each}
@@ -561,7 +560,6 @@
   /* Картинки сжимаются первыми, если окно узкое (в игре) */
   .thumbs { display: flex; gap: 2px; margin-left: 4px; flex: 0 1 auto; min-width: 0; overflow: hidden; }
   .thumbs img { flex-shrink: 0; width: 22px; height: 22px; object-fit: contain; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)); }
-  .sbad { padding: 1px 8px; border-radius: 99px; background: rgba(255, 138, 138, 0.16); color: var(--r, #ff8a8a); font-size: 11.5px; font-weight: 800; }
   .add { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 48px; margin-top: 12px; border: 1px dashed var(--accent-line); border-radius: 12px; background: rgba(255, 195, 0, 0.07); color: var(--accent-soft); font-size: 14px; font-weight: 800; cursor: pointer; }
   .add:hover { background: rgba(255, 195, 0, 0.13); }
   .tabs { display: flex; margin-top: 10px; border-bottom: 1px solid var(--border); }

@@ -156,7 +156,7 @@
     {/if}
     <div class="lbl"><span>{mov ? 'Что случилось' : kind === 'inc' ? 'Откуда деньги' : 'На что потратил'}</span>{#if !mov}<span class="muted">не выбрали — будет «Другое»</span>{/if}</div>
     <div class="cats">
-      {#each CATS[kind].filter((c) => c.name !== 'Сверка') as c (c.name)}
+      {#each CATS[kind].filter((c) => c.name !== 'Изменено') as c (c.name)}
         <button class="cat" style={cat === c.name ? `border-color: ${c.color}; background: ${c.color}14; color: var(--text);` : ''} aria-pressed={cat === c.name} onclick={() => (cat = mov ? c.name : cat === c.name ? '' : c.name)}>
           <span class="ico" style={tint(c.color, cat === c.name ? '33' : '1c')}>{@render ico(c.icon, 17)}</span>{c.name}
         </button>

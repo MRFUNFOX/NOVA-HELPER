@@ -78,11 +78,11 @@ class Calc {
     this.save();
   }
 
-  /** Сверка с игрой: запись «без денег» на разницу между складом и тем, что у игрока на самом деле */
+  /** Изменить количество: запись «без денег» на разницу между складом и тем, что у игрока на самом деле */
   reconcile(x: StockItem, actual: number) {
     const diff = Math.round(actual) - x.q;
     if (!diff) return;
-    this.add({ at: Date.now(), k: 'mov', cat: 'Сверка', sum: 0, it: { r: x.r, n: x.n, ...(x.img ? { img: x.img } : {}), q: Math.abs(diff), d: diff > 0 ? 1 : -1 } });
+    this.add({ at: Date.now(), k: 'mov', cat: 'Изменено', sum: 0, it: { r: x.r, n: x.n, ...(x.img ? { img: x.img } : {}), q: Math.abs(diff), d: diff > 0 ? 1 : -1 } });
   }
 
   /** Привязать предмет к старой записи (после обновления, где появился склад). links — [профиль, запись, предмет] */
@@ -100,7 +100,7 @@ class Calc {
   dropStock(x: StockItem) {
     const p = this.profile;
     if (!p || x.q <= 0) return;
-    const e: Entry = { id: uid(), at: Date.now(), k: 'mov', cat: 'Сверка', sum: 0, h: true, it: { r: x.r, n: x.n, ...(x.img ? { img: x.img } : {}), q: x.q, d: -1 } };
+    const e: Entry = { id: uid(), at: Date.now(), k: 'mov', cat: 'Изменено', sum: 0, h: true, it: { r: x.r, n: x.n, ...(x.img ? { img: x.img } : {}), q: x.q, d: -1 } };
     this.profiles = this.profiles.map((y) => (y.id === p.id ? { ...y, entries: [e, ...y.entries] } : y));
     this.save();
   }
