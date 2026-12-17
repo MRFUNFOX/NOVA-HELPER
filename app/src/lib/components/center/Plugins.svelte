@@ -49,7 +49,8 @@
 
 <div class="shelf">
   {#each PLUGINS as p (p.id)}
-    {#if p.id === 'rec' && rs}
+    <!-- «Запись и откат» доступна команде (вошли в «Управление») и в режиме разработчика; остальным — «Скоро» (решение владельца 17.12.2026) -->
+    {#if p.id === 'rec' && rs && (app.pluginsEnabled || rs.installed)}
       <article class="c-card pc" aria-label="{p.name}: {rs.installed ? 'установлен' : 'доступен'}">
         <span class="st" class:ok={rs.installed} class:av={!rs.installed}><i></i>{rs.installed ? (rs.recording ? 'Идёт запись' : rs.replayOn ? 'Откат включён' : 'Установлен') : 'Доступно'}</span>
         <div class="cv" style="background-image: url(&quot;{p.cover}&quot;)"></div>
