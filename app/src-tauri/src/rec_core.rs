@@ -204,6 +204,9 @@ pub enum Source {
     /// Duplication API, и кадр не покидает видеокарту: захват → (уменьшение) → кодер видеокарты.
     /// Без копирования в память компьютера — иначе игра и запись ждут друг друга и видео дёргается (16.12.2026)
     DdagrabGpu,
+    /// То же, но без уменьшения на видеокарте — в размере монитора. Запасной шаг, если уменьшение не идёт
+    /// (17.12.2026: монитор 2560×1440 + RTX 3070 — путь с уменьшением упал, а через память компьютера видео почти стояло)
+    DdagrabGpuNative,
     /// Duplication API (Windows 8+), кадр копируется в память компьютера
     Ddagrab,
     /// Запасной вариант
@@ -238,12 +241,14 @@ pub fn capture_args(
     a.push(format!("-{base}"));
     let scale = target_size(&s.res).map(|(w, h)| format!("scale={w}:{h}:flags=fast_bilinear,")).unwrap_or_default();
     // Кодер Windows (h264_mf) кадры с видеокарты не берёт — для него обычный путь
-    let src = if src == Source::DdagrabGpu && !gpu_encoder(encoder) { Source::Ddagrab } else { src };
+    let src = if matches!(src, Source::DdagrabGpu | Source::DdagrabGpuNative) && !gpu_encoder(encoder) { Source::Ddagrab } else { src };
     let vf = match src {
-        Source::DdagrabGpu => {
+        Source::DdagrabGpu | Source::DdagrabGpuNative => {
             a.extend(["-f", "lavfi", "-i"].map(String::from));
             a.push(format!("ddagrab=output_idx={monitor}:framerate={}:draw_mouse=0", s.fps));
-            let scale = target_size(&s.res).filter(|t| *t != size).map(|(w, h)| format!("scale_d3d11=width={w}:height={h},")).unwrap_or_default();
+            let scale = if src == Source::DdagrabGpuNative { String::new() } else {
+                target_size(&s.res).filter(|t| *t != size).map(|(w, h)| format!("scale_d3d11=width={w}:height={h},")).unwrap_or_default()
+            };
             if encoder == "h264_qsv" {
                 format!("[0:v]{scale}hwmap=derive_device=qsv,format=qsv[v]")
             } else {
@@ -606,6 +611,9 @@ mod tests {
         assert!(!j.contains("hwdownload"), "{j}");
         let j = capture_args(Source::DdagrabGpu, "h264_amf", &s, 0, (0, 0), (2560, 1440), "d", 0, 1).join(" ");
         assert!(j.contains("[0:v]scale_d3d11=width=1920:height=1080,null[v]"), "{j}");
+        // Запасной шаг: размер монитора, без уменьшения, кадр всё равно не покидает видеокарту
+        let j = capture_args(Source::DdagrabGpuNative, "h264_nvenc", &s, 0, (0, 0), (2560, 1440), "d", 0, 1).join(" ");
+        assert!(j.contains("[0:v]null[v]") && !j.contains("scale") && !j.contains("hwdownload"), "{j}");
         let j = capture_args(Source::DdagrabGpu, "h264_qsv", &s, 0, (0, 0), (1920, 1080), "d", 0, 1).join(" ");
         assert!(j.contains("[0:v]hwmap=derive_device=qsv,format=qsv[v]"), "{j}");
         // Кодер Windows — обычный путь через память

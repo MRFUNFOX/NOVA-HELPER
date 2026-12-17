@@ -349,6 +349,8 @@ fn spawn(app: &AppHandle, g: &mut Inner, mon: (u32, (i32, i32), (u32, u32))) -> 
     // Для разбора проблем: раз в 2 секунды ffmpeg пишет, сколько кадров повторил и выбросил (progress.txt)
     let progress = dir.join("progress.txt").display().to_string();
     args.splice(0..0, ["-progress".to_string(), progress, "-stats_period".into(), "2".into()]);
+    // Прошлый лог не затираем: если запуск упал и мы перешли на запасной способ, причина останется в ffmpeg-prev.log
+    let _ = fs::rename(dir.join("ffmpeg.log"), dir.join("ffmpeg-prev.log"));
     let mut log = fs::File::create(dir.join("ffmpeg.log")).map_err(|e| e.to_string())?;
     {
         use std::io::Write;
@@ -523,6 +525,10 @@ fn tick(app: &AppHandle) {
             }
         }
         if g.fails >= 2 && g.source == Source::DdagrabGpu {
+            // Захват с уменьшением на видеокарте не идёт — пробуем без уменьшения (в размере монитора), кадр всё так же не покидает видеокарту
+            g.source = Source::DdagrabGpuNative;
+            g.fails = 0;
+        } else if g.fails >= 2 && g.source == Source::DdagrabGpuNative {
             // Захват прямо в кодер видеокарты не идёт — через память компьютера
             g.source = Source::Ddagrab;
             g.fails = 0;
