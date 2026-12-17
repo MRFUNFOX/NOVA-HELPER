@@ -163,3 +163,29 @@ describe('сленг игроков', () => {
     expect(aboutGov('меня убили в зелёной зоне')).toBe(false);
   });
 });
+
+import { stockOf, stockDelta, val } from '../src/lib/calc';
+describe('склад профиля', () => {
+  const it0 = (k: Entry['k'], q: number, d?: 1 | -1, img = 'https://x/1.png', sum = k === 'mov' ? 0 : 100, t = 1): Entry =>
+    ({ id: `${k}${q}${t}`, at: t, k, cat: 'x', sum, it: { r: 'items/1', n: 'Аптечка', img, q, ...(d ? { d } : {}) } });
+  it('купил — прибавилось, продал — убавилось, без денег — по направлению', () => {
+    expect(stockDelta(it0('exp', 5))).toBe(5);
+    expect(stockDelta(it0('inc', 2))).toBe(-2);
+    expect(stockDelta(it0('mov', 3, 1))).toBe(3);
+    expect(stockDelta(it0('mov', 1, -1))).toBe(-1);
+  });
+  it('остатки по предмету и цвету отдельно, нулевые скрыты', () => {
+    const p = { id: 'p', name: 'p', start: 0, created: 0, entries: [
+      it0('exp', 5, undefined, 'https://x/1.png', 100, 1), it0('inc', 2, undefined, 'https://x/1.png', 100, 2),
+      it0('mov', 4, 1, 'https://x/2.png', 0, 3), it0('mov', 4, -1, 'https://x/2.png', 0, 4),
+    ] };
+    const s = stockOf(p);
+    expect(s).toHaveLength(1);
+    expect(s[0]!.q).toBe(3);
+  });
+  it('записи без денег не меняют баланс и проходят проверку', () => {
+    expect(val(it0('mov', 3, 1))).toBe(0);
+    const p = sanitize([{ id: 'p', name: 'p', start: 0, entries: [it0('mov', 3, 1), { id: 'z', at: 1, k: 'mov', cat: 'Нашёл', sum: 0 }] }]);
+    expect(p[0]!.entries).toHaveLength(1);
+  });
+});

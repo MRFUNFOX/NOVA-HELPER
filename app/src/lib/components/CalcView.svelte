@@ -10,8 +10,9 @@
   import { calc } from '../calc.svelte';
   import {
     CATS, MAX_PROFILES, balanceOf, daysAgo, goalOf, byCat, byDay, catOf, dateOfAgo, dayMonth, dayName, digits, groupDigits, hhmm, inPeriod,
-    money, perDay, recWord, short, signed, totals, val, weekdayFull, weekdayShort, type Kind, type Period, type Profile,
+    money, perDay, plural, recWord, short, signed, stockDelta, stockOf, totals, val, weekdayFull, weekdayShort, type Kind, type Period, type Profile, type StockItem,
   } from '../calc';
+  import { prices } from '../prices.svelte';
   import { used } from '../stats';
 
   let { page = false }: { page?: boolean } = $props();
@@ -28,7 +29,8 @@
 
   // ── Профиль ──
   let period = $state<Period>('week');
-  let tab = $state<'list' | 'cats' | 'chart'>('list');
+  let tab = $state<'list' | 'cats' | 'chart' | 'stock'>('list');
+  let addKind = $state<Kind>('inc');
   let sel = $state(0);
   const prof = $derived(calc.profile);
   const all = $derived(prof?.entries ?? []);
@@ -95,9 +97,26 @@
   const worst = $derived(withData.length ? withData.reduce((a, b) => (b.net < a.net ? b : a)) : null);
   const avg = $derived(per.reduce((a, p) => a + p.net, 0) / n);
 
+  // ── Склад: остатки предметов из записей; цена — лучшая у скупщика сейчас (если товар у него есть) ──
+  const stock = $derived(stockOf(prof));
+  const BUYER_ALIAS: Record<string, string> = { 'Шкура животного': 'Шкура' };
+  function buyerPrice(name: string): number {
+    const f = prices.file, n = BUYER_ALIAS[name] ?? name;
+    if (!f) return 0;
+    return Math.max(0, ...f.raw.map((r) => r[n]?.[1] ?? 0), f.products[n] ?? 0);
+  }
+  const stockWorth = $derived(stock.reduce((a, x) => a + (x.q > 0 ? x.q * buyerPrice(x.n) : 0), 0));
+  let fix = $state('');
+  let fixVal = $state('');
+  function openFix(x: StockItem) { fix = x.key; fixVal = String(Math.max(0, x.q)); }
+  function doFix(x: StockItem) {
+    const v = digits(fixVal);
+    if (v !== x.q) { calc.reconcile(x, v); app.notify(`Сверка: ${x.n} — теперь ${v} шт.`); }
+    fix = '';
+  }
   // ── Новая запись ──
   let adding = $state(false);
-  function openAdd() { adding = true; }
+  function openAdd(k: Kind = 'inc') { addKind = k; adding = true; }
   function delEntry(id: string) { calc.del(id); app.notify('Запись удалена'); }
 
   // ── Список профилей ──
@@ -246,12 +265,12 @@
         </div>
       {/if}
       </div>
-      <button class="add" onclick={openAdd}>{@render ico('M12 5v14M5 12h14', 16)}Добавить доход или расход</button>
+      <button class="add" onclick={() => openAdd()}>{@render ico('M12 5v14M5 12h14', 16)}Добавить доход или расход</button>
       <div class="tabs" role="tablist">
-        {#each [['list', 'Записи'], ['cats', 'По категориям'], ['chart', 'График']] as [id, label] (id)}
+        {#each [['list', 'Записи'], ['cats', 'По категориям'], ['chart', 'График'], ['stock', 'Склад']] as [id, label] (id)}
           <button class="tab" class:on={tab === id} role="tab" aria-selected={tab === id} onclick={() => (tab = id as typeof tab)}>{label}</button>
         {/each}
-        {#if app.pinsEnabled}
+        {#if app.pinsEnabled && tab !== 'stock'}
           {@const on = isPinnedCalc(tabPin)}
           {@const tip = (on ? 'Открепить: ' : 'Закрепить поверх игры: ') + PIN_NAME[tabPin].toLowerCase()}
           <button class="pinb tabpin" class:on aria-pressed={on} title={tip} aria-label={tip} onclick={() => togglePin(tabPin)}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v7" /></svg></button>
@@ -260,7 +279,37 @@
     </div>
 
     <div class="scroll">
-      {#if !list.length}
+      {#if tab === 'stock'}
+        <div class="shd">
+          <div class="grow"><b>{stock.length ? `${stock.length} ${plural(stock.length, 'предмет', 'предмета', 'предметов')} на складе` : 'Склад пуст'}</b>
+            <span>{stockWorth ? `У скупщика сейчас примерно ${money(stockWorth)}` : 'Считается сам по записям: купил — прибавилось, продал — убавилось'}</span></div>
+          <button class="sadd" onclick={() => openAdd('mov')}>{@render ico('M12 5v14M5 12h14', 15)}Без денег</button>
+        </div>
+        {#if !stock.length}
+          <div class="empty">Выберите предмет из каталога в записи — и он появится здесь.<br />Нашли или добыли что-то без денег — кнопка «Без денег».</div>
+        {:else}
+          <div class="sgrid">
+            {#each stock as x (x.key)}
+              {@const pr = buyerPrice(x.n)}
+              <div class="sit" class:bad={x.q < 0}>
+                {#if x.img && !missing[x.img]}<img src={x.img} alt="" loading="lazy" onerror={() => lost(x.img)} />{:else}<span class="noimg">{@render ico('M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8', 22)}</span>{/if}
+                <b class="sn">{x.n}</b>
+                {#if fix === x.key}
+                  <label class="fx"><small>Сколько в игре?</small>
+                    <!-- svelte-ignore a11y_autofocus -->
+                    <input type="text" inputmode="numeric" value={fixVal} oninput={(e) => (fixVal = String(digits((e.currentTarget as HTMLInputElement).value)))} onkeydown={(e) => { if (e.key === 'Enter') doFix(x); if (e.key === 'Escape') fix = ''; }} autofocus />
+                  </label>
+                  <div class="fxb"><button class="ok" onclick={() => doFix(x)}>Сохранить</button><button onclick={() => (fix = '')}>Отмена</button></div>
+                {:else}
+                  <span class="sq">{x.q} шт.</span>
+                  <small class="sp">{x.q < 0 ? 'Продано больше, чем записано — сверьте' : pr ? `≈ ${money(pr * x.q)} · ${money(pr)}/шт.` : ' '}</small>
+                  <button class="sfix" onclick={() => openFix(x)}>Сверить с игрой</button>
+                {/if}
+              </div>
+            {/each}
+          </div>
+        {/if}
+      {:else if !list.length}
         <div class="empty">{all.length ? 'За этот период записей нет.' : 'Записей пока нет. Заработали или потратили — нажмите «Добавить доход или расход», и баланс изменится.'}</div>
       {:else if tab === 'list'}
         {#each days as d (d.ago)}
@@ -280,7 +329,7 @@
               <div class="rec">
                 {#if e.it?.img && !missing[e.it.img]}<img class="ico pic" src={e.it.img} alt="" loading="lazy" onerror={() => lost(e.it?.img)} />{:else}<span class="ico" style={tint(c.color, '22')}>{@render ico(c.icon)}</span>{/if}
                 <span class="t"><b>{e.it ? `${e.it.n}${e.it.q > 1 ? ` × ${e.it.q}` : ''}` : e.note || e.cat}</b><span>{e.it || e.note ? e.cat + ' · ' : ''}{hhmm(e.at)}</span></span>
-                <span class="amt" style="color: {e.k === 'inc' ? GREEN : RED}">{e.k === 'inc' ? '+' : '−'}{money(e.sum)}</span>
+                {#if e.k === 'mov'}<span class="amt" style="color: #8fb0ff">{stockDelta(e) > 0 ? '+' : '−'}{e.it?.q ?? 0} шт.</span>{:else}<span class="amt" style="color: {e.k === 'inc' ? GREEN : RED}">{e.k === 'inc' ? '+' : '−'}{money(e.sum)}</span>{/if}
                 <button class="ib del" aria-label="Удалить запись" title="Удалить" onclick={() => delEntry(e.id)}>{@render ico('M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', 15)}</button>
               </div>
             {/each}
@@ -378,7 +427,7 @@
 
   <!-- Новая запись -->
   {#if adding && prof}
-    <div class="sheet"><CalcEntryForm {prof} onclose={() => (adding = false)} onsaved={() => (tab = 'list')} /></div>
+    <div class="sheet"><CalcEntryForm {prof} start={addKind} onclose={() => (adding = false)} onsaved={() => (tab = 'list')} /></div>
   {/if}
 
   <!-- Новый профиль: сначала баланс -->
@@ -502,6 +551,27 @@
   .ico.sm { width: 30px; height: 30px; border-radius: 9px; }
   .ico.pic { object-fit: contain; background: #202024; padding: 3px; }
   .amt { font-size: 15px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  /* Склад */
+  .shd { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+  .shd b { display: block; font-size: 15px; } .shd span { font-size: 12.5px; color: var(--text-muted); }
+  .sadd { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 0; border-radius: 99px; background: rgba(143, 176, 255, 0.16); color: #b8ccff; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+  .sadd:hover { background: rgba(143, 176, 255, 0.26); }
+  .sgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+  .sit { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 12px 10px 10px; border-radius: 20px; background: var(--surface); text-align: center; }
+  .sit.bad { box-shadow: inset 0 0 0 1.5px rgba(255, 138, 138, 0.6); }
+  .sit img, .sit .noimg { width: 64px; height: 64px; object-fit: contain; display: grid; place-items: center; color: var(--text-muted); }
+  .sn { font-size: 13px; line-height: 1.25; min-height: 2.5em; display: flex; align-items: center; }
+  .sq { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .sit.bad .sq { color: var(--r); }
+  .sp { font-size: 11px; color: var(--text-muted); min-height: 1.3em; }
+  .sfix { margin-top: 4px; height: 28px; padding: 0 12px; border: 0; border-radius: 99px; background: var(--surface-2); color: var(--text-dim); font-size: 11.5px; font-weight: 700; cursor: pointer; }
+  .sfix:hover { color: var(--text); }
+  .fx { display: flex; flex-direction: column; align-items: center; gap: 4px; } .fx small { font-size: 11px; color: var(--text-muted); }
+  .fx input { width: 90px; height: 34px; border-radius: 99px; border: 1px solid var(--accent); background: transparent; color: var(--text); text-align: center; font: inherit; font-size: 16px; font-weight: 800; outline: none; }
+  .fxb { display: flex; gap: 4px; margin-top: 4px; }
+  .fxb button { height: 28px; padding: 0 10px; border: 0; border-radius: 99px; background: var(--surface-2); color: var(--text-dim); font-size: 11.5px; font-weight: 700; cursor: pointer; }
+  .fxb .ok { background: var(--accent); color: var(--on-accent); }
 
   /* По категориям */
   .sect { font-size: 12px; font-weight: 800; color: var(--text-dim); padding: 16px 2px 8px; display: flex; justify-content: space-between; }

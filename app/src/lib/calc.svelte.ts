@@ -1,6 +1,6 @@
 // Калькулятор прибыли: профили и записи игрока. Хранятся на компьютере (localStorage),
 // общие для большого окна и меню в игре — второе окно подхватывает изменения само.
-import { MAX_PROFILES, sanitize, type Entry, type Goal, type Kind, type Profile } from './calc';
+import { MAX_PROFILES, sanitize, type Entry, type Goal, type Kind, type Profile, type StockItem } from './calc';
 
 const KEY = 'nova.calc';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -68,12 +68,21 @@ class Calc {
   }
 
   /** Запись в открытый профиль или в указанный (быстрая запись у закреплённого итога) */
-  add(e: { at: number; k: Kind; cat: string; sum: number; note?: string }, profId?: string) {
+  add(e: { at: number; k: Kind; cat: string; sum: number; note?: string; it?: Entry['it'] }, profId?: string) {
     const p = profId ? this.profiles.find((x) => x.id === profId) : this.profile;
-    if (!p || !(e.sum > 0)) return;
-    const entry: Entry = { id: uid(), at: e.at, k: e.k, cat: e.cat, sum: Math.round(e.sum), ...(e.note?.trim() ? { note: e.note.trim().slice(0, 80) } : {}) };
+    // С деньгами — сумма больше нуля; без денег — только с предметом
+    if (!p || (e.k === 'mov' ? !e.it : !(e.sum > 0))) return;
+    const it = e.it && e.it.q > 0 ? { r: e.it.r, n: e.it.n, q: Math.round(e.it.q), ...(e.it.img ? { img: e.it.img } : {}), ...(e.it.d ? { d: e.it.d } : {}) } : undefined;
+    const entry: Entry = { id: uid(), at: e.at, k: e.k, cat: e.cat, sum: e.k === 'mov' ? 0 : Math.round(e.sum), ...(e.note?.trim() ? { note: e.note.trim().slice(0, 80) } : {}), ...(it ? { it } : {}) };
     this.profiles = this.profiles.map((x) => (x.id === p.id ? { ...x, entries: [entry, ...x.entries] } : x));
     this.save();
+  }
+
+  /** Сверка с игрой: запись «без денег» на разницу между складом и тем, что у игрока на самом деле */
+  reconcile(x: StockItem, actual: number) {
+    const diff = Math.round(actual) - x.q;
+    if (!diff) return;
+    this.add({ at: Date.now(), k: 'mov', cat: 'Сверка', sum: 0, it: { r: x.r, n: x.n, ...(x.img ? { img: x.img } : {}), q: Math.abs(diff), d: diff > 0 ? 1 : -1 } });
   }
 
   del(entryId: string) {
