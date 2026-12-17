@@ -10,6 +10,8 @@
   import CalcPin from './lib/components/CalcPin.svelte';
   import Stars from './lib/components/Stars.svelte';
   import { realTime } from './lib/lawmarks';
+  import { catalog, itemImage, lost, missing } from './lib/catalog.svelte';
+  void catalog.load();
   import { fmtPrice, minutesLeft, timeLabel } from './lib/prices';
   import Icon from './lib/components/Icon.svelte';
 
@@ -315,7 +317,7 @@
       {#if p.kind === 'buyer' && p.buyer}
         {@const b = p.buyer}
         <div class="h buy">
-          <span class="badge">{b.item}</span>
+          <span class="badge">{#if itemImage(b.item) && !missing[itemImage(b.item)]}<img class="pic" src={itemImage(b.item)} alt="" onerror={() => lost(itemImage(b.item))} />{/if}{b.item}</span>
           <span class="doc">{#if b.group === 'raw'}{timeLabel(b.time)} · {/if}{left(p) > 0 ? `↻ ${left(p)} мин` : '↻ скоро'}</span>
         </div>
         <div class="cells" class:one={b.group === 'products'}>
@@ -448,6 +450,7 @@
   .pun { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 0.5em; }
   .pun span { padding: 2px 8px; border-radius: 5px; background: rgba(255, 90, 95, 0.3); color: #ffc2c4; font-size: 0.86em; font-weight: 800; }
   .pun i { font-style: normal; font-weight: 600; color: rgba(255, 220, 222, 0.75); }
+  .badge .pic { width: 1.5em; height: 1.5em; object-fit: contain; margin: -0.3em 0.35em -0.3em -0.2em; vertical-align: middle; }
   .jur { flex-shrink: 0; padding: 1px 6px; border-radius: 5px; background: rgba(143, 176, 255, 0.22); color: #b8ccff; font-weight: 700; font-size: 0.78em; }
   .jur[data-j='Региональная'] { background: rgba(111, 220, 154, 0.2); color: #9ce8bb; }
   .jur[data-j='Финансовая'] { background: rgba(255, 195, 0, 0.2); color: var(--accent-soft); }

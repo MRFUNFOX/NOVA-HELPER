@@ -65,6 +65,22 @@ class Catalog {
 
 export const catalog = new Catalog();
 
+/** У скупщика товар называется иначе, чем в справочнике */
+const ITEM_ALIAS: Record<string, string> = { Шкура: 'Шкура животного' };
+const itemImgCache = new Map<string, string>();
+/** Картинка предмета из справочника вики по названию (для Скупщиков); '' — нет такой */
+export function itemImage(name: string): string {
+  const d = catalog.data;
+  if (!d) return '';
+  const hit = itemImgCache.get(name);
+  if (hit !== undefined) return hit;
+  const want = norm(ITEM_ALIAS[name] ?? name);
+  const it = d.items.find((x) => norm(x.n) === want && x.img);
+  const url = it ? img(it.img) : '';
+  itemImgCache.set(name, url);
+  return url;
+}
+
 const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е');
 /** Поиск по названиям предметов, машин и записей каталогов — для общего поиска вики.
  *  Сначала названия, которые начинаются с запроса, потом остальные; одинаковая одежда — один раз */

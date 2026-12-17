@@ -7,6 +7,9 @@
   import { keys } from '../hotkey';
   import { prices } from '../prices.svelte';
   import { fmtPrice, minutesLeft, nextTime, timeLabel, type Group, type Row } from '../prices';
+  import { catalog, itemImage, lost, missing } from '../catalog.svelte';
+  // Картинки предметов — из справочника вики (он уже на компьютере)
+  void catalog.load();
 
   let tab = $state<Group>('raw');
   let legend = $state(false);
@@ -138,7 +141,7 @@
       {#each rows as r (r.item)}
         {@const on = prices.pinned.has(r.item)}
         <div class="row" class:on>
-          <span class="name">{r.item}</span>
+          <span class="name">{#if itemImage(r.item) && !missing[itemImage(r.item)]}<img class="pic" src={itemImage(r.item)} alt="" loading="lazy" onerror={() => lost(itemImage(r.item))} />{:else}<span class="pic none"></span>{/if}{r.item}</span>
           <span class="cells">
             {#each r.cells as c (c.n)}
               <span class="cell" class:best={c.best && !c.goal && !c.rare} class:rare={c.rare && !c.goal} class:goal={c.goal}
@@ -249,7 +252,9 @@
   .row { min-height: 40px; padding: 0 6px 0 12px; border-radius: var(--radius-sm); }
   .row:hover { background: var(--surface-2); }
   .row.on { background: var(--surface-2); }
-  .name { font-size: var(--fs-sm); font-weight: 700; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .name { font-size: var(--fs-sm); font-weight: 700; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 10px; }
+  .pic { width: 30px; height: 30px; flex-shrink: 0; object-fit: contain; border-radius: 8px; background: rgba(255, 255, 255, 0.04); }
+  .pic.none { display: inline-block; }
   .row.on .name { color: var(--text); }
   .cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .products .cells { grid-template-columns: 1fr; }
