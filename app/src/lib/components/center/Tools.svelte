@@ -43,7 +43,7 @@
   {/if}
 </header>
 
-<div class="panel" class:c-card={kind !== 'wiki'} class:flat={kind === 'wiki'} class:wide={kind === 'rules' || kind === 'laws' || kind === 'wiki'}>
+<div class="panel" class:c-card={kind !== 'wiki' && kind !== 'earn'} class:flat={kind === 'wiki' || kind === 'earn'} class:wide={kind === 'rules' || kind === 'laws' || kind === 'wiki'}>
   {#if kind === 'rules'}<GameDocs section="project" />
   {:else if kind === 'laws'}<GameDocs section="laws" />
   {:else if kind === 'wiki'}<WikiView bind:id={wikiId} />
@@ -60,6 +60,45 @@
   .panel.flat { margin: 0 40px; background: transparent; border: 0; border-radius: 0; }
   .panel.flat :global(.bar) { padding-top: 0; }
   .panel.flat :global(.nw) { --w-card: var(--c-card); --w-muted: var(--c-card2); }
+  /* Заработок в Центре — плашки как на главной вики: тёмные карточки с большим радиусом, без рамок */
+  .panel.flat :global(.calc) { width: 100%; max-width: 1000px; margin: 0 auto; }
+  .panel.flat :global(.calc .top) { padding: 0 16px; }
+  .panel.flat :global(.calc .scroll) { padding: 0 16px 24px; }
+  .panel.flat :global(.calc .hero) { padding: 20px 22px; border-radius: 24px; background: var(--c-card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Ccircle cx='2' cy='2' r='1' fill='%23ffffff' fill-opacity='.05'/%3E%3C/svg%3E"); }
+  .panel.flat :global(.calc .hero .seg), .panel.flat :global(.calc .hero .bal) { background: var(--c-card2); }
+  .panel.flat :global(.calc .hero .pbtn) { border: 0; border-radius: 99px; background: var(--c-card2); padding-right: 14px; }
+  .panel.flat :global(.calc .hero .av) { border-radius: 99px; }
+  .panel.flat :global(.calc .hero .seg) { border-radius: 99px; }
+  .panel.flat :global(.calc .hero .chip) { border-radius: 99px; }
+  .panel.flat :global(.calc .hero .chip.on) { background: #fff; color: #111; }
+  .panel.flat :global(.calc .hero .bal) { border-radius: 14px; }
+  .panel.flat :global(.calc .add) { height: 52px; border: 0; border-radius: 99px; background: var(--accent); color: var(--on-accent); }
+  .panel.flat :global(.calc .add:hover) { filter: brightness(1.08); background: var(--accent); }
+  .panel.flat :global(.calc .tabs) { gap: 6px; margin-top: 14px; border: 0; }
+  .panel.flat :global(.calc .tab) { flex: none; height: 34px; padding: 0 16px; border: 0; border-radius: 99px; background: var(--c-card); }
+  .panel.flat :global(.calc .tab.on) { background: #fff; color: #111; }
+  .panel.flat :global(.calc .dcard), .panel.flat :global(.calc .chart) { border: 0; border-radius: 20px; background: var(--c-card); }
+  .panel.flat :global(.calc .dhead), .panel.flat :global(.calc .rec + .rec) { border-color: var(--c-line); }
+  .panel.flat :global(.calc .rec:hover) { background: var(--c-card2); }
+  .panel.flat :global(.calc .ico.pic) { background: var(--c-card2); border-radius: 14px; }
+  .panel.flat :global(.calc .ico) { border-radius: 14px; }
+  /* Новая запись — это та же страница, а не окно поверх: фон страницы, поля плашками */
+  .panel.flat :global(.calc .sheet) { background: var(--c-bg); }
+  .panel.flat :global(.calc .sheet .shead) { padding: 0 16px; }
+  .panel.flat :global(.calc .sheet .scroll) { padding: 10px 16px 14px; }
+  .panel.flat :global(.calc .sheet .foot) { padding: 12px 16px 18px; border: 0; }
+  .panel.flat :global(.calc .sheet .sw) { border-radius: 99px; background: var(--c-card); }
+  .panel.flat :global(.calc .sheet .sw button) { border-radius: 99px; }
+  .panel.flat :global(.calc .sheet :is(.mbox, .hints, .pk)) { border-radius: 20px; background: var(--c-card); border-color: transparent; }
+  .panel.flat :global(.calc .sheet .pk) { border-color: var(--accent); }
+  .panel.flat :global(.calc .sheet .txt) { height: 46px; border-radius: 99px; padding: 0 18px; background: var(--c-card); border-color: transparent; }
+  .panel.flat :global(.calc .sheet .txt:focus) { border-color: var(--accent); }
+  .panel.flat :global(.calc .sheet .catbtn) { border-radius: 99px; background: var(--c-card); }
+  .panel.flat :global(.calc .sheet .quick button), .panel.flat :global(.calc .sheet .recent button) { border: 0; border-radius: 99px; background: var(--c-card); }
+  .panel.flat :global(.calc .sheet .cat) { height: 72px; border: 0; border-radius: 20px; background: var(--c-card); }
+  .panel.flat :global(.calc .sheet .cat.on) { outline: 1.5px solid currentColor; }
+  .panel.flat :global(.calc .sheet .go), .panel.flat :global(.calc .sheet .ghost) { border-radius: 99px; }
+  .panel.flat :global(.calc .sheet .ghost) { border: 0; background: var(--c-card); }
   /* У вики заголовок маленький — место отдаём плиткам и статьям */
   :global(.ctr) .c-head.small { height: auto; padding-top: 18px; padding-bottom: 14px; }
   :global(.ctr) .c-head.small .c-h1 { font-size: 26px; }

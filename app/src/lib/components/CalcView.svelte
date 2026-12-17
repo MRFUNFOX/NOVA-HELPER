@@ -195,6 +195,7 @@
   {#if prof}
     <!-- Сводка профиля -->
     <div class="top">
+      <div class="hero">
       <div class="row">
         <button class="pbtn" onclick={() => calc.toList()} title="Все профили">
           <span class="av" style={tint(avColor(prof), '26')}>{prof.name.charAt(0).toUpperCase()}</span>
@@ -243,6 +244,7 @@
           </div>
         </div>
       {/if}
+      </div>
       <button class="add" onclick={openAdd}>{@render ico('M12 5v14M5 12h14', 16)}Добавить доход или расход</button>
       <div class="tabs" role="tablist">
         {#each [['list', 'Записи'], ['cats', 'По категориям'], ['chart', 'График']] as [id, label] (id)}
