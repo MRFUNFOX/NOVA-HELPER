@@ -445,8 +445,7 @@
   .pin.sel { outline: 2px solid var(--accent); z-index: 3; }
   .pin.locked { outline-color: rgba(255, 255, 255, 0.2); }
   .h { display: flex; align-items: center; gap: 7px; margin-bottom: 0.4em; min-width: 0; }
-  /* Вид как у вики: узор треугольниками из правого верхнего угла, метки-«таблетки» */
-  .pin::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; background: url('./assets/wiki-tri.svg') right top / 30px 26px repeat; opacity: 0.07; -webkit-mask-image: linear-gradient(225deg, #000 0%, rgb(0 0 0 / 0.5) 25%, transparent 55%); mask-image: linear-gradient(225deg, #000 0%, rgb(0 0 0 / 0.5) 25%, transparent 55%); }
+  /* Вид как у вики: метки-«таблетки» (узор на окнах поверх игры владелец убрал 17.12.2026) */
   .badge { flex-shrink: 0; padding: 1px 8px; border-radius: 999px; background: rgba(255, 195, 0, 0.25); color: var(--accent-soft); font-weight: 800; font-size: 0.86em; }
   .doc { min-width: 0; font-size: 0.82em; color: rgba(255, 255, 255, 0.65); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .text { margin: 0; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
