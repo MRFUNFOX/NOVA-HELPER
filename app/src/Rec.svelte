@@ -47,13 +47,16 @@
       backend.on('rec-install', (p) => { const [d, t] = p as [number, number]; progress = t ? d / t : 0; }),
     ];
     const tick = setInterval(() => (now = Date.now()), 500);
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+    const back = () => {
+      if (capturing !== null) return; // идёт запись сочетания — Esc отменяет её
       if (view === 'keys') view = 'set';
       else if (view !== 'main') view = 'main';
       else void backend.recAction('hide');
     };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && back();
     window.addEventListener('keydown', esc);
+    // Esc из Windows (панель открыта поверх игры)
+    offs.push(backend.on('rec-esc', back));
     return () => {
       window.removeEventListener('resize', fit);
       window.removeEventListener('keydown', esc);

@@ -945,6 +945,14 @@ pub fn toggle_panel(app: &AppHandle) {
     crate::pins::raise_window(&w);
     let _ = w.set_focus();
     let _ = w.emit("rec-panel-shown", ());
+    // Esc закрывает панель (или возвращает на шаг назад), даже если окно игры перехватило фокус
+    let _ = crate::hotkeys::bind(app, "rec_esc", "Escape", |app, pressed| {
+        if pressed {
+            if let Some(w) = app.get_webview_window(PANEL) {
+                let _ = w.emit("rec-esc", ());
+            }
+        }
+    });
     changed(app);
 }
 
@@ -953,6 +961,7 @@ pub fn hide_panel(app: &AppHandle) {
     if !w.is_visible().unwrap_or(false) {
         return;
     }
+    crate::hotkeys::unbind(app, "rec_esc");
     crate::pins::hide_window(&w);
     crate::gamemenu::win::activate(PREVIOUS.swap(0, Ordering::Relaxed));
     crate::pins::raise_overlays_soon(app);
