@@ -452,7 +452,9 @@
   .pun { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 0.5em; }
   .pun span { padding: 2px 9px; border-radius: 999px; background: rgba(255, 90, 95, 0.3); color: #ffc2c4; font-size: 0.86em; font-weight: 800; }
   .pun i { font-style: normal; font-weight: 600; color: rgba(255, 220, 222, 0.75); }
-  .badge .pic { width: 1.5em; height: 1.5em; object-fit: contain; margin: -0.3em 0.35em -0.3em -0.2em; vertical-align: middle; }
+  /* Картинка товара — целиком внутри метки и по центру строки (раньше вылезала за края и обрезалась) */
+  .badge:has(.pic) { display: inline-flex; align-items: center; gap: 0.35em; padding-left: 3px; }
+  .badge .pic { width: 1.35em; height: 1.35em; flex-shrink: 0; object-fit: contain; border-radius: 50%; background: rgba(0, 0, 0, 0.25); padding: 1px; box-sizing: border-box; }
   .jur { flex-shrink: 0; padding: 1px 8px; border-radius: 999px; background: rgba(143, 176, 255, 0.22); color: #b8ccff; font-weight: 700; font-size: 0.78em; }
   .jur[data-j='Региональная'] { background: rgba(111, 220, 154, 0.2); color: #9ce8bb; }
   .jur[data-j='Финансовая'] { background: rgba(255, 195, 0, 0.2); color: var(--accent-soft); }
