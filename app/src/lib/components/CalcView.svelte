@@ -219,7 +219,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="calc" class:page class:adding={adding || linking} onkeydown={onKey}>
   {#if page}
-    <div class="ptitle"><h1>Учёт</h1><span class="xb" title="Функция в разработке: может меняться">Экспериментально</span></div>
+    <div class="ptitle"><h1>Учёт</h1></div>
   {/if}
 
   {#if prof}
@@ -519,7 +519,6 @@
   .calc.page { height: calc(100vh - var(--topbar)); max-width: 680px; padding: 18px 24px 0; box-sizing: border-box; }
   .ptitle { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
   .ptitle h1 { margin: 0; font-size: var(--fs-xl); font-weight: 800; }
-  .xb { padding: 3px 7px; border-radius: 6px; font-size: 11px; font-weight: 800; background: var(--accent); color: var(--on-accent); white-space: nowrap; }
   .grow { flex: 1; min-width: 0; }
   .g { color: var(--g); } .r { color: var(--r); }
   button { font-family: inherit; }

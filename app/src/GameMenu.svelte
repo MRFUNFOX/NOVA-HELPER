@@ -233,7 +233,7 @@
       {#if quick}<CalcQuick prof={quick.prof} x={quick.x} y={quick.y} h={quick.h} onclose={() => (quick = null)} />{/if}
     {/if}
     {#if isOpen('calc') && app.calcEnabled}
-      <GameWindow id="calc" title="Учёт" icon="calc" badge="Экспериментально"><CalcView /></GameWindow>
+      <GameWindow id="calc" title="Учёт" icon="calc"><CalcView /></GameWindow>
     {/if}
     {#if isOpen('ai')}
       <GameWindow id="ai" title="ИИ-помощник" icon="spark">
