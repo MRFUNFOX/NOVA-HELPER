@@ -27,12 +27,14 @@
     onpick(sel, sel.colors?.[color]);
   }
   const ok = (u: string | undefined) => !!u && !missing[u];
+  // Окно каталога выносим в корень страницы: в игре окно калькулятора обрезает всё, что шире него
+  function portal(node: HTMLElement) { document.body.appendChild(node); return { destroy: () => node.remove() }; }
 </script>
 
 <svelte:window onkeydown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onclose(); } }} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="back" onclick={onclose}>
+<div class="back" use:portal onclick={onclose}>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="box" role="dialog" aria-label="Каталог NOVA" tabindex="-1" onclick={(e) => e.stopPropagation()}>
     <div class="head"><b>Каталог NOVA</b><span class="chip">{counts}</span><span class="grow"></span>
@@ -72,7 +74,7 @@
 </div>
 
 <style>
-  .back { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.6); display: grid; place-items: center; padding: 20px; }
+  .back { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.6); display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 20px; }
   .box { width: min(860px, 100%); max-height: min(760px, 100%); display: flex; flex-direction: column; gap: 12px; background: #161618; border-radius: 22px; padding: 18px 20px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.7), 0 0 0 1px #2a2a2e; }
   .head { display: flex; align-items: center; gap: 10px; } .head b { font-size: 17px; }
   .grow { flex: 1; min-width: 0; }
@@ -80,7 +82,7 @@
   .chip.on { background: var(--accent); color: #1a1400; }
   .x { width: 34px; height: 34px; border: 0; border-radius: 50%; background: #232327; color: var(--text-dim); display: grid; place-items: center; cursor: pointer; }
   .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-  .search { height: 44px; border-radius: 12px; border: 1px solid var(--border-strong); background: #111214; color: var(--text); padding: 0 14px; font: inherit; font-size: 14px; }
+  .search { height: 44px; border-radius: 999px; padding: 0 18px; border: 1px solid var(--border-strong); background: #111214; color: var(--text); padding: 0 14px; font: inherit; font-size: 14px; }
   .search:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; overflow: auto; min-height: 0; flex: 1; padding: 2px; }
   .card { background: #111214; border: 0; border-radius: 16px; padding: 10px; color: var(--text); text-align: center; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; font: inherit; }

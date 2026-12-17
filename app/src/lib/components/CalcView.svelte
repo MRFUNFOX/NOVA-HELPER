@@ -1,4 +1,5 @@
 <script lang="ts">
+  import '../calc-look.css';
   import { lost, missing } from '../catalog.svelte';
   // Калькулятор прибыли: список профилей → профиль (сводка, записи, категории, график) → новая запись.
   // Утверждённый дизайн — прототип «Калькулятор прибыли» в Claude Design. Пока виден только в режиме разработчика.
@@ -187,7 +188,7 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="calc" class:page onkeydown={onKey}>
+<div class="calc" class:page class:adding onkeydown={onKey}>
   {#if page}
     <div class="ptitle"><h1>Калькулятор прибыли</h1><span class="xb" title="Функция в разработке: может меняться">Экспериментально</span></div>
   {/if}
@@ -561,6 +562,8 @@
   .limit { margin: 0; text-align: center; font-size: 12.5px; color: var(--text-muted); }
 
   /* Новая запись / новый профиль — на всё окно */
+  /* Пока открыта новая запись — сводку под ней не видно (окно в игре бывает полупрозрачным) */
+  .calc.adding > :not(.sheet) { visibility: hidden; }
   .sheet { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; background: #1b1c1f; }
   .page .sheet { left: 0; right: 0; }
   .shead { display: flex; align-items: center; gap: 6px; padding: 10px 10px 0 8px; flex-shrink: 0; }

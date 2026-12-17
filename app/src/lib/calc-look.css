@@ -1,0 +1,46 @@
+/* «Калькулятор / Учёт» в стиле вики — одинаково в Центре и в окне в игре (решение владельца 17.12.2026):
+ встроено в страницу, тёмные плашки с большим радиусом, кнопки-таблетки, узор треугольниками из угла в угол. */
+.ctr .panel.flat { --k0: var(--c-bg); --k1: var(--c-card); --k2: var(--c-card2); --k3: var(--c-line); }
+section.gw { --k0: var(--bg); --k1: var(--surface); --k2: var(--surface-2); --k3: var(--border); }
+/* Заработок в Центре — плашки как на главной вики: тёмные карточки с большим радиусом, без рамок */
+:is(.ctr .panel.flat, section.gw) .calc { width: 100%; max-width: 1000px; margin: 0 auto; }
+:is(.ctr .panel.flat, section.gw) .calc .top { padding: 0 16px; }
+:is(.ctr .panel.flat, section.gw) .calc .scroll { padding: 0 16px 24px; }
+/* Узор треугольниками, как на плитках вики: ровная сетка, тает из правого верхнего угла к левому нижнему */
+:is(.ctr .panel.flat, section.gw) .calc .hero { position: relative; isolation: isolate; padding: 20px 22px; border-radius: 24px; background: var(--k1); overflow: hidden; }
+:is(.ctr .panel.flat, section.gw) .calc :is(.hero, .dhead, .chart)::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: url('../assets/wiki-tri.svg') right top / 30px 26px repeat; opacity: 0.07; -webkit-mask-image: linear-gradient(225deg, #000 0%, rgb(0 0 0 / 0.5) 25%, transparent 55%); mask-image: linear-gradient(225deg, #000 0%, rgb(0 0 0 / 0.5) 25%, transparent 55%); }
+:is(.ctr .panel.flat, section.gw) .calc :is(.dhead, .chart) { position: relative; isolation: isolate; }
+:is(.ctr .panel.flat, section.gw) .calc .hero .seg, :is(.ctr .panel.flat, section.gw) .calc .hero .bal { background: var(--k2); }
+:is(.ctr .panel.flat, section.gw) .calc .hero .pbtn { border: 0; border-radius: 99px; background: var(--k2); padding-right: 14px; }
+:is(.ctr .panel.flat, section.gw) .calc .hero .av { border-radius: 99px; }
+:is(.ctr .panel.flat, section.gw) .calc .hero .seg { border-radius: 99px; }
+:is(.ctr .panel.flat, section.gw) .calc .hero .chip { border-radius: 99px; }
+:is(.ctr .panel.flat, section.gw) .calc .hero .chip.on { background: #fff; color: #111; }
+:is(.ctr .panel.flat, section.gw) .calc .hero .bal { border-radius: 14px; }
+:is(.ctr .panel.flat, section.gw) .calc .add { height: 52px; border: 0; border-radius: 99px; background: var(--accent); color: var(--on-accent); }
+:is(.ctr .panel.flat, section.gw) .calc .add:hover { filter: brightness(1.08); background: var(--accent); }
+:is(.ctr .panel.flat, section.gw) .calc .tabs { gap: 6px; margin-top: 14px; border: 0; }
+:is(.ctr .panel.flat, section.gw) .calc .tab { flex: none; height: 34px; padding: 0 16px; border: 0; border-radius: 99px; background: var(--k1); }
+:is(.ctr .panel.flat, section.gw) .calc .tab.on { background: #fff; color: #111; }
+:is(.ctr .panel.flat, section.gw) .calc .dcard, :is(.ctr .panel.flat, section.gw) .calc .chart { border: 0; border-radius: 20px; background: var(--k1); }
+:is(.ctr .panel.flat, section.gw) .calc .dhead, :is(.ctr .panel.flat, section.gw) .calc .rec + .rec { border-color: var(--k3); }
+:is(.ctr .panel.flat, section.gw) .calc .rec:hover { background: var(--k2); }
+:is(.ctr .panel.flat, section.gw) .calc .ico.pic { background: var(--k2); border-radius: 14px; }
+:is(.ctr .panel.flat, section.gw) .calc .ico { border-radius: 14px; }
+/* Новая запись — это та же страница, а не окно поверх: фон страницы, поля плашками */
+:is(.ctr .panel.flat, section.gw) .calc .sheet { background: transparent; }
+:is(.ctr .panel.flat, section.gw) .calc .sheet .shead { padding: 0 16px; }
+:is(.ctr .panel.flat, section.gw) .calc .sheet .scroll { padding: 10px 16px 14px; }
+:is(.ctr .panel.flat, section.gw) .calc .sheet .foot { padding: 12px 16px 18px; border: 0; }
+:is(.ctr .panel.flat, section.gw) .calc .sheet .sw { border-radius: 99px; background: var(--k1); }
+:is(.ctr .panel.flat, section.gw) .calc .sheet .sw button { border-radius: 99px; }
+:is(.ctr .panel.flat, section.gw) .calc .sheet :is(.mbox, .hints, .pk) { border-radius: 20px; background: var(--k1); border-color: transparent; }
+:is(.ctr .panel.flat, section.gw) .calc .sheet .pk { border-color: var(--accent); }
+:is(.ctr .panel.flat, section.gw) .calc .sheet .txt { height: 46px; border-radius: 99px; padding: 0 18px; background: var(--k1); border-color: transparent; }
+:is(.ctr .panel.flat, section.gw) .calc .sheet .txt:focus { border-color: var(--accent); }
+:is(.ctr .panel.flat, section.gw) .calc .sheet .catbtn { border-radius: 99px; background: var(--k1); }
+:is(.ctr .panel.flat, section.gw) .calc .sheet .quick button, :is(.ctr .panel.flat, section.gw) .calc .sheet .recent button { border: 0; border-radius: 99px; background: var(--k1); }
+:is(.ctr .panel.flat, section.gw) .calc .sheet .cat { height: 72px; border: 0; border-radius: 20px; background: var(--k1); }
+:is(.ctr .panel.flat, section.gw) .calc .sheet .cat.on { outline: 1.5px solid currentColor; }
+:is(.ctr .panel.flat, section.gw) .calc .sheet .go, :is(.ctr .panel.flat, section.gw) .calc .sheet .ghost { border-radius: 99px; }
+:is(.ctr .panel.flat, section.gw) .calc .sheet .ghost { border: 0; background: var(--k1); }
