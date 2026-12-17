@@ -13,6 +13,8 @@ export interface Entry {
   cat: string;
   sum: number;
   note?: string;
+  /** Скрытая запись: только правит склад («убрать молча»), в истории и итогах её не видно */
+  h?: true;
   /** Вещь из каталога вики: адрес, название, картинка выбранного цвета, количество */
   /** d — куда двигается предмет на складе: +1 пришёл, −1 ушёл. Нет — по виду записи (купил +1, продал −1) */
   it?: { r: string; n: string; img?: string; q: number; d?: 1 | -1 };
@@ -86,6 +88,8 @@ export const catOf = (k: Kind, name: string): Cat => CATS[k].find((c) => c.name 
 export const val = (e: Entry) => (e.k === 'inc' ? e.sum : e.k === 'exp' ? -e.sum : 0);
 
 /** Сколько штук запись добавляет на склад (минус — убирает) */
+/** Записи, которые видно в истории (без скрытых правок склада) */
+export const shown = (es: Entry[]) => es.filter((e) => !e.h);
 export function stockDelta(e: Entry): number {
   if (!e.it) return 0;
   const d = e.it.d ?? (e.k === 'exp' ? 1 : e.k === 'inc' ? -1 : 0);
@@ -222,6 +226,7 @@ export function sanitize(raw: unknown): Profile[] {
       // Битая вещь — запись остаётся, вещь убираем
       const it = ok ? (x.it as Record<string, unknown> | undefined) : undefined;
       if (it && !(typeof it.r === 'string' && typeof it.n === 'string' && typeof it.q === 'number' && it.q > 0 && (it.img === undefined || (typeof it.img === 'string' && it.img.startsWith('https://'))) && (it.d === undefined || it.d === 1 || it.d === -1))) delete x.it;
+      if (x.h !== undefined && x.h !== true) delete x.h;
       // Запись «без денег» без предмета смысла не имеет
       return ok && (x.k !== 'mov' || !!x.it);
     });

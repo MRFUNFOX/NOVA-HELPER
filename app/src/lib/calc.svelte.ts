@@ -96,6 +96,15 @@ class Calc {
     this.save();
   }
 
+  /** Убрать предмет со склада молча: скрытая запись на весь остаток, в истории её нет */
+  dropStock(x: StockItem) {
+    const p = this.profile;
+    if (!p || x.q <= 0) return;
+    const e: Entry = { id: uid(), at: Date.now(), k: 'mov', cat: 'Сверка', sum: 0, h: true, it: { r: x.r, n: x.n, ...(x.img ? { img: x.img } : {}), q: x.q, d: -1 } };
+    this.profiles = this.profiles.map((y) => (y.id === p.id ? { ...y, entries: [e, ...y.entries] } : y));
+    this.save();
+  }
+
   del(entryId: string) {
     const p = this.profile;
     if (!p) return;

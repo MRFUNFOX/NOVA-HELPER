@@ -12,7 +12,7 @@
   import { calc } from '../calc.svelte';
   import {
     CATS, MAX_PROFILES, balanceOf, daysAgo, goalOf, byCat, byDay, catOf, dateOfAgo, dayMonth, dayName, digits, groupDigits, hhmm, inPeriod,
-    money, perDay, plural, recWord, short, signed, stockDelta, stockOf, totals, val, weekdayFull, weekdayShort, type Kind, type Period, type Profile, type StockItem,
+    money, perDay, plural, shown, recWord, short, signed, stockDelta, stockOf, totals, val, weekdayFull, weekdayShort, type Kind, type Period, type Profile, type StockItem,
   } from '../calc';
   import { prices } from '../prices.svelte';
   import { used } from '../stats';
@@ -35,7 +35,7 @@
   let addKind = $state<Kind>('inc');
   let sel = $state(0);
   const prof = $derived(calc.profile);
-  const all = $derived(prof?.entries ?? []);
+  const all = $derived(shown(prof?.entries ?? []));
   const list = $derived(inPeriod(all, period, now));
   const sum = $derived(totals(list));
   const days = $derived(byDay(list, now));
@@ -110,7 +110,9 @@
   const stockWorth = $derived(stock.reduce((a, x) => a + (x.q > 0 ? x.q * buyerPrice(x.n) : 0), 0));
   let fix = $state('');
   let fixVal = $state('');
-  function openFix(x: StockItem) { fix = x.key; fixVal = String(Math.max(0, x.q)); }
+  function openFix(x: StockItem) { fix = x.key; fixVal = String(Math.max(0, x.q)); drop = ''; }
+  let drop = $state('');
+  function doDrop(x: StockItem) { calc.dropStock(x); drop = ''; app.notify(`«${x.n}» — убрано со склада`); }
   function doFix(x: StockItem) {
     const v = digits(fixVal);
     if (v !== x.q) { calc.reconcile(x, v); app.notify(`Сверка: ${x.n} — теперь ${v} шт.`); }
@@ -323,7 +325,11 @@
                     <input type="text" inputmode="numeric" value={fixVal} oninput={(e) => (fixVal = String(digits((e.currentTarget as HTMLInputElement).value)))} onkeydown={(e) => { if (e.key === 'Enter') doFix(x); if (e.key === 'Escape') fix = ''; }} autofocus />
                   </label>
                   <div class="fxb"><button class="ok" onclick={() => doFix(x)}>Сохранить</button><button onclick={() => (fix = '')}>Отмена</button></div>
+                {:else if drop === x.key}
+                  <small class="sp">Убрать со склада? В записях ничего не появится.</small>
+                  <div class="fxb"><button class="ok red" onclick={() => doDrop(x)}>Убрать</button><button onclick={() => (drop = '')}>Отмена</button></div>
                 {:else}
+                  <button class="sx" title="Убрать со склада (без записи)" aria-label="Убрать {x.n} со склада" onclick={() => { drop = x.key; fix = ''; }}>{@render ico('M6 6l12 12M18 6L6 18', 13)}</button>
                   <span class="sq">{x.q} шт.</span>
                   <small class="sp">{x.q < 0 ? 'Продано больше, чем записано — сверьте' : pr ? `≈ ${money(pr * x.q)} · ${money(pr)}/шт.` : ' '}</small>
                   <button class="sfix" onclick={() => openFix(x)}>Сверить с игрой</button>
@@ -592,7 +598,7 @@
   .sadd { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 0; border-radius: 99px; background: rgba(143, 176, 255, 0.16); color: #b8ccff; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; }
   .sadd:hover { background: rgba(143, 176, 255, 0.26); }
   .sgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
-  .sit { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 12px 10px 10px; border-radius: 20px; background: var(--surface); text-align: center; }
+  .sit { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 12px 10px 10px; border-radius: 20px; background: var(--surface); text-align: center; }
   .sit.bad { box-shadow: inset 0 0 0 1.5px rgba(255, 138, 138, 0.6); }
   .sit img, .sit .noimg { width: 64px; height: 64px; object-fit: contain; display: grid; place-items: center; color: var(--text-muted); }
   .sn { font-size: 13px; line-height: 1.25; min-height: 2.5em; display: flex; align-items: center; }
@@ -606,6 +612,10 @@
   .fxb { display: flex; gap: 4px; margin-top: 4px; }
   .fxb button { height: 28px; padding: 0 10px; border: 0; border-radius: 99px; background: var(--surface-2); color: var(--text-dim); font-size: 11.5px; font-weight: 700; cursor: pointer; }
   .fxb .ok { background: var(--accent); color: var(--on-accent); }
+  .fxb .ok.red { background: #ff8a8a; color: #2b0d0d; }
+  .sx { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border: 0; border-radius: 50%; display: grid; place-items: center; background: transparent; color: var(--text-muted); cursor: pointer; opacity: 0; transition: opacity 0.15s; }
+  .sit:hover .sx, .sx:focus-visible { opacity: 1; }
+  .sx:hover { background: var(--surface-2); color: var(--text); }
 
   /* По категориям */
   .sect { font-size: 12px; font-weight: 800; color: var(--text-dim); padding: 16px 2px 8px; display: flex; justify-content: space-between; }

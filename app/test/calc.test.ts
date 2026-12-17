@@ -164,7 +164,7 @@ describe('сленг игроков', () => {
   });
 });
 
-import { stockOf, stockDelta, val } from '../src/lib/calc';
+import { shown, stockOf, stockDelta, val } from '../src/lib/calc';
 describe('склад профиля', () => {
   const it0 = (k: Entry['k'], q: number, d?: 1 | -1, img = 'https://x/1.png', sum = k === 'mov' ? 0 : 100, t = 1): Entry =>
     ({ id: `${k}${q}${t}`, at: t, k, cat: 'x', sum, it: { r: 'items/1', n: 'Аптечка', img, q, ...(d ? { d } : {}) } });
@@ -194,5 +194,14 @@ describe('склад не уходит в минус', () => {
     const mk = (id: string, at: number, k: 'inc' | 'exp', q: number): Entry => ({ id, at, k, cat: 'x', sum: 1, it: { r: 'items/1', n: 'Медь', q } });
     expect(stockOf({ id: 'p', name: 'p', start: 0, created: 0, entries: [mk('a', 1, 'inc', 50)] })).toHaveLength(0);
     expect(stockOf({ id: 'p', name: 'p', start: 0, created: 0, entries: [mk('a', 1, 'inc', 50), mk('b', 2, 'exp', 7)] })[0]!.q).toBe(7);
+  });
+});
+describe('убрать со склада молча', () => {
+  it('скрытая запись обнуляет предмет и не видна в истории', () => {
+    const buy: Entry = { id: 'a', at: 1, k: 'exp', cat: 'Покупка', sum: 100, it: { r: 'items/1', n: 'Аптечка', q: 5 } };
+    const hid: Entry = { id: 'b', at: 2, k: 'mov', cat: 'Сверка', sum: 0, h: true, it: { r: 'items/1', n: 'Аптечка', q: 5, d: -1 } };
+    const p = sanitize([{ id: 'p', name: 'p', start: 0, entries: [buy, hid] }])[0]!;
+    expect(stockOf(p)).toHaveLength(0);
+    expect(shown(p.entries).map((e) => e.id)).toEqual(['a']);
   });
 });

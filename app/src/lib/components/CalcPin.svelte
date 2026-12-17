@@ -2,7 +2,7 @@
   // Окно калькулятора поверх игры: итог, последние записи, график или категории одного профиля.
   // Данные берёт само из калькулятора (общее хранилище программы) — обновляется, как только игрок что-то записал.
   import { calc } from '../calc.svelte';
-  import { byCat, catOf, dateOfAgo, daysAgo, dayName, goalOf, hhmm, inPeriod, money, perDay, signed, totals, weekdayShort, type Period } from '../calc';
+  import { byCat, catOf, dateOfAgo, daysAgo, dayName, goalOf, hhmm, inPeriod, money, shown, perDay, signed, totals, weekdayShort, type Period } from '../calc';
   import type { CalcPinData } from '../pins';
 
   let { d }: { d: CalcPinData } = $props();
@@ -16,15 +16,15 @@
   const GREEN = '#6fdc9a', RED = '#ff8a8a';
 
   const prof = $derived(calc.profiles.find((p) => p.id === d.prof));
-  const list = $derived(prof ? inPeriod(prof.entries, d.period, now) : []);
+  const list = $derived(prof ? inPeriod(shown(prof.entries), d.period, now) : []);
   const sum = $derived(totals(list));
   const goal = $derived(goalOf(prof));
-  const recent = $derived(prof ? [...prof.entries].sort((a, b) => b.at - a.at).slice(0, 5) : []);
+  const recent = $derived(prof ? [...shown(prof.entries)].sort((a, b) => b.at - a.at).slice(0, 5) : []);
   const cats = $derived([...byCat(list, 'inc').slice(0, 3).map((c) => ({ ...c, k: 'inc' as const })), ...byCat(list, 'exp').slice(0, 3).map((c) => ({ ...c, k: 'exp' as const }))]);
   const catTop = $derived(Math.max(1, ...cats.map((c) => c.sum)));
   // График: неделя — 7 дней, месяц и всё время — 14 (в маленьком окне 30 столбиков не читаются)
   const n = $derived(d.period === 'week' || d.period === 'day' ? 7 : 14);
-  const per = $derived(prof ? perDay(prof.entries, n, now) : []);
+  const per = $derived(prof ? perDay(shown(prof.entries), n, now) : []);
   const H = 70;
   const maxP = $derived(Math.max(1, ...per.map((p) => Math.max(0, p.net))));
   const maxN = $derived(Math.max(0, ...per.map((p) => Math.max(0, -p.net))));
