@@ -17,6 +17,11 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.37',
+    date: '2026-12-17',
+    items: ['Тестовая версия: в «Учёте» под окном «Новый профиль» больше не просвечивает список профилей.'],
+  },
+  {
     version: '0.9.36',
     date: '2026-12-17',
     items: [
