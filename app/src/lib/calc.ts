@@ -12,6 +12,8 @@ export interface Entry {
   cat: string;
   sum: number;
   note?: string;
+  /** Вещь из каталога вики: адрес, название, картинка выбранного цвета, количество */
+  it?: { r: string; n: string; img?: string; q: number };
 }
 
 /** Цель профиля: «хочу, чтобы было» (баланс) или «хочу заработать ещё» (с момента создания) */
@@ -175,7 +177,11 @@ export function sanitize(raw: unknown): Profile[] {
     if (typeof o.id !== 'string' || typeof o.name !== 'string' || typeof o.start !== 'number' || !Number.isFinite(o.start)) continue;
     const entries = (Array.isArray(o.entries) ? o.entries : []).filter((e): e is Entry => {
       const x = e as Record<string, unknown>;
-      return !!x && typeof x.id === 'string' && typeof x.at === 'number' && (x.k === 'inc' || x.k === 'exp') && typeof x.cat === 'string' && typeof x.sum === 'number' && Number.isFinite(x.sum) && x.sum > 0;
+      const ok = !!x && typeof x.id === 'string' && typeof x.at === 'number' && (x.k === 'inc' || x.k === 'exp') && typeof x.cat === 'string' && typeof x.sum === 'number' && Number.isFinite(x.sum) && x.sum > 0;
+      // Битая вещь — запись остаётся, вещь убираем
+      const it = ok ? (x.it as Record<string, unknown> | undefined) : undefined;
+      if (it && !(typeof it.r === 'string' && typeof it.n === 'string' && typeof it.q === 'number' && it.q > 0 && (it.img === undefined || (typeof it.img === 'string' && it.img.startsWith('https://'))))) delete x.it;
+      return ok;
     });
     const g = o.goal as Record<string, unknown> | null | undefined;
     const goal: Goal | null = g && (g.kind === 'bal' || g.kind === 'earn') && typeof g.sum === 'number' && g.sum > 0 ? { kind: g.kind, sum: g.sum } : null;

@@ -3,6 +3,10 @@
   import { app } from '../state.svelte';
   import { calc } from '../calc.svelte';
   import { CATS, catOf, digits, groupDigits, money, short, type Kind, type Profile } from '../calc';
+  import { catalog, lost, missing } from '../catalog.svelte';
+  import { find, things, type Thing } from '../catalogPick';
+  import { PRODUCT_ORDER, RAW_ORDER } from '../prices';
+  import CatalogModal from './CatalogModal.svelte';
 
   let { prof, onclose, onsaved, title = 'Новая запись', closeIcon = 'back' }: {
     prof: Profile; onclose: () => void; onsaved?: () => void; title?: string; closeIcon?: 'back' | 'close';
@@ -16,6 +20,30 @@
   let amount = $state('');
   let note = $state('');
   let when = $state<0 | 1>(0);
+  // Вещь из каталога вики (необязательно): поиск с подсказками или кнопка-каталог
+  void catalog.load();
+  let picked = $state<Thing | null>(null);
+  let color = $state(0);
+  let qty = $state('1');
+  let focus = $state(false);
+  let showCat = $state(false);
+  const list = $derived(catalog.data ? things(catalog.data) : []);
+  const hints = $derived(focus && note.trim().length >= 2 && picked?.n !== note ? find(list, note, 'all', 6) : []);
+  const pic = $derived(picked ? (picked.colors?.[color] ?? picked.img) : '');
+  function pick(t: Thing, c?: string) {
+    picked = t;
+    color = c && t.colors ? Math.max(0, t.colors.indexOf(c)) : 0;
+    note = t.n;
+    focus = false;
+    showCat = false;
+    // Категорию подставляем, если игрок её не выбрал
+    if (!cat) {
+      const buyer = RAW_ORDER.includes(t.n) || PRODUCT_ORDER.includes(t.n) || (t.n === 'Шкура животного');
+      cat = kind === 'inc' ? (buyer ? 'Скупщик' : 'Рынок') : t.group === 'tuning' ? 'Тюнинг' : 'Покупка';
+    }
+  }
+  function unpick() { picked = null; color = 0; qty = '1'; }
+  const ok = (u: string | undefined) => !!u && !missing[u];
   const amt = $derived(digits(amount));
   /** «Повторить недавнее»: до трёх разных записей того же вида */
   const recent = $derived.by(() => {
@@ -25,7 +53,7 @@
       const key = e.cat + e.sum;
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push({ name: `${e.note || e.cat} · ${money(e.sum)}`, cat: e.cat, sum: e.sum, note: e.note });
+      out.push({ name: `${e.it?.n || e.note || e.cat} · ${money(e.sum)}`, cat: e.cat, sum: e.sum, note: e.it ? undefined : e.note });
     }
     return out;
   });
@@ -33,9 +61,10 @@
   function setKind(k: Kind) { kind = k; cat = ''; }
   function save(more: boolean) {
     if (!amt) return;
-    calc.add({ at: when ? Date.now() - 86400e3 : Date.now(), k: kind, cat: cat || 'Другое', sum: amt, note }, prof.id);
+    const it = picked ? { r: picked.r, n: picked.n, ...(pic ? { img: pic } : {}), q: Math.max(1, digits(qty) || 1) } : undefined;
+    calc.add({ at: when ? Date.now() - 86400e3 : Date.now(), k: kind, cat: cat || 'Другое', sum: amt, note: it ? '' : note.trim(), ...(it ? { it } : {}) }, prof.id);
     app.notify(`${kind === 'inc' ? 'Записал доход' : 'Записал расход'} ${money(amt)}`);
-    amount = ''; note = '';
+    amount = ''; note = ''; unpick();
     if (!more) { cat = ''; onsaved?.(); onclose(); }
   }
   const fmtInput = (e: Event) => groupDigits(digits((e.currentTarget as HTMLInputElement).value));
@@ -44,6 +73,8 @@
 {#snippet ico(path: string, size = 18)}
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={path} /></svg>
 {/snippet}
+
+{#if showCat}<CatalogModal query={picked ? '' : note} onpick={pick} onclose={() => (showCat = false)} />{/if}
 
 <div class="form">
   <div class="shead">
@@ -66,6 +97,38 @@
     <div class="quick">
       {#each [10000, 50000, 100000, 500000] as q (q)}<button onclick={() => (amount = groupDigits(amt + q))}>+{short(q)}</button>{/each}
     </div>
+    <div class="lbl"><span>{kind === 'inc' ? 'Что продали' : 'Что купили'} <span class="muted">— из каталога NOVA или своими словами</span></span></div>
+    <div class="what">
+      {#if picked}
+        <div class="pk">
+          {#if ok(pic)}<img src={pic} alt="" onerror={() => lost(pic)} />{:else}<span class="noimg"></span>{/if}
+          <span class="grow"><b>{picked.n}</b><small>{picked.sub}{picked.colors ? ` · цвет ${color + 1} из ${picked.colors.length}` : ''}</small></span>
+          <label class="qty"><small>Сколько шт.</small><input type="text" inputmode="numeric" value={qty} oninput={(e) => (qty = String(digits((e.currentTarget as HTMLInputElement).value) || ''))} aria-label="Количество" /></label>
+          <button class="ib" aria-label="Убрать вещь" onclick={() => { unpick(); note = ''; }}>{@render ico('M6 6l12 12M18 6L6 18', 16)}</button>
+        </div>
+        {#if picked.colors}
+          <div class="cols" role="radiogroup" aria-label="Цвет">
+            {#each picked.colors as c, i (c)}<button class="cl" class:on={color === i} role="radio" aria-checked={color === i} aria-label="Цвет {i + 1}" onclick={() => (color = i)}>{#if ok(c)}<img src={c} alt="" onerror={() => lost(c)} />{/if}</button>{/each}
+          </div>
+        {/if}
+      {:else}
+        <div class="srow">
+          <input class="txt grow" type="text" maxlength="80" placeholder="Например: алмаз, Zonda, куртка" bind:value={note} onfocus={() => (focus = true)} onblur={() => setTimeout(() => (focus = false), 150)} aria-label="Что" />
+          <button class="catbtn" title="Открыть каталог NOVA" aria-label="Открыть каталог NOVA" onclick={() => (showCat = true)}>{@render ico('M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', 18)}</button>
+        </div>
+        {#if hints.length}
+          <div class="hints">
+            {#each hints as t (t.r)}
+              <button class="hint" onmousedown={(e) => e.preventDefault()} onclick={() => pick(t)}>
+                {#if ok(t.img)}<img src={t.img} alt="" onerror={() => lost(t.img)} />{:else}<span class="noimg"></span>{/if}
+                <span class="grow"><b>{t.n}</b><small>{t.sub}</small></span>{#if t.price}<span class="pr">{money(t.price)}</span>{/if}
+              </button>
+            {/each}
+            <div class="hint plain">Нет в списке — запишется «{note.trim()}» как есть</div>
+          </div>
+        {/if}
+      {/if}
+    </div>
     {#if recent.length}
       <div class="lbl"><span>Повторить недавнее</span></div>
       <div class="recent">
@@ -84,10 +147,7 @@
       {/each}
     </div>
     <div class="nrow">
-      <div class="grow">
-        <div class="lbl"><span>Заметка <span class="muted">— необязательно</span></span></div>
-        <input class="txt" type="text" maxlength="80" placeholder="Например: 40 алмазов" bind:value={note} aria-label="Заметка" />
-      </div>
+      <span class="grow"></span>
       <div class="seg">
         <button class="chip" class:on={when === 0} onclick={() => (when = 0)}>Сегодня</button>
         <button class="chip" class:on={when === 1} onclick={() => (when = 1)}>Вчера</button>
@@ -130,6 +190,23 @@
   .cat:hover { border-color: #44464d; }
   .ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0; }
   .nrow { display: flex; gap: 10px; align-items: flex-end; }
+  .what { display: flex; flex-direction: column; gap: 8px; }
+  .srow { display: flex; gap: 8px; }
+  .catbtn { width: 46px; height: 46px; flex-shrink: 0; border: 0; border-radius: 12px; background: #26262a; color: var(--accent); display: grid; place-items: center; cursor: pointer; }
+  .catbtn:hover { background: #2e2e33; }
+  .hints { background: #111214; border: 1px solid var(--border-strong); border-radius: 14px; padding: 6px; display: flex; flex-direction: column; }
+  .hint { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 0; border-radius: 10px; background: transparent; color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+  .hint:hover { background: #1f1f22; }
+  .hint img, .hint .noimg, .pk img, .pk .noimg { width: 40px; height: 40px; flex-shrink: 0; border-radius: 10px; background: #202024; object-fit: contain; padding: 3px; }
+  .hint b, .pk b { display: block; font-size: 13.5px; } .hint small, .pk small { display: block; color: var(--text-muted); font-size: 11.5px; }
+  .hint .pr { color: var(--accent-soft); font-weight: 700; font-size: 12.5px; white-space: nowrap; }
+  .hint.plain { color: var(--text-muted); font-size: 12.5px; cursor: default; }
+  .pk { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; background: #111214; border: 1px solid var(--accent); }
+  .qty { display: flex; flex-direction: column; gap: 2px; } .qty small { color: var(--text-muted); font-size: 10.5px; font-weight: 700; }
+  .qty input { width: 70px; height: 32px; border-radius: 8px; border: 1px solid var(--border-strong); background: #18191c; color: var(--text); text-align: center; font: inherit; font-weight: 800; }
+  .cols { display: flex; gap: 6px; flex-wrap: wrap; }
+  .cl { width: 38px; height: 38px; border-radius: 50%; border: 0; background: #202024; padding: 3px; cursor: pointer; }
+  .cl img { width: 100%; height: 100%; object-fit: contain; } .cl.on { outline: 2px solid var(--accent); }
   .txt { width: 100%; box-sizing: border-box; height: 42px; padding: 0 14px; border-radius: 10px; background: #111214; border: 1px solid var(--border-strong); color: var(--text); font: inherit; font-size: 14px; outline: none; }
   .txt:focus { border-color: rgba(255, 195, 0, 0.7); }
   .seg { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, 0.3); flex-shrink: 0; }

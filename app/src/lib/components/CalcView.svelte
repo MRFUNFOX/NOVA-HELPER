@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { lost, missing } from '../catalog.svelte';
   // Калькулятор прибыли: список профилей → профиль (сводка, записи, категории, график) → новая запись.
   // Утверждённый дизайн — прототип «Калькулятор прибыли» в Claude Design. Пока виден только в режиме разработчика.
   import { app } from '../state.svelte';
@@ -274,8 +275,8 @@
             {#each d.items as e (e.id)}
               {@const c = catOf(e.k, e.cat)}
               <div class="rec">
-                <span class="ico" style={tint(c.color, '22')}>{@render ico(c.icon)}</span>
-                <span class="t"><b>{e.note || e.cat}</b><span>{e.note ? e.cat + ' · ' : ''}{hhmm(e.at)}</span></span>
+                {#if e.it?.img && !missing[e.it.img]}<img class="ico pic" src={e.it.img} alt="" loading="lazy" onerror={() => lost(e.it?.img)} />{:else}<span class="ico" style={tint(c.color, '22')}>{@render ico(c.icon)}</span>{/if}
+                <span class="t"><b>{e.it ? `${e.it.n}${e.it.q > 1 ? ` × ${e.it.q}` : ''}` : e.note || e.cat}</b><span>{e.it || e.note ? e.cat + ' · ' : ''}{hhmm(e.at)}</span></span>
                 <span class="amt" style="color: {e.k === 'inc' ? GREEN : RED}">{e.k === 'inc' ? '+' : '−'}{money(e.sum)}</span>
                 <button class="ib del" aria-label="Удалить запись" title="Удалить" onclick={() => delEntry(e.id)}>{@render ico('M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', 15)}</button>
               </div>
@@ -496,6 +497,7 @@
   .rec:hover .del, .rec .del:focus-visible { opacity: 1; }
   .ico { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex-shrink: 0; }
   .ico.sm { width: 30px; height: 30px; border-radius: 9px; }
+  .ico.pic { object-fit: contain; background: #202024; padding: 3px; }
   .amt { font-size: 15px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
   /* По категориям */
