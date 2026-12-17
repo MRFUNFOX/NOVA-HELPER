@@ -64,7 +64,11 @@
   .panel.flat :global(.calc) { width: 100%; max-width: 1000px; margin: 0 auto; }
   .panel.flat :global(.calc .top) { padding: 0 16px; }
   .panel.flat :global(.calc .scroll) { padding: 0 16px 24px; }
-  .panel.flat :global(.calc .hero) { padding: 20px 22px; border-radius: 24px; background: var(--c-card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Ccircle cx='2' cy='2' r='1' fill='%23ffffff' fill-opacity='.05'/%3E%3C/svg%3E"); }
+  /* Узор из треугольников с плиток вики (тот же файл, что в окнах в игре) — сверху справа, тает вниз */
+  .panel.flat :global(.calc .hero) { padding: 20px 22px; border-radius: 24px; background: url('../../../assets/wiki-pattern.png') right -60px top -8px / 720px auto no-repeat, var(--c-card); }
+  .panel.flat :global(.calc .dhead) { background: url('../../../assets/wiki-pattern.png') right -120px top -4px / 520px auto no-repeat; }
+  .panel.flat :global(.calc .chart) { background: url('../../../assets/wiki-pattern.png') right -80px top -6px / 620px auto no-repeat, var(--c-card); }
+  .panel.flat :global(.calc .sheet .mbox) { background: url('../../../assets/wiki-pattern.png') right -100px top -10px / 560px auto no-repeat, var(--c-card); }
   .panel.flat :global(.calc .hero .seg), .panel.flat :global(.calc .hero .bal) { background: var(--c-card2); }
   .panel.flat :global(.calc .hero .pbtn) { border: 0; border-radius: 99px; background: var(--c-card2); padding-right: 14px; }
   .panel.flat :global(.calc .hero .av) { border-radius: 99px; }
