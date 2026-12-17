@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * Плашка «Что нового» после обновления 0.9.39 (для всех): главное — «Учёт» с каталогом и складом.
-   * Одна и та же в Центре и в меню в игре. Плагины — только «скоро», без подробностей.
+   * Одна и та же в Центре и в меню в игре. Четыре карточки ниже — 2×2.
    */
   import Icon, { type IconName } from './Icon.svelte';
   import { NEWS_ID } from '../updateNews';
@@ -14,8 +14,6 @@
     { icon: 'gavel', title: 'Звёзды и срок', text: 'В Уголовном кодексе у статей видно звёзды розыска и сколько срок длится в реальном времени.' },
     { icon: 'keyboard', title: 'Любые клавиши', text: 'Нампад, сочетания из нескольких клавиш и боковые кнопки мыши.' },
     { icon: 'window', title: 'Новый вид', text: '«Заработок» и окна поверх игры — в стиле вики, у скупщика картинки товаров.' },
-    { icon: 'book', title: 'Вики целиком', text: 'Картинки у всех разделов: Криминал, Семьи, Донат и другие.' },
-    { icon: 'layers', title: 'Плагины — скоро', text: 'Загляните во вкладку «Плагины»: там уже ждут первые два.' },
     { icon: 'check', title: 'Исправлено', text: 'Программа снова всегда закрывается крестиком и из трея.' },
   ];
   function onKey(e: KeyboardEvent) {
@@ -97,7 +95,7 @@
   .a1 { width: 26%; left: 2%; bottom: 4%; }
   .a2 { width: 22%; right: 2%; bottom: -2%; }
 
-  .more { list-style: none; margin: 12px 0 2px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .more { list-style: none; margin: 12px 0 2px; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .more li { display: flex; gap: 12px; padding: 12px 14px; border-radius: 16px; background: #18181b; border: 1px solid rgba(255, 255, 255, 0.05); }
   .ic { flex-shrink: 0; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; background: rgba(255, 195, 0, 0.12); color: #ffc300; }
   .more b { display: block; font-size: 14px; margin: 1px 0 3px; }
@@ -107,7 +105,6 @@
   .ok { height: 42px; padding: 0 28px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 999px; background: #1f1f23; color: #fff; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
   .ok:hover { background: #2a2a2f; }
 
-  @media (max-width: 820px) { .more { grid-template-columns: repeat(2, 1fr); } }
   @media (max-width: 620px) { .hero { grid-template-columns: 1fr; } .art { display: none; } .more { grid-template-columns: 1fr; } }
   @keyframes fade { from { opacity: 0; } }
   @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
