@@ -17,6 +17,14 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.34',
+    date: '2026-12-17',
+    items: [
+      'Тестовая версия: «Запись и откат» — звук больше не опаздывает за картинкой.',
+      'Панель записи закрывается и на Esc.',
+    ],
+  },
+  {
     version: '0.9.33',
     date: '2026-12-16',
     items: [
