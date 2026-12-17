@@ -19,7 +19,7 @@
   {#if p}
     <CalcEntryForm prof={p} {onclose} title="Новая запись · {p.name}" closeIcon="close" />
   {:else}
-    <p class="gone">Профиль удалили в калькуляторе.</p>
+    <p class="gone">Профиль удалили в «Учёте».</p>
   {/if}
 </div>
 

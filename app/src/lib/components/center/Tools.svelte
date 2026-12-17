@@ -21,7 +21,7 @@
   const LEAD = {
     rules: 'Правила проекта NOVA с форума — поиск понимает сленг: «дм», «пг», номер пункта.',
     laws: 'Законы штата: «ук 12.1», «арест», «штраф за маску».',
-    earn: 'Цены скупщиков с целями и учёт дохода и расходов.',
+    earn: 'Цены скупщиков с целями и учёт денег и склада.',
     wiki: 'Гайды, предметы, транспорт и каталоги с wiki.nova-rp.com.',
     ai: 'Спросите своими словами — помощник ответит по правилам и законам с номерами пунктов.',
   } as const;
@@ -33,7 +33,7 @@
   {#if kind === 'earn' && app.buyersEnabled && app.calcEnabled}
     <div class="c-seg" role="tablist" aria-label="Что показывать">
       <button role="tab" aria-selected={earn === 'buyers'} class:on={earn === 'buyers'} onclick={() => (app.view = { kind: 'buyers' })}>Скупщики</button>
-      <button role="tab" aria-selected={earn === 'calc'} class:on={earn === 'calc'} onclick={() => (app.view = { kind: 'calc' })}>Калькулятор</button>
+      <button role="tab" aria-selected={earn === 'calc'} class:on={earn === 'calc'} onclick={() => (app.view = { kind: 'calc' })}>Учёт</button>
     </div>
   {:else if kind === 'ai' && ai.ready}
     <div class="c-seg">

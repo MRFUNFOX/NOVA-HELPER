@@ -34,7 +34,7 @@
 
 <div class="h"><span class="badge">{TYPE[d.type]}</span><span class="doc">{prof ? prof.name : 'Профиль удалён'}{prof ? (d.type === 'list' ? ' · последние записи' : ' · ' + WORDS[d.period]) : ''}</span></div>
 {#if !prof}
-  <p class="none">Этот профиль удалили в калькуляторе — окно можно открепить.</p>
+  <p class="none">Этот профиль удалили в «Учёте» — окно можно открепить.</p>
 {:else if d.type === 'sum'}
   <div class="sum">
     <b class="net" style="color: {goal?.done ? 'var(--accent)' : sum.net > 0 ? GREEN : sum.net < 0 ? RED : '#fff'}">{signed(sum.net)}</b>

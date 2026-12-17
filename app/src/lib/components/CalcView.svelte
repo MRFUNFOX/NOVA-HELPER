@@ -58,10 +58,10 @@
       return;
     }
     if (app.pins.filter((p) => p.kind === 'calc').length >= CALC_LIMIT) {
-      app.notify(`Можно закрепить не больше ${CALC_LIMIT} окон калькулятора — открепите какое-нибудь`, 'error');
+      app.notify(`Можно закрепить не больше ${CALC_LIMIT} окон «Учёта» — открепите какое-нибудь`, 'error');
       return;
     }
-    const pin: Pin = { key, docId: '', nodeId: '', badge: PIN_NAME[type], doc: `Калькулятор · ${prof.name}`, law: false, text: '', punish: [], kind: 'calc', calc: d };
+    const pin: Pin = { key, docId: '', nodeId: '', badge: PIN_NAME[type], doc: `Учёт · ${prof.name}`, law: false, text: '', punish: [], kind: 'calc', calc: d };
     const next = [...app.pins, pin];
     try {
       await backend.pinsSet(next);
@@ -209,7 +209,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="calc" class:page class:adding onkeydown={onKey}>
   {#if page}
-    <div class="ptitle"><h1>Калькулятор прибыли</h1><span class="xb" title="Функция в разработке: может меняться">Экспериментально</span></div>
+    <div class="ptitle"><h1>Учёт</h1><span class="xb" title="Функция в разработке: может меняться">Экспериментально</span></div>
   {/if}
 
   {#if prof}
@@ -250,6 +250,17 @@
         <span class="grow"></span>
         <span>начинали с {money(prof.start)}</span>
       </div>
+      {#if stock.length}
+        <!-- Склад одной строкой: сколько предметов и почём их сейчас берёт скупщик; нажатие — вкладка «Склад» -->
+        <button class="bal sbal" onclick={() => (tab = 'stock')}>
+          {@render ico('M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8', 15)}
+          <span>На складе <b>{stock.length} {plural(stock.length, 'предмет', 'предмета', 'предметов')}</b></span>
+          <span class="thumbs">{#each stock.filter((x) => x.img && !missing[x.img]).slice(0, 5) as x (x.key)}<img src={x.img} alt="" />{/each}</span>
+          <span class="grow"></span>
+          {#if stockWorth}<span>у скупщика ≈ <b>{money(stockWorth)}</b></span>{/if}
+          {#if stock.some((x) => x.q < 0)}<span class="sbad" title="Где-то продано больше, чем записано — откройте склад и сверьте">сверьте</span>{/if}
+        </button>
+      {/if}
       {#if pg}
         <div class="goal" class:done={pg.done}>
           <div class="grow-row">
@@ -524,6 +535,13 @@
   .ie { display: flex; flex-direction: column; gap: 3px; text-align: right; font-size: 13px; padding-bottom: 6px; color: var(--text-muted); }
   .bal { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 9px 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.3); font-size: 13px; color: var(--text-muted); }
   .bal b { color: var(--text); }
+  .sbal { width: 100%; margin-top: 6px; border: 0; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+  .sbal:hover { background: rgba(0, 0, 0, 0.42); color: var(--text-dim); }
+  .sbal > span { white-space: nowrap; }
+  /* Картинки сжимаются первыми, если окно узкое (в игре) */
+  .thumbs { display: flex; gap: 2px; margin-left: 4px; flex: 0 1 auto; min-width: 0; overflow: hidden; }
+  .thumbs img { flex-shrink: 0; width: 22px; height: 22px; object-fit: contain; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)); }
+  .sbad { padding: 1px 8px; border-radius: 99px; background: rgba(255, 138, 138, 0.16); color: var(--r, #ff8a8a); font-size: 11.5px; font-weight: 800; }
   .add { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 48px; margin-top: 12px; border: 1px dashed var(--accent-line); border-radius: 12px; background: rgba(255, 195, 0, 0.07); color: var(--accent-soft); font-size: 14px; font-weight: 800; cursor: pointer; }
   .add:hover { background: rgba(255, 195, 0, 0.13); }
   .tabs { display: flex; margin-top: 10px; border-bottom: 1px solid var(--border); }

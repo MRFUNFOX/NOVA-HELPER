@@ -76,7 +76,7 @@
     out.push({ group: 'rules', label: 'Правила', icon: 'scroll', kids: rules });
     const earn: Kid[] = [];
     if (app.buyersEnabled) earn.push({ id: 'buyers', label: 'Скупщики', sub: 'Цены скупщиков за час', icon: 'chartline' });
-    if (app.calcEnabled) earn.push({ id: 'calc', label: 'Калькулятор', sub: 'Доходы и расходы', icon: 'calc' });
+    if (app.calcEnabled) earn.push({ id: 'calc', label: 'Учёт', sub: 'Деньги и склад', icon: 'calc' });
     out.push({ group: 'earn', label: 'Заработок', icon: 'coin', kids: earn });
     out.push({ group: 'guide', label: 'Гид', icon: 'compass', kids: [
       { id: SOON, label: 'Гайды', sub: 'С чего начать и что дальше', icon: 'route', soon: true },
@@ -99,7 +99,7 @@
     if (app.calcEnabled) {
       const kids: Kid[] = [];
       if (app.buyersEnabled) kids.push({ id: 'buyers', label: 'Скупщики', sub: 'Цены скупщиков за час', icon: 'chartline' });
-      kids.push({ id: 'calc', label: 'Калькулятор', sub: 'Доходы и расходы', icon: 'calc' });
+      kids.push({ id: 'calc', label: 'Учёт', sub: 'Деньги и склад', icon: 'calc' });
       out.push({ sep: true }, { group: 'earn', label: 'Заработок', icon: 'coin', kids });
     } else if (app.buyersEnabled) out.push({ sep: true }, { id: 'buyers', label: 'Скупщики', icon: 'chartline' });
     if (app.aiEnabled) out.push({ sep: true }, { id: 'ai', label: 'ИИ-помощник', icon: 'chat', iconOnly: true });
@@ -226,14 +226,14 @@
     {/if}
     {#if !gm.passive}
       {#each sumPins as p (p.key)}
-        <button class="qadd" class:on={quick?.key === p.key} style="left: {p.x! + pinW(p.w) - 8}px; top: {p.y! + 8}px" title="Записать доход или расход" aria-label="Записать доход или расход в «{p.doc.replace('Калькулятор · ', '')}»" aria-expanded={quick?.key === p.key} onclick={() => openQuick(p)}>
+        <button class="qadd" class:on={quick?.key === p.key} style="left: {p.x! + pinW(p.w) - 8}px; top: {p.y! + 8}px" title="Записать доход или расход" aria-label="Записать доход или расход в «{p.doc.replace(/^(Калькулятор|Учёт) · /, '')}»" aria-expanded={quick?.key === p.key} onclick={() => openQuick(p)}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         </button>
       {/each}
       {#if quick}<CalcQuick prof={quick.prof} x={quick.x} y={quick.y} h={quick.h} onclose={() => (quick = null)} />{/if}
     {/if}
     {#if isOpen('calc') && app.calcEnabled}
-      <GameWindow id="calc" title="Калькулятор прибыли" icon="calc" badge="Экспериментально"><CalcView /></GameWindow>
+      <GameWindow id="calc" title="Учёт" icon="calc" badge="Экспериментально"><CalcView /></GameWindow>
     {/if}
     {#if isOpen('ai')}
       <GameWindow id="ai" title="ИИ-помощник" icon="spark">

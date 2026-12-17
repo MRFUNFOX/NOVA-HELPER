@@ -103,9 +103,9 @@
       </button>
     {/if}
     {#if app.calcEnabled}
-      <button class="item" class:active={app.view.kind === 'calc'} onclick={() => go('calc')} title={rail ? 'Калькулятор прибыли' : undefined}>
+      <button class="item" class:active={app.view.kind === 'calc'} onclick={() => go('calc')} title={rail ? 'Учёт: деньги и склад' : undefined}>
         <span class="ico"><Icon name="calc" size={19} /></span>
-        {#if !rail}<span class="label">Калькулятор</span><span class="badge yellow" title="Экспериментально: функция в разработке">β</span>{/if}
+        {#if !rail}<span class="label">Учёт</span><span class="badge yellow" title="Экспериментально: функция в разработке">β</span>{/if}
       </button>
     {/if}
   </div>

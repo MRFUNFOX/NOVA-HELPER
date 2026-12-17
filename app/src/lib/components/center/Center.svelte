@@ -39,14 +39,14 @@
 
   // ── Выпадающее меню «Инструменты» ──
   type ToolId = 'rules' | 'laws' | 'wiki' | 'buyers' | 'calc' | 'ai';
-  const TOOL_NAME: Record<ToolId, string> = { rules: 'Правила', laws: 'Законы', wiki: 'Вики', buyers: 'Скупщики', calc: 'Калькулятор', ai: 'ИИ-помощник' };
+  const TOOL_NAME: Record<ToolId, string> = { rules: 'Правила', laws: 'Законы', wiki: 'Вики', buyers: 'Скупщики', calc: 'Учёт', ai: 'ИИ-помощник' };
   const curTool = $derived<ToolId>(tab === 'earn' ? (v.kind === 'calc' ? 'calc' : 'buyers') : tab === 'laws' ? 'laws' : tab === 'ai' ? 'ai' : tab === 'wiki' ? 'wiki' : 'rules');
   const tools = $derived([
     ...(app.ready ? [{ id: 'rules' as ToolId, name: 'Правила', text: 'Правила проекта с поиском', icon: 'scroll' as const }] : []),
     ...(app.ready && app.hasLaws ? [{ id: 'laws' as ToolId, name: 'Законы', text: 'Кодексы и законы сервера', icon: 'scale' as const }] : []),
     { id: 'wiki' as ToolId, name: 'Вики', text: 'Гайды: работы, бизнес, транспорт', icon: 'book' as const },
     ...(app.buyersEnabled ? [{ id: 'buyers' as ToolId, name: 'Скупщики', text: 'Цены, цели и сигнал', icon: 'chartline' as const }] : []),
-    ...(app.calcEnabled ? [{ id: 'calc' as ToolId, name: 'Калькулятор', text: 'Доходы и расходы', icon: 'calc' as const }] : []),
+    ...(app.calcEnabled ? [{ id: 'calc' as ToolId, name: 'Учёт', text: 'Деньги и склад', icon: 'calc' as const }] : []),
     ...(app.aiEnabled ? [{ id: 'ai' as ToolId, name: 'ИИ-помощник', text: 'Вопрос своими словами', icon: 'spark' as const }] : []),
   ]);
   let ddOpen = $state(false);
