@@ -266,7 +266,7 @@
             <button class="sc" onclick={() => open(s.id)}>
               <span class="sc-n">{s.articles.length} {plural(s.articles.length, 'статья', 'статьи', 'статей')}</span>
               {@render arrow()}
-              {#if s.art}<img class="sc-art" src={s.art} alt="" loading="lazy" decoding="async" />{/if}
+              {#if s.art}<img class="sc-art" src={s.art} alt="" loading="lazy" decoding="async" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')} />{/if}
               <span class="sc-b">
                 <b>{s.name}</b>
                 {#if s.text}<small>{s.text}</small>{/if}

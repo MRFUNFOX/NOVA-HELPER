@@ -3,6 +3,9 @@
 import { backend } from './backend';
 import { catalog } from './catalog.svelte';
 
+// Картинка раздела, которого нет на главной вики (Криминал, Семьи, Донат…): у сайта она лежит по тому же адресу, что и у остальных
+const catArt = (id: string) => (/^[a-z0-9-]+$/.test(id) ? `https://wiki.nova-rp.com/img/wiki/categories/${id}.webp` : undefined);
+
 export interface Run { t: string; b?: 1; i?: 1; href?: string }
 export type Block =
   | { k: 'h2' | 'h3'; text: string }
@@ -89,7 +92,7 @@ class Wiki {
     const m = new Map<string, Section>();
     for (const a of this.db?.articles ?? []) {
       const meta = this.db?.home?.sections.find((x) => x.id === a.section);
-      const s = m.get(a.section) ?? { id: a.section, name: meta?.name || a.sectionName || a.section, text: meta?.text ?? '', art: meta?.art, articles: [] };
+      const s = m.get(a.section) ?? { id: a.section, name: meta?.name || a.sectionName || a.section, text: meta?.text ?? '', art: meta?.art ?? catArt(a.section), articles: [] };
       s.articles.push(a);
       m.set(a.section, s);
     }
