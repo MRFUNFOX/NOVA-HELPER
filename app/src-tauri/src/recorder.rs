@@ -511,7 +511,7 @@ fn tick2(app: &AppHandle, s: &RecSettings) {
     }
     let dir = seg_dir(app);
     let _ = fs::create_dir_all(&dir);
-    let cfg = crate::rec2::Cfg { res: s.res.clone(), fps: s.fps, minutes: s.minutes, dir };
+    let cfg = crate::rec2::Cfg { res: s.res.clone(), fps: s.fps, minutes: s.minutes, dir, split: s.tracks == "split", mic_dev: s.mic_dev.clone(), sys_dev: s.sys_dev.clone() };
     match crate::rec2::Engine::start(cfg) {
         Ok(en) => {
             let info = en.info.lock().unwrap().clone();
@@ -1125,6 +1125,12 @@ async fn install(app: &AppHandle) -> Result<(), String> {
 
 // ---------- команды интерфейса ----------
 
+/// Микрофоны и устройства вывода — для выбора в настройках
+#[tauri::command]
+pub fn rec_devices() -> (Vec<String>, Vec<String>) {
+    crate::rec_audio::devices()
+}
+
 #[tauri::command]
 pub fn rec_state(app: AppHandle) -> RecState {
     state(&app)
@@ -1226,7 +1232,7 @@ pub fn rec_save_settings(app: AppHandle, settings: RecSettings) -> Result<RecSta
     }
     // Новый механизм: размер, кадры, длина или сам механизм поменялись — двигатель перезапустится на следующем шаге сторожа
     #[cfg(windows)]
-    if (old.res.as_str(), old.fps, old.minutes, old.engine2) != (new.res.as_str(), new.fps, new.minutes, new.engine2) {
+    if (old.res.as_str(), old.fps, old.minutes, old.engine2, old.tracks.as_str(), old.mic_dev.as_str(), old.sys_dev.as_str()) != (new.res.as_str(), new.fps, new.minutes, new.engine2, new.tracks.as_str(), new.mic_dev.as_str(), new.sys_dev.as_str()) {
         if let Some(en) = ENGINE2.lock().unwrap().take() { en.stop(); }
         let mut g = lock();
         g.fails = 0;

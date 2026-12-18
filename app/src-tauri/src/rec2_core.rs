@@ -146,6 +146,37 @@ pub fn ring_bytes(kbps: u32, minutes: u32) -> u64 {
     kbps as u64 * 1000 / 8 * 60 * minutes.max(1) as u64 * 3 / 2
 }
 
+
+// ── Звук ──
+
+/// Частота звука, Гц (как у старой записи)
+pub const AUDIO_RATE: u32 = 48_000;
+/// Битрейт AAC на дорожку, байт/с (160 кбит/с)
+pub const AAC_BYTES: u32 = 20_000;
+
+/// Стерео f32 → 16 бит (так принимает кодер AAC Windows), с ограничением громкости
+pub fn to_i16(x: f32) -> i16 { (x.clamp(-1.0, 1.0) * 32767.0) as i16 }
+
+/// Микрофон и компьютер (стерео, по `n` кадров) → дорожки 16 бит.
+/// Одна дорожка — смесь; две — 1: компьютер, 2: микрофон. Выключенный источник — тишина.
+pub fn tracks(mic: &[f32], sys: &[f32], mic_on: bool, sys_on: bool, split: bool) -> Vec<Vec<i16>> {
+    let n = mic.len().min(sys.len());
+    let m = |i: usize| if mic_on { mic[i] } else { 0.0 };
+    let c = |i: usize| if sys_on { sys[i] } else { 0.0 };
+    if split {
+        vec![(0..n).map(|i| to_i16(c(i))).collect(), (0..n).map(|i| to_i16(m(i))).collect()]
+    } else {
+        vec![(0..n).map(|i| to_i16(c(i) + m(i))).collect()]
+    }
+}
+
+/// Звук для ролика: кадры не раньше картинки `tv0`. Возвращает кадры и на сколько звук начинается позже картинки (мкс)
+pub fn audio_from(pk: Vec<Packet>, tv0: u64) -> (Vec<Packet>, u64) {
+    let v: Vec<Packet> = pk.into_iter().filter(|p| p.t >= tv0).collect();
+    let off = v.first().map_or(0, |p| p.t - tv0);
+    (v, off)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -160,6 +191,24 @@ mod tests {
         assert_eq!(out_size("1440p", (1920, 1080)), (1920, 1080)); // выше монитора не растягиваем
         assert_eq!(bitrate_kbps(1080, 60), 25000);
         assert_eq!(bitrate_kbps(1440, 30), 26000);
+    }
+
+    #[test]
+    fn audio_tracks_and_sync() {
+        let mic = [0.5, 0.5, 0.25, 0.25];
+        let sys = [0.25, 0.25, 0.9, 0.9];
+        let one = tracks(&mic, &sys, true, true, false);
+        assert_eq!(one.len(), 1);
+        assert_eq!(one[0][0], to_i16(0.75));
+        assert_eq!(one[0][2], 32767); // 1.15 — ограничено
+        let two = tracks(&mic, &sys, false, true, true);
+        assert_eq!(two.len(), 2);
+        assert_eq!(two[0][2], to_i16(0.9)); // 1 — компьютер
+        assert!(two[1].iter().all(|x| *x == 0)); // микрофон выключен
+        let pk = |t| Packet { t, off: 0, len: 1, key: true };
+        let (v, off) = audio_from(vec![pk(990_000), pk(1_011_000), pk(1_032_000)], 1_000_000);
+        assert_eq!(v.len(), 2);
+        assert_eq!(off, 11_000);
     }
 
     #[test]

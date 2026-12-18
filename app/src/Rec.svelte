@@ -20,6 +20,13 @@
   const RES: RecSettings['res'][] = ['360p', '480p', '720p', '1080p', '1440p', 'native'];
   const RES_NAME: Record<string, string> = { '360p': '360p', '480p': '480p', '720p': '720p', '1080p': '1080p', '1440p': '1440p', native: 'Как в игре' };
   const ENGINE: boolean[] = [false, true];
+  // Устройства звука (новый механизм): '' — как в Windows по умолчанию
+  let mics = $state<string[]>(['']);
+  let outs = $state<string[]>(['']);
+  $effect(() => {
+    if (view === 'set' && st?.settings.engine2) void backend.recDevices().then(([m, o]) => { mics = ['', ...m]; outs = ['', ...o]; }).catch(() => {});
+  });
+  const devName = (d: string) => d || 'Как в Windows';
   const MIN = [5, 10, 15, 20];
   const TRACKS: RecSettings['tracks'][] = ['mix', 'split'];
   const MBPS = [0, 10, 15, 20, 30, 40, 50];
@@ -337,13 +344,33 @@
     <!-- Проверка нового механизма записи (v2): только повтор, без звука — шаг 1 из claude/recorder-v2-spec.md -->
     <div class="r">
       <svg width="28" height="28"><use href="#vd" /></svg>
-      <span class="t"><b>Механизм записи</b><span>{st.settings.engine2 ? 'Новый — проверка: только повтор, пока без звука' : 'Прежний'}</span></span>
+      <span class="t"><b>Механизм записи</b><span>{st.settings.engine2 ? 'Новый — проверка: только повтор' : 'Прежний'}</span></span>
       <span class="sel">
         <button class="ib sm" aria-label="Меньше" onclick={() => change('engine2', ENGINE, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
         <i>{st.settings.engine2 ? 'Новый' : 'Прежний'}</i>
         <button class="ib sm" aria-label="Больше" onclick={() => change('engine2', ENGINE, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
       </span>
     </div>
+    {#if st.settings.engine2}
+      <div class="r">
+        <svg width="28" height="28"><use href="#mc" /></svg>
+        <span class="t"><b>Микрофон</b><span>Откуда записывать голос</span></span>
+        <span class="sel">
+          <button class="ib sm" aria-label="Предыдущий" onclick={() => change('micDev', mics, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
+          <i class="dev" title={devName(st.settings.micDev)}>{devName(st.settings.micDev)}</i>
+          <button class="ib sm" aria-label="Следующий" onclick={() => change('micDev', mics, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
+        </span>
+      </div>
+      <div class="r">
+        <svg width="28" height="28"><use href="#tr" /></svg>
+        <span class="t"><b>Звук компьютера</b><span>Колонки или наушники</span></span>
+        <span class="sel">
+          <button class="ib sm" aria-label="Предыдущее" onclick={() => change('sysDev', outs, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
+          <i class="dev" title={devName(st.settings.sysDev)}>{devName(st.settings.sysDev)}</i>
+          <button class="ib sm" aria-label="Следующее" onclick={() => change('sysDev', outs, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
+        </span>
+      </div>
+    {/if}
     <div class="sep"></div>
     <button class="r" onclick={() => open()}>
       <svg width="28" height="28"><use href="#fd" /></svg>
@@ -379,6 +406,7 @@
 </div>
 
 <style>
+  .sel i.dev { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   :global(html), :global(body) { margin: 0; background: #151515; overflow: hidden; user-select: none; }
   svg { flex: none; }
   .p { width: 507px; background: #151515; display: flex; flex-direction: column; font-family: 'Manrope Variable', Manrope, 'Segoe UI', sans-serif; color: #eee; overflow: hidden; }

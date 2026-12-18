@@ -42,6 +42,9 @@ pub struct RecSettings {
     pub keys: Vec<String>,
     /// Новый механизм записи (v2, проверка командой): захват Windows + кодер видеокарты, один файл буфера
     pub engine2: bool,
+    /// Микрофон и устройство, с которого берём звук компьютера (название; пусто — по умолчанию Windows)
+    pub mic_dev: String,
+    pub sys_dev: String,
 }
 
 /// Клавиши записи по умолчанию (порядок как в RecSettings.keys)
@@ -51,7 +54,7 @@ pub const KEY_NAMES: [&str; 5] = ["Запись", "Сохранить повто
 
 impl Default for RecSettings {
     fn default() -> Self {
-        Self { replay_on: false, minutes: 15, res: "1080p".into(), fps: 60, folder: String::new(), mic: true, sys: true, tracks: "mix".into(), mbps: 0, keys: DEFAULT_KEYS.map(String::from).to_vec(), engine2: false }
+        Self { replay_on: false, minutes: 15, res: "1080p".into(), fps: 60, folder: String::new(), mic: true, sys: true, tracks: "mix".into(), mbps: 0, keys: DEFAULT_KEYS.map(String::from).to_vec(), engine2: false, mic_dev: String::new(), sys_dev: String::new() }
     }
 }
 

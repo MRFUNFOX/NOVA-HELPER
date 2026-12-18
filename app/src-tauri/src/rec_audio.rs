@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 pub static MIC_ON: AtomicBool = AtomicBool::new(true);
 pub static SYS_ON: AtomicBool = AtomicBool::new(true);
 
-type Buf = Arc<Mutex<VecDeque<f32>>>;
+pub(crate) type Buf = Arc<Mutex<VecDeque<f32>>>;
 
 pub struct AudioRun {
     stop: Arc<AtomicBool>,
@@ -71,7 +71,7 @@ fn frames<T: Copy>(data: &[T], ch: usize, conv: impl Fn(T) -> f32, mut f: impl F
 }
 
 /// Открыть поток устройства. `loopback` — звук компьютера: входной поток на устройстве вывода (WASAPI loopback)
-fn open(dev: cpal::Device, loopback: bool, buf: Buf) -> Option<cpal::Stream> {
+pub(crate) fn open(dev: cpal::Device, loopback: bool, buf: Buf) -> Option<cpal::Stream> {
     let cfg = if loopback { dev.default_output_config().ok()? } else { dev.default_input_config().ok()? };
     let ch = cfg.channels() as usize;
     let rs = Arc::new(Mutex::new(Resampler::new(cfg.sample_rate().0)));
@@ -103,7 +103,7 @@ fn open(dev: cpal::Device, loopback: bool, buf: Buf) -> Option<cpal::Stream> {
 }
 
 /// Взять `n` стерео-кадров из буфера (не хватает — тишина)
-fn take(buf: &Buf, n: usize) -> Vec<f32> {
+pub(crate) fn take(buf: &Buf, n: usize) -> Vec<f32> {
     let mut out = vec![0.0f32; n * 2];
     if let Ok(mut b) = buf.lock() {
         // Запас в буфере = на столько звук отстаёт от картинки. Больше 0,06 с (устройство отдаёт пачками
@@ -120,6 +120,28 @@ fn take(buf: &Buf, n: usize) -> Vec<f32> {
         }
     }
     out
+}
+
+/// Названия микрофонов и устройств вывода (звук компьютера берём с устройства вывода)
+pub fn devices() -> (Vec<String>, Vec<String>) {
+    let host = cpal::default_host();
+    let mut mics: Vec<String> = host.input_devices().ok().into_iter().flatten().filter_map(|d| d.name().ok()).collect();
+    let mut outs: Vec<String> = host.output_devices().ok().into_iter().flatten().filter_map(|d| d.name().ok()).collect();
+    mics.dedup();
+    outs.dedup();
+    (mics, outs)
+}
+
+/// Устройство по названию из настроек; пусто или не найдено — устройство Windows по умолчанию
+pub(crate) fn device(name: &str, input: bool) -> Option<cpal::Device> {
+    let host = cpal::default_host();
+    if !name.is_empty() {
+        let list = if input { host.input_devices().ok() } else { host.output_devices().ok() };
+        if let Some(d) = list.into_iter().flatten().find(|d| d.name().ok().as_deref() == Some(name)) {
+            return Some(d);
+        }
+    }
+    if input { host.default_input_device() } else { host.default_output_device() }
 }
 
 /// Собрать 4 канала из микрофона и компьютера с учётом выключенных источников

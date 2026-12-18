@@ -287,6 +287,7 @@ pub fn run() {
             recorder::rec_install,
             recorder::rec_remove,
             recorder::rec_allow,
+            recorder::rec_devices,
             recorder::rec_save_settings,
             recorder::rec_action,
             recorder::rec_set_key,

@@ -4,7 +4,7 @@
 //! кодер H.264 видеокарты через Media Foundation → круговой файл (rec2_core::Ring).
 //! Кадр всё время на видеокарте. Кадры идут по часам ровно 30/60 в секунду: нового кадра от Windows нет —
 //! повторяем последний (игра не менялась), а сколько повторов — пишем в лог.
-//! Звука на шаге 1 нет.
+//! Звук (шаг 2): микрофон и звук компьютера → AAC (кодер Windows) → свой круговой файл на дорожку; часы общие с картинкой.
 
 #![cfg(windows)]
 
@@ -41,6 +41,11 @@ pub struct Cfg {
     pub minutes: u32,
     /// Папка для служебного файла буфера
     pub dir: PathBuf,
+    /// Две дорожки (1 — компьютер, 2 — микрофон) вместо одной общей
+    pub split: bool,
+    /// Устройства по названию; пусто — по умолчанию Windows
+    pub mic_dev: String,
+    pub sys_dev: String,
 }
 
 /// Счётчики для лога и окна
@@ -57,6 +62,9 @@ pub struct Engine {
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
     ring: Arc<Mutex<Option<Ring>>>,
+    /// Звуковые дорожки (одна или две)
+    aring: Arc<Mutex<Vec<Ring>>>,
+    athread: Option<JoinHandle<()>>,
     pub stats: Arc<Stats>,
     pub info: Arc<Mutex<String>>,
     /// Ошибка, из-за которой двигатель остановился сам
@@ -70,12 +78,14 @@ impl Engine {
     pub fn start(cfg: Cfg) -> Result<Engine, String> {
         let stop = Arc::new(AtomicBool::new(false));
         let ring: Arc<Mutex<Option<Ring>>> = Arc::new(Mutex::new(None));
+        let aring: Arc<Mutex<Vec<Ring>>> = Arc::new(Mutex::new(Vec::new()));
         let stats = Arc::new(Stats::default());
         let info = Arc::new(Mutex::new(String::new()));
         let error = Arc::new(Mutex::new(None));
         let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
         let t0 = Instant::now();
         let fps = cfg.fps.clamp(30, 60);
+        let acfg = cfg.clone();
         let th = {
             let (stop, ring, stats, info, error) = (stop.clone(), ring.clone(), stats.clone(), info.clone(), error.clone());
             std::thread::Builder::new().name("rec2".into()).spawn(move || {
@@ -88,7 +98,19 @@ impl Engine {
         };
         // Ждём, пока двигатель скажет «готов» или ошибку настройки
         match rx.recv_timeout(Duration::from_secs(10)) {
-            Ok(Ok(())) => Ok(Engine { stop, thread: Some(th), ring, stats, info, error, t0, fps }),
+            Ok(Ok(())) => {
+                // Звук — своим потоком, те же часы t0. Не завёлся — ролик будет без звука, картинка не страдает
+                let athread = {
+                    let (stop, aring, info) = (stop.clone(), aring.clone(), info.clone());
+                    std::thread::Builder::new().name("rec2-audio".into()).spawn(move || {
+                        if let Err(e) = run_audio(&acfg, t0, &stop, &aring) {
+                            let mut i = info.lock().unwrap();
+                            i.push_str(&format!(" · звук не работает: {e}"));
+                        }
+                    }).ok()
+                };
+                Ok(Engine { stop, thread: Some(th), ring, aring, athread, stats, info, error, t0, fps })
+            }
             Ok(Err(e)) => { let _ = th.join(); Err(e) }
             Err(_) => { stop.store(true, Ordering::SeqCst); Err("Запись не запустилась за 10 секунд".into()) }
         }
@@ -99,6 +121,7 @@ impl Engine {
     /// Сохранить последние `secs` секунд в `out` (.mp4). Склейку в mp4 делает ffmpeg (-c copy), без перекодирования.
     pub fn save(&self, secs: u32, ffmpeg: &Path, out: &Path) -> Result<(), String> {
         let tmp = out.with_extension("h264");
+        let tv0;
         {
             let mut g = self.ring.lock().unwrap();
             let r = g.as_mut().ok_or("Буфер ещё не готов")?;
@@ -106,6 +129,7 @@ impl Engine {
             let from = now.saturating_sub(secs as u64 * 1_000_000);
             let pk = r.range(from);
             if pk.is_empty() { return Err("В буфере пока пусто".into()); }
+            tv0 = pk[0].t;
             let mut f = std::io::BufWriter::new(std::fs::File::create(&tmp).map_err(|e| e.to_string())?);
             use std::io::Write;
             for p in &pk {
@@ -114,20 +138,41 @@ impl Engine {
             }
             f.flush().map_err(|e| e.to_string())?;
         }
+        // Звук: те же секунды, с первого кадра не раньше картинки; сдвиг — через -itsoffset
+        let mut auds: Vec<(PathBuf, u64)> = Vec::new();
+        {
+            let mut g = self.aring.lock().unwrap();
+            for (i, r) in g.iter_mut().enumerate() {
+                let (pk, off) = core::audio_from(r.range(tv0), tv0);
+                if pk.is_empty() { continue; }
+                let p = out.with_extension(format!("a{i}.aac"));
+                let Ok(f) = std::fs::File::create(&p) else { continue };
+                let mut f = std::io::BufWriter::new(f);
+                use std::io::Write;
+                for k in &pk { if let Ok(b) = r.read(k) { let _ = f.write_all(&b); } }
+                let _ = f.flush();
+                auds.push((p, off));
+            }
+        }
         let mut c = std::process::Command::new(ffmpeg);
         {
             use std::os::windows::process::CommandExt;
             c.creation_flags(0x0800_0000); // без окна консоли
         }
-        let st = c
-            .args(["-hide_banner", "-loglevel", "error", "-y", "-fflags", "+genpts", "-r"])
+        c.args(["-hide_banner", "-loglevel", "error", "-y", "-fflags", "+genpts", "-r"])
             .arg(self.fps.to_string())
-            .arg("-i").arg(&tmp)
-            .args(["-c", "copy", "-movflags", "+faststart"])
+            .arg("-i").arg(&tmp);
+        for (p, off) in &auds {
+            c.args(["-itsoffset", &format!("{:.3}", *off as f64 / 1e6), "-i"]).arg(p);
+        }
+        c.args(["-map", "0:v"]);
+        for i in 0..auds.len() { c.args(["-map", &format!("{}:a", i + 1)]); }
+        let st = c.args(["-c", "copy", "-shortest", "-movflags", "+faststart"])
             .arg(out)
             .output()
             .map_err(|e| e.to_string())?;
         let _ = std::fs::remove_file(&tmp);
+        for (p, _) in &auds { let _ = std::fs::remove_file(p); }
         if !st.status.success() {
             return Err(format!("Не удалось собрать ролик: {}", String::from_utf8_lossy(&st.stderr).trim()));
         }
@@ -138,6 +183,7 @@ impl Engine {
     fn halt(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
         if let Some(t) = self.thread.take() { let _ = t.join(); }
+        if let Some(t) = self.athread.take() { let _ = t.join(); }
     }
 }
 impl Drop for Engine { fn drop(&mut self) { self.halt(); } }
@@ -531,5 +577,140 @@ impl Drop for Encoder {
             let _ = self.mft.ProcessMessage(MFT_MESSAGE_COMMAND_FLUSH, 0);
             let _ = self.mft.ProcessMessage(MFT_MESSAGE_SET_D3D_MANAGER, 0);
         }
+    }
+}
+
+// ── Звук ──
+
+/// Захват микрофона и звука компьютера, ровно по часам t0 (как старая запись): каждые 10 мс берём
+/// столько кадров, сколько прошло времени; устройство молчит — тишина. → AAC → круговые файлы дорожек.
+fn run_audio(cfg: &Cfg, t0: Instant, stop: &AtomicBool, rings: &Mutex<Vec<Ring>>) -> Result<(), String> {
+    use crate::rec_audio as ra;
+    unsafe { let _ = CoInitializeEx(None, COINIT_MULTITHREADED); }
+    let ntracks = if cfg.split { 2 } else { 1 };
+    let mut encs: Vec<Aac> = (0..ntracks).map(|_| Aac::new()).collect::<Result<_, _>>()?;
+    {
+        let mut g = rings.lock().unwrap();
+        for i in 0..ntracks {
+            g.push(Ring::create(&cfg.dir.join(format!("replay-a{i}.buf")), core::ring_bytes(core::AAC_BYTES * 8 / 1000, cfg.minutes)).map_err(|e| e.to_string())?);
+        }
+    }
+    let mic: ra::Buf = Arc::new(Mutex::new(std::collections::VecDeque::new()));
+    let sys: ra::Buf = Arc::new(Mutex::new(std::collections::VecDeque::new()));
+    let _ms = ra::device(&cfg.mic_dev, true).and_then(|d| ra::open(d, false, mic.clone()));
+    let _ss = ra::device(&cfg.sys_dev, false).and_then(|d| ra::open(d, true, sys.clone()));
+    // Звук начинается с момента запуска звука, а не t0 (до этого его просто нет)
+    let mut sent = (t0.elapsed().as_secs_f64() * core::AUDIO_RATE as f64) as u64;
+    const CHUNK: u64 = 1024; // кадров на кусок для кодера (как у AAC)
+    while !stop.load(Ordering::SeqCst) {
+        let due = (t0.elapsed().as_secs_f64() * core::AUDIO_RATE as f64) as u64;
+        while due >= sent + CHUNK {
+            let n = CHUNK as usize;
+            let tr = core::tracks(&ra::take(&mic, n), &ra::take(&sys, n), ra::MIC_ON.load(Ordering::Relaxed), ra::SYS_ON.load(Ordering::Relaxed), cfg.split);
+            let ts = sent * 10_000_000 / core::AUDIO_RATE as u64; // сотни нс от t0
+            for (i, pcm) in tr.iter().enumerate() {
+                for (t100, data) in encs[i].encode(pcm, ts, CHUNK * 10_000_000 / core::AUDIO_RATE as u64)? {
+                    if let Some(r) = rings.lock().unwrap().get_mut(i) { let _ = r.push(t100 / 10, &data, true); }
+                }
+            }
+            sent += CHUNK;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    Ok(())
+}
+
+/// Кодер AAC Windows (синхронный, без видеокарты): 48 кГц стерео 16 бит → AAC с заголовками ADTS (160 кбит/с)
+struct Aac {
+    mft: IMFTransform,
+    provides: bool,
+    out_size: u32,
+}
+
+impl Aac {
+    fn new() -> Result<Aac, String> {
+        unsafe {
+            let input = MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Audio, guidSubtype: MFAudioFormat_PCM };
+            let output = MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Audio, guidSubtype: MFAudioFormat_AAC };
+            let mut list: *mut Option<IMFActivate> = std::ptr::null_mut();
+            let mut count = 0u32;
+            hr(MFTEnumEx(MFT_CATEGORY_AUDIO_ENCODER, MFT_ENUM_FLAG_SYNCMFT | MFT_ENUM_FLAG_LOCALMFT | MFT_ENUM_FLAG_SORTANDFILTER,
+                Some(&input), Some(&output), &mut list, &mut count), "Кодер звука")?;
+            if count == 0 || list.is_null() { return Err("Кодер звука AAC не найден в Windows".into()); }
+            let acts = std::slice::from_raw_parts(list, count as usize);
+            let mft: IMFTransform = hr(acts[0].clone().ok_or("Кодер звука")?.ActivateObject(), "Кодер звука")?;
+            windows::Win32::System::Com::CoTaskMemFree(Some(list as _));
+
+            let ot = hr(MFCreateMediaType(), "Тип звука")?;
+            ot.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio).ok();
+            ot.SetGUID(&MF_MT_SUBTYPE, &MFAudioFormat_AAC).ok();
+            ot.SetUINT32(&MF_MT_AUDIO_BITS_PER_SAMPLE, 16).ok();
+            ot.SetUINT32(&MF_MT_AUDIO_SAMPLES_PER_SECOND, core::AUDIO_RATE).ok();
+            ot.SetUINT32(&MF_MT_AUDIO_NUM_CHANNELS, 2).ok();
+            ot.SetUINT32(&MF_MT_AUDIO_AVG_BYTES_PER_SECOND, core::AAC_BYTES).ok();
+            ot.SetUINT32(&MF_MT_AAC_PAYLOAD_TYPE, 1).ok(); // ADTS: каждый кусок самодостаточен
+            let it = hr(MFCreateMediaType(), "Тип звука")?;
+            it.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio).ok();
+            it.SetGUID(&MF_MT_SUBTYPE, &MFAudioFormat_PCM).ok();
+            it.SetUINT32(&MF_MT_AUDIO_BITS_PER_SAMPLE, 16).ok();
+            it.SetUINT32(&MF_MT_AUDIO_SAMPLES_PER_SECOND, core::AUDIO_RATE).ok();
+            it.SetUINT32(&MF_MT_AUDIO_NUM_CHANNELS, 2).ok();
+            it.SetUINT32(&MF_MT_AUDIO_BLOCK_ALIGNMENT, 4).ok();
+            it.SetUINT32(&MF_MT_AUDIO_AVG_BYTES_PER_SECOND, core::AUDIO_RATE * 4).ok();
+            hr(mft.SetOutputType(0, &ot, 0), "Кодер звука: формат AAC")?;
+            hr(mft.SetInputType(0, &it, 0), "Кодер звука: формат PCM")?;
+            let info = hr(mft.GetOutputStreamInfo(0), "Кодер звука")?;
+            let provides = info.dwFlags & (MFT_OUTPUT_STREAM_PROVIDES_SAMPLES.0 as u32 | MFT_OUTPUT_STREAM_CAN_PROVIDE_SAMPLES.0 as u32) != 0;
+            let _ = mft.ProcessMessage(MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, 0);
+            let _ = mft.ProcessMessage(MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0);
+            Ok(Aac { mft, provides, out_size: info.cbSize.max(8192) })
+        }
+    }
+
+    /// Кусок PCM (стерео, 16 бит) → готовые куски AAC (время в сотнях нс, данные ADTS)
+    fn encode(&mut self, pcm: &[i16], ts: u64, dur: u64) -> Result<Vec<(u64, Vec<u8>)>, String> {
+        let mut out = Vec::new();
+        unsafe {
+            let bytes = pcm.len() * 2;
+            let buf = hr(MFCreateMemoryBuffer(bytes as u32), "Звук")?;
+            let mut p = std::ptr::null_mut();
+            hr(buf.Lock(&mut p, None, None), "Звук")?;
+            std::ptr::copy_nonoverlapping(pcm.as_ptr() as *const u8, p, bytes);
+            let _ = buf.Unlock();
+            let _ = buf.SetCurrentLength(bytes as u32);
+            let s = hr(MFCreateSample(), "Звук")?;
+            hr(s.AddBuffer(&buf), "Звук")?;
+            let _ = s.SetSampleTime(ts as i64);
+            let _ = s.SetSampleDuration(dur as i64);
+            hr(self.mft.ProcessInput(0, &s, 0), "Кодер звука не принял кусок")?;
+            loop {
+                let mine = if self.provides { None } else {
+                    let ob = hr(MFCreateMemoryBuffer(self.out_size), "Звук")?;
+                    let os = hr(MFCreateSample(), "Звук")?;
+                    hr(os.AddBuffer(&ob), "Звук")?;
+                    Some(os)
+                };
+                let mut db = [MFT_OUTPUT_DATA_BUFFER { pSample: std::mem::ManuallyDrop::new(mine), ..Default::default() }];
+                let mut status = 0u32;
+                let r = self.mft.ProcessOutput(0, &mut db, &mut status);
+                let sample: Option<IMFSample> = std::mem::ManuallyDrop::take(&mut db[0].pSample);
+                let _: Option<IMFCollection> = std::mem::ManuallyDrop::take(&mut db[0].pEvents);
+                match r {
+                    Ok(()) => {}
+                    Err(e) if e.code() == MF_E_TRANSFORM_NEED_MORE_INPUT => break,
+                    Err(e) => return Err(format!("Кодер звука: {e}")),
+                }
+                let Some(s) = sample else { break };
+                let t = s.GetSampleTime().unwrap_or(0).max(0) as u64;
+                let b = hr(s.ConvertToContiguousBuffer(), "Звук")?;
+                let mut p = std::ptr::null_mut();
+                let mut len = 0u32;
+                hr(b.Lock(&mut p, None, Some(&mut len)), "Звук")?;
+                let data = std::slice::from_raw_parts(p, len as usize).to_vec();
+                let _ = b.Unlock();
+                if !data.is_empty() { out.push((t, data)); }
+            }
+        }
+        Ok(out)
     }
 }
