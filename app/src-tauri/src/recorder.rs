@@ -231,6 +231,32 @@ fn changed(app: &AppHandle) {
     let _ = app.emit("rec-state", state(app));
 }
 
+/// Ограничение места: удалить самые старые свои ролики (и их превью), если включено
+fn trim_clips(app: &AppHandle) {
+    let s = load(app);
+    if s.limit_gb == 0 {
+        return;
+    }
+    let folder = clips_dir(app, &s);
+    let files: Vec<(String, u64, u64)> = fs::read_dir(&folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let m = e.metadata().ok()?;
+            let t = m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+            m.is_file().then(|| (e.file_name().to_string_lossy().to_string(), m.len(), t))
+        })
+        .collect();
+    for name in core::over_limit(&files, s.limit_gb as u64 * 1_000_000_000) {
+        if fs::remove_file(folder.join(&name)).is_ok() {
+            let _ = fs::remove_file(thumbs_dir(app).join(format!("{name}.jpg")));
+            #[cfg(windows)]
+            log2(app, &format!("Место для роликов: удалён старый {name}"));
+        }
+    }
+}
+
 fn clips(app: &AppHandle, folder: &Path) -> Vec<Clip> {
     let lens: serde_json::Value = fs::read_to_string(thumbs_dir(app).join("lengths.json"))
         .ok()
@@ -513,7 +539,7 @@ fn tick2(app: &AppHandle, s: &RecSettings) {
     }
     let dir = seg_dir(app);
     let _ = fs::create_dir_all(&dir);
-    let cfg = crate::rec2::Cfg { res: s.res.clone(), fps: s.fps, minutes: s.minutes, dir, split: s.tracks == "split", mic_dev: s.mic_dev.clone(), sys_dev: s.sys_dev.clone() };
+    let cfg = crate::rec2::Cfg { res: s.res.clone(), fps: s.fps, minutes: s.minutes, dir, split: s.tracks == "split", mic_dev: s.mic_dev.clone(), sys_dev: s.sys_dev.clone(), mbps: s.mbps };
     match crate::rec2::Engine::start(cfg) {
         Ok(en) => {
             let info = en.info.lock().unwrap().clone();
@@ -853,7 +879,12 @@ pub fn save_replay(app: &AppHandle) {
         let r = glue(&app, "Повтор", &core::pick_replay(&segments(&app), load(&app).minutes));
         SAVING.store(false, Ordering::SeqCst);
         match r {
-            Ok((_, secs)) => crate::notice::show(&app, &format!("Сохранено: {}", minutes_text(secs)), Some(key(&app, K_PANEL).as_str()), "check", 6),
+            Ok((_, secs)) => {
+                trim_clips(&app);
+                if load(&app).n_saved {
+                    crate::notice::show(&app, &format!("Сохранено: {}", minutes_text(secs)), Some(key(&app, K_PANEL).as_str()), "check", 6);
+                }
+            }
             Err(e) => crate::notice::show(&app, &e, None, "warn", 6),
         }
         changed(&app);
@@ -880,7 +911,9 @@ pub fn toggle_record(app: &AppHandle) {
             g.record_from = Some(next);
             g.record_started = Some(Instant::now());
             drop(g);
-            crate::notice::show(app, &format!("Запись идёт · остановить: {}", key(app, K_RECORD)), None, "rec", 5);
+            if load(app).n_record {
+                crate::notice::show(app, &format!("Запись идёт · остановить: {}", key(app, K_RECORD)), None, "rec", 5);
+            }
             changed(app);
         }
         Some(from) => {
@@ -916,7 +949,12 @@ pub fn toggle_record(app: &AppHandle) {
                 let r = glue(&app, "Запись", &idx);
                 SAVING.store(false, Ordering::SeqCst);
                 match r {
-                    Ok(_) => crate::notice::show(&app, &format!("Запись сохранена · {}", core::clock(secs)), Some(key(&app, K_PANEL).as_str()), "check", 6),
+                    Ok(_) => {
+                        trim_clips(&app);
+                        if load(&app).n_saved {
+                            crate::notice::show(&app, &format!("Запись сохранена · {}", core::clock(secs)), Some(key(&app, K_PANEL).as_str()), "check", 6);
+                        }
+                    }
                     Err(e) => crate::notice::show(&app, &e, None, "warn", 6),
                 }
                 changed(&app);
@@ -935,7 +973,9 @@ pub fn toggle_mic(app: &AppHandle) {
     let _ = store(app, &s);
     let _ = load(app);
     let text = if s.mic { "Микрофон в записи включён" } else { "Микрофон в записи выключен" };
-    crate::notice::show(app, text, None, if s.mic { "check" } else { "info" }, 4);
+    if s.n_mic {
+        crate::notice::show(app, text, None, if s.mic { "check" } else { "info" }, 4);
+    }
     changed(app);
 }
 
@@ -957,7 +997,9 @@ pub fn toggle_replay(app: &AppHandle) {
     } else {
         "Мгновенный повтор выключен".to_string()
     };
-    crate::notice::show(app, &text, None, if s.replay_on { "rec" } else { "info" }, 5);
+    if s.n_replay {
+        crate::notice::show(app, &text, None, if s.replay_on { "rec" } else { "info" }, 5);
+    }
     changed(app);
 }
 
@@ -1237,7 +1279,7 @@ pub fn rec_save_settings(app: AppHandle, settings: RecSettings) -> Result<RecSta
     }
     // Новый механизм: размер, кадры, длина или сам механизм поменялись — двигатель перезапустится на следующем шаге сторожа
     #[cfg(windows)]
-    if (old.res.as_str(), old.fps, old.minutes, old.engine2, old.tracks.as_str(), old.mic_dev.as_str(), old.sys_dev.as_str()) != (new.res.as_str(), new.fps, new.minutes, new.engine2, new.tracks.as_str(), new.mic_dev.as_str(), new.sys_dev.as_str()) {
+    if (old.res.as_str(), old.fps, old.minutes, old.engine2, old.tracks.as_str(), old.mic_dev.as_str(), old.sys_dev.as_str(), old.mbps) != (new.res.as_str(), new.fps, new.minutes, new.engine2, new.tracks.as_str(), new.mic_dev.as_str(), new.sys_dev.as_str(), new.mbps) {
         if let Some(en) = ENGINE2.lock().unwrap().take() { en.stop(); }
         let mut g = lock();
         g.fails = 0;

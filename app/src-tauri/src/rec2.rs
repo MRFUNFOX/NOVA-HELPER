@@ -46,6 +46,8 @@ pub struct Cfg {
     /// Устройства по названию; пусто — по умолчанию Windows
     pub mic_dev: String,
     pub sys_dev: String,
+    /// Битрейт вручную, Мбит/с; 0 — авто по разрешению
+    pub mbps: u32,
 }
 
 /// Счётчики для лога и окна
@@ -242,7 +244,7 @@ fn run(
     let _ = mon_size;
     let out = core::out_size(&cfg.res, src_size);
     let fps = cfg.fps.clamp(30, 60);
-    let kbps = core::bitrate_kbps(out.1, fps);
+    let kbps = if cfg.mbps > 0 { cfg.mbps * 1000 } else { core::bitrate_kbps(out.1, fps) };
 
     let d3d: IDirect3DDevice = unsafe {
         let dxgi: IDXGIDevice = hr(dev.cast(), "DXGI")?;

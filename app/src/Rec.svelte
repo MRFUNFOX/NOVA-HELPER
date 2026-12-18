@@ -27,17 +27,28 @@
     if (view === 'set' && st?.settings.engine2) void backend.recDevices().then(([m, o]) => { mics = ['', ...m]; outs = ['', ...o]; }).catch(() => {});
   });
   const devName = (d: string) => d || 'Как в Windows';
+  const LIMITS = [0, 10, 20, 50, 100, 200, 500];
+  const NOTES = [
+    { k: 'nSaved', icon: 'sv', name: 'Ролик сохранён', what: 'Повтор или запись сохранены' },
+    { k: 'nRecord', icon: 'rc', name: 'Запись началась', what: 'Когда включаете запись' },
+    { k: 'nReplay', icon: 'rp', name: 'Повтор вкл/выкл', what: 'Когда включаете или выключаете повтор' },
+    { k: 'nMic', icon: 'mc', name: 'Микрофон вкл/выкл', what: 'Когда включаете или выключаете микрофон' },
+  ] as const;
+  async function flip(k: (typeof NOTES)[number]['k']) {
+    if (!st) return;
+    try { set(await backend.recSaveSettings({ ...st.settings, [k]: !st.settings[k] })); } catch (e) { err = String(e); }
+  }
   // Громкость: пока тянут ползунок — показываем число сразу, сохраняем, когда отпустили
-  let drag = $state<{ micVol?: number; sysVol?: number }>({});
-  const vol = (k: 'micVol' | 'sysVol') => drag[k] ?? st?.settings[k] ?? 100;
-  async function saveVol(k: 'micVol' | 'sysVol', v: number) {
+  type Slide = 'micVol' | 'sysVol' | 'mbps';
+  let drag = $state<{ micVol?: number; sysVol?: number; mbps?: number }>({});
+  const vol = (k: Slide) => drag[k] ?? st?.settings[k] ?? 100;
+  async function saveVol(k: Slide, v: number) {
     if (!st) return;
     try { set(await backend.recSaveSettings({ ...st.settings, [k]: v })); } catch (e) { err = String(e); }
     drag = { ...drag, [k]: undefined };
   }
   const MIN = [5, 10, 15, 20];
   const TRACKS: RecSettings['tracks'][] = ['mix', 'split'];
-  const MBPS = [0, 10, 15, 20, 30, 40, 50];
   const FPS = [30, 60];
 
   function set(s: RecState) {
@@ -328,14 +339,15 @@
         <button class="ib sm" aria-label="Больше" onclick={() => change('fps', FPS, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
       </span>
     </div>
-    <div class="r">
+    <div class="r vol">
       <svg width="28" height="28"><use href="#bt" /></svg>
-      <span class="t"><b>Битрейт</b><span>Больше — чётче картинка и тяжелее файлы</span></span>
-      <span class="sel">
-        <button class="ib sm" aria-label="Меньше" onclick={() => change('mbps', MBPS, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
-        <i>{st.settings.mbps ? `${st.settings.mbps} Мбит/с` : `Авто · ${st.autoMbps}`}</i>
-        <button class="ib sm" aria-label="Больше" onclick={() => change('mbps', MBPS, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
-      </span>
+      <span class="t"><b>Битрейт</b><span>{vol('mbps') ? 'Выбран вручную' : 'Подобран сам'}</span></span>
+      <input class="free" type="range" min="0" max="80" step="1" value={vol('mbps')} aria-label="Битрейт"
+        style="--p: {vol('mbps') / 0.8}%"
+        oninput={(e) => (drag = { ...drag, mbps: +e.currentTarget.value })}
+        onchange={(e) => saveVol('mbps', +e.currentTarget.value)}
+        ondblclick={() => saveVol('mbps', 0)} />
+      <i class="pct mb">{vol('mbps') ? `${vol('mbps')} Мбит/с` : `Авто · ${st.autoMbps}`}</i>
     </div>
     <div class="sep"></div>
     <div class="r">
@@ -392,6 +404,27 @@
       </div>
     {/if}
     <div class="sep"></div>
+    <div class="r">
+      <svg width="28" height="28"><use href="#fd" /></svg>
+      <span class="t"><b>Место для роликов</b><span>{st.settings.limitGb ? 'Сверх — удаляются самые старые' : 'Ролики не удаляются'}</span></span>
+      <span class="sel">
+        <button class="ib sm" aria-label="Меньше" onclick={() => change('limitGb', LIMITS, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
+        <i>{st.settings.limitGb ? `${st.settings.limitGb} ГБ` : 'Без ограничения'}</i>
+        <button class="ib sm" aria-label="Больше" onclick={() => change('limitGb', LIMITS, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
+      </span>
+    </div>
+    {#if st.settings.limitGb}<p class="note">Удаляются только ролики, сохранённые хелпером («Повтор …» и «Запись …»). Другие файлы в папке не трогаются, самый новый ролик остаётся всегда.</p>{/if}
+    <div class="sep"></div>
+    <p class="cap">Уведомления</p>
+    {#each NOTES as n (n.k)}
+      <button class="r" onclick={() => flip(n.k)}>
+        <svg width="28" height="28"><use href="#{n.icon}" /></svg>
+        <span class="t"><b>{n.name}</b><span>{n.what}</span></span>
+        <span class="sel" class:on={st.settings[n.k]}><svg width="18" height="18"><use href="#lf" /></svg><i>{st.settings[n.k] ? 'Вкл' : 'Выкл'}</i><svg width="18" height="18"><use href="#ch" /></svg></span>
+      </button>
+    {/each}
+    <p class="note">Предупреждения об ошибках показываются всегда.</p>
+    <div class="sep"></div>
     <button class="r" onclick={() => open()}>
       <svg width="28" height="28"><use href="#fd" /></svg>
       <span class="t"><b>Папка с роликами</b><span title={st.folder}>{st.folder}</span></span>
@@ -434,6 +467,9 @@
   .vol input[type='range'] { background: linear-gradient(#777, #777) 50% 50% / 2px 10px no-repeat; }
   .vol .pct { font-style: normal; width: 48px; text-align: right; color: #ddd; font-size: 15px; font-variant-numeric: tabular-nums; }
   .vol .pct.hot { color: #ffc300; }
+  .vol .pct.mb { width: 104px; }
+  .vol input.free { background: none; }
+  .cap { margin: 10px 16px 2px; font-size: 13px; font-weight: 600; color: #9a9a9a; }
   .sel i.dev { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   :global(html), :global(body) { margin: 0; background: #151515; overflow: hidden; user-select: none; }
   svg { flex: none; }

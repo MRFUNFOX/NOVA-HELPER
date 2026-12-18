@@ -48,7 +48,20 @@ pub struct RecSettings {
     /// Громкость микрофона и звука компьютера в записи, % (0–200; 100 — как есть)
     pub mic_vol: u32,
     pub sys_vol: u32,
+    /// Сколько места могут занять ролики хелпера, ГБ; 0 — без ограничения. Сверх — самые старые удаляются
+    pub limit_gb: u32,
+    /// Какие уведомления показывать (предупреждения об ошибках — всегда)
+    pub n_saved: bool,
+    pub n_record: bool,
+    pub n_replay: bool,
+    pub n_mic: bool,
 }
+
+/// Варианты ограничения места под ролики, ГБ (0 — без ограничения)
+pub const LIMITS_GB: [u32; 7] = [0, 10, 20, 50, 100, 200, 500];
+/// Ручной битрейт, Мбит/с (0 — авто)
+pub const MBPS_MIN: u32 = 0;
+pub const MBPS_MAX: u32 = 80;
 
 /// Предел усиления звука, %
 pub const MAX_VOL: u32 = 200;
@@ -60,7 +73,7 @@ pub const KEY_NAMES: [&str; 5] = ["Запись", "Сохранить повто
 
 impl Default for RecSettings {
     fn default() -> Self {
-        Self { replay_on: false, minutes: 15, res: "1080p".into(), fps: 60, folder: String::new(), mic: true, sys: true, tracks: "mix".into(), mbps: 0, keys: DEFAULT_KEYS.map(String::from).to_vec(), engine2: false, mic_dev: String::new(), sys_dev: String::new(), mic_vol: 100, sys_vol: 100 }
+        Self { replay_on: false, minutes: 15, res: "1080p".into(), fps: 60, folder: String::new(), mic: true, sys: true, tracks: "mix".into(), mbps: 0, keys: DEFAULT_KEYS.map(String::from).to_vec(), engine2: false, mic_dev: String::new(), sys_dev: String::new(), mic_vol: 100, sys_vol: 100, limit_gb: 0, n_saved: true, n_record: true, n_replay: true, n_mic: true }
     }
 }
 
@@ -70,6 +83,12 @@ impl RecSettings {
         self.minutes = self.minutes.clamp(MIN_MINUTES, MAX_MINUTES);
         self.mic_vol = self.mic_vol.min(MAX_VOL);
         self.sys_vol = self.sys_vol.min(MAX_VOL);
+        if !LIMITS_GB.contains(&self.limit_gb) {
+            self.limit_gb = 0;
+        }
+        if !(MBPS_MIN..=MBPS_MAX).contains(&self.mbps) {
+            self.mbps = 0;
+        }
         if !["360p", "480p", "720p", "1080p", "1440p", "native"].contains(&self.res.as_str()) {
             self.res = "1080p".into();
         }
@@ -78,9 +97,6 @@ impl RecSettings {
         }
         if self.tracks != "split" {
             self.tracks = "mix".into();
-        }
-        if !MBPS.contains(&self.mbps) {
-            self.mbps = 0;
         }
         // Пусто или старые настройки без клавиш — стандартные
         self.keys.resize(DEFAULT_KEYS.len(), String::new());
@@ -93,8 +109,6 @@ impl RecSettings {
     }
 }
 
-/// Варианты битрейта в настройках, Мбит/с (0 — авто)
-pub const MBPS: [u32; 7] = [0, 10, 15, 20, 30, 40, 50];
 
 /// Битрейт видео с учётом настройки, кбит/с
 pub fn video_kbps(s: &RecSettings) -> u32 {
@@ -421,6 +435,34 @@ pub fn clip_name(kind: &str, y: i32, mo: u32, d: u32, h: u32, mi: u32, s: u32) -
     format!("{kind} {y:04}-{mo:02}-{d:02} {h:02}-{mi:02}-{s:02}.mp4")
 }
 
+/// Ролик, сохранённый хелпером: «Повтор 2026-12-12 00-05-09.mp4» или «Запись …»
+pub fn is_our_clip(name: &str) -> bool {
+    let rest = name.strip_prefix("Повтор ").or_else(|| name.strip_prefix("Запись "));
+    let Some(body) = rest.and_then(|r| r.strip_suffix(".mp4")) else { return false };
+    body.len() == 19 && body.bytes().enumerate().all(|(i, b)| match i {
+        4 | 7 | 13 | 16 => b == b'-',
+        10 => b == b' ',
+        _ => b.is_ascii_digit(),
+    })
+}
+
+/// Какие ролики удалить, чтобы уложиться в `limit` байт: только свои, от самых старых; самый новый не трогаем.
+/// `files` — (имя, размер, время изменения)
+pub fn over_limit(files: &[(String, u64, u64)], limit: u64) -> Vec<String> {
+    let mut ours: Vec<&(String, u64, u64)> = files.iter().filter(|f| is_our_clip(&f.0)).collect();
+    ours.sort_by_key(|f| f.2);
+    let mut total: u64 = ours.iter().map(|f| f.1).sum();
+    let mut out = Vec::new();
+    for f in ours.iter().take(ours.len().saturating_sub(1)) {
+        if total <= limit {
+            break;
+        }
+        total -= f.1;
+        out.push(f.0.clone());
+    }
+    out
+}
+
 /// Время «02:14» / «1:02:14» для таймера записи
 pub fn clock(secs: u64) -> String {
     let (h, m, s) = (secs / 3600, secs % 3600 / 60, secs % 60);
@@ -651,7 +693,8 @@ mod tests {
         assert_eq!(video_kbps(&s), 30_000);
         assert!(capture_args(Source::Ddagrab, "h264_mf", &s, 0, (0, 0), (1920, 1080), "d", 0, 1).join(" ").contains("-b:v 30000k"));
         assert_eq!(video_kbps(&RecSettings::default()), 21_000);
-        assert_eq!(RecSettings { mbps: 33, ..Default::default() }.sanitized().mbps, 0);
+        assert_eq!(RecSettings { mbps: 33, ..Default::default() }.sanitized().mbps, 33);
+        assert_eq!(RecSettings { mbps: 500, ..Default::default() }.sanitized().mbps, 0);
     }
 
     #[test]
@@ -715,5 +758,25 @@ mod tests {
         assert_eq!(clip_name("Повтор", 2026, 12, 12, 0, 5, 9), "Повтор 2026-12-12 00-05-09.mp4");
         assert_eq!(clock(134), "02:14");
         assert_eq!(clock(3734), "1:02:14");
+    }
+
+    #[test]
+    fn disk_limit() {
+        assert!(is_our_clip("Повтор 2026-12-12 00-05-09.mp4"));
+        assert!(is_our_clip("Запись 2026-12-12 00-05-09.mp4"));
+        assert!(!is_our_clip("Мой ролик.mp4"));
+        assert!(!is_our_clip("Повтор 2026-12-12 00-05-09 (1).mp4"));
+        let gb = 1_000_000_000;
+        let f = |n: &str, s: u64, t: u64| (n.to_string(), s, t);
+        let files = vec![
+            f("Повтор 2026-12-01 10-00-00.mp4", 4 * gb, 1),
+            f("Чужой.mp4", 100 * gb, 0),
+            f("Запись 2026-12-02 10-00-00.mp4", 4 * gb, 2),
+            f("Повтор 2026-12-03 10-00-00.mp4", 4 * gb, 3),
+        ];
+        assert_eq!(over_limit(&files, 10 * gb), vec!["Повтор 2026-12-01 10-00-00.mp4".to_string()]);
+        assert_eq!(over_limit(&files, 12 * gb), Vec::<String>::new());
+        // Даже если новый ролик сам больше предела — он остаётся
+        assert_eq!(over_limit(&files, gb).len(), 2);
     }
 }
