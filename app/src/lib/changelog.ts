@@ -19,6 +19,12 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.43',
+    test: true,
+    date: '2026-12-18',
+    items: ['Тестовая версия: новый механизм записи снимает копию экрана — жёлтой рамки вокруг игры больше нет, в том числе на Windows 10.'],
+  },
+  {
     version: '0.9.42',
     test: true,
     date: '2026-12-18',
