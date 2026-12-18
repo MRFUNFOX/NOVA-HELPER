@@ -19,6 +19,12 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.41',
+    test: true,
+    date: '2026-12-18',
+    items: ['Тестовая версия: в записи — громкость микрофона и звука компьютера, битрейт ползунком, ограничение места под ролики, выбор уведомлений; пока идёт повтор или запись, настройки качества закрыты; новый механизм больше не рисует жёлтую рамку вокруг игры (Windows 11).'],
+  },
+  {
     version: '0.9.40',
     test: true,
     date: '2026-12-18',
