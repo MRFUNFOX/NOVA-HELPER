@@ -27,6 +27,14 @@
     if (view === 'set' && st?.settings.engine2) void backend.recDevices().then(([m, o]) => { mics = ['', ...m]; outs = ['', ...o]; }).catch(() => {});
   });
   const devName = (d: string) => d || 'Как в Windows';
+  // Громкость: пока тянут ползунок — показываем число сразу, сохраняем, когда отпустили
+  let drag = $state<{ micVol?: number; sysVol?: number }>({});
+  const vol = (k: 'micVol' | 'sysVol') => drag[k] ?? st?.settings[k] ?? 100;
+  async function saveVol(k: 'micVol' | 'sysVol', v: number) {
+    if (!st) return;
+    try { set(await backend.recSaveSettings({ ...st.settings, [k]: v })); } catch (e) { err = String(e); }
+    drag = { ...drag, [k]: undefined };
+  }
   const MIN = [5, 10, 15, 20];
   const TRACKS: RecSettings['tracks'][] = ['mix', 'split'];
   const MBPS = [0, 10, 15, 20, 30, 40, 50];
@@ -339,6 +347,18 @@
         <button class="ib sm" aria-label="Больше" onclick={() => change('tracks', TRACKS, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
       </span>
     </div>
+    {#each [{ k: 'micVol', icon: 'mc', name: 'Громкость микрофона' }, { k: 'sysVol', icon: 'sk', name: 'Громкость компьютера' }] as const as row (row.k)}
+      <div class="r vol">
+        <svg width="28" height="28"><use href="#{row.icon}" /></svg>
+        <span class="t"><b>{row.name}</b><span>{vol(row.k) === 100 ? 'Как есть' : vol(row.k) > 100 ? 'Усилено' : vol(row.k) === 0 ? 'Не слышно' : 'Тише'}</span></span>
+        <input type="range" min="0" max="200" step="5" value={vol(row.k)} aria-label={row.name}
+          style="--p: {vol(row.k) / 2}%"
+          oninput={(e) => (drag = { ...drag, [row.k]: +e.currentTarget.value })}
+          onchange={(e) => saveVol(row.k, +e.currentTarget.value)}
+          ondblclick={() => saveVol(row.k, 100)} />
+        <i class="pct" class:hot={vol(row.k) > 100}>{vol(row.k)}%</i>
+      </div>
+    {/each}
     <p class="note">{st.settings.tracks === 'split' ? 'В ролике две звуковые дорожки: 1 — компьютер, 2 — микрофон. Удобно для монтажа: голос можно приглушить отдельно.' : 'Голос и звук компьютера смешаны в одну дорожку — ролик сразу можно выкладывать.'}</p>
     <div class="sep"></div>
     <!-- Проверка нового механизма записи (v2): только повтор, без звука — шаг 1 из claude/recorder-v2-spec.md -->
@@ -406,6 +426,14 @@
 </div>
 
 <style>
+  .vol input[type='range'] { appearance: none; width: 150px; height: 24px; flex-shrink: 0; background: transparent; cursor: pointer; margin: 0; }
+  .vol input[type='range']::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, #ffc300 var(--p), #3a3a3a var(--p)); }
+  .vol input[type='range']::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #f2f2f2; margin-top: -6px; box-shadow: 0 0 0 4px rgba(255, 195, 0, 0); transition: box-shadow 0.15s; }
+  .vol input[type='range']:hover::-webkit-slider-thumb, .vol input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px rgba(255, 195, 0, 0.25); }
+  .vol .t b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vol input[type='range'] { background: linear-gradient(#777, #777) 50% 50% / 2px 10px no-repeat; }
+  .vol .pct { font-style: normal; width: 48px; text-align: right; color: #ddd; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .vol .pct.hot { color: #ffc300; }
   .sel i.dev { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   :global(html), :global(body) { margin: 0; background: #151515; overflow: hidden; user-select: none; }
   svg { flex: none; }

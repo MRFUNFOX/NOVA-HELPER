@@ -606,7 +606,8 @@ fn run_audio(cfg: &Cfg, t0: Instant, stop: &AtomicBool, rings: &Mutex<Vec<Ring>>
         let due = (t0.elapsed().as_secs_f64() * core::AUDIO_RATE as f64) as u64;
         while due >= sent + CHUNK {
             let n = CHUNK as usize;
-            let tr = core::tracks(&ra::take(&mic, n), &ra::take(&sys, n), ra::MIC_ON.load(Ordering::Relaxed), ra::SYS_ON.load(Ordering::Relaxed), cfg.split);
+            let (m, s) = ra::take_both(&mic, &sys, n);
+            let tr = core::tracks(&m, &s, ra::MIC_ON.load(Ordering::Relaxed), ra::SYS_ON.load(Ordering::Relaxed), cfg.split);
             let ts = sent * 10_000_000 / core::AUDIO_RATE as u64; // сотни нс от t0
             for (i, pcm) in tr.iter().enumerate() {
                 for (t100, data) in encs[i].encode(pcm, ts, CHUNK * 10_000_000 / core::AUDIO_RATE as u64)? {

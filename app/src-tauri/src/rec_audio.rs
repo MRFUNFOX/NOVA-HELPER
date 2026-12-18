@@ -12,7 +12,7 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use std::collections::VecDeque;
 use std::io::Write;
 use std::net::TcpListener;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -20,6 +20,15 @@ use std::time::{Duration, Instant};
 /// Микрофон и звук компьютера включены (меняются на лету, без перезапуска записи)
 pub static MIC_ON: AtomicBool = AtomicBool::new(true);
 pub static SYS_ON: AtomicBool = AtomicBool::new(true);
+/// Громкость, % (меняется на лету)
+pub static MIC_VOL: AtomicU32 = AtomicU32::new(100);
+pub static SYS_VOL: AtomicU32 = AtomicU32::new(100);
+
+/// Взять `n` кадров микрофона и компьютера с учётом громкости
+pub(crate) fn take_both(mic: &Buf, sys: &Buf, n: usize) -> (Vec<f32>, Vec<f32>) {
+    use crate::rec2_core::gain;
+    (gain(take(mic, n), MIC_VOL.load(Ordering::Relaxed)), gain(take(sys, n), SYS_VOL.load(Ordering::Relaxed)))
+}
 
 pub(crate) type Buf = Arc<Mutex<VecDeque<f32>>>;
 
@@ -193,7 +202,8 @@ fn run(listener: TcpListener, stop: Arc<AtomicBool>, t0: Instant) {
         let due = (t0.elapsed().as_secs_f64() * AUDIO_RATE as f64) as u64;
         let n = due.saturating_sub(sent) as usize;
         if n > 0 {
-            let out = interleave(&take(&mic, n), &take(&sys, n), MIC_ON.load(Ordering::Relaxed), SYS_ON.load(Ordering::Relaxed));
+            let (m, s) = take_both(&mic, &sys, n);
+            let out = interleave(&m, &s, MIC_ON.load(Ordering::Relaxed), SYS_ON.load(Ordering::Relaxed));
             let bytes: Vec<u8> = out.iter().flat_map(|v| v.to_le_bytes()).collect();
             if conn.write_all(&bytes).is_err() {
                 // ffmpeg закрылся — сторож перезапустит запись

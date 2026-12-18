@@ -155,6 +155,15 @@ pub const AUDIO_RATE: u32 = 48_000;
 pub const AAC_BYTES: u32 = 20_000;
 
 /// Стерео f32 → 16 бит (так принимает кодер AAC Windows), с ограничением громкости
+/// Громкость источника: `pct` процентов (100 — без изменений)
+pub fn gain(mut v: Vec<f32>, pct: u32) -> Vec<f32> {
+    if pct != 100 {
+        let k = pct as f32 / 100.0;
+        v.iter_mut().for_each(|x| *x *= k);
+    }
+    v
+}
+
 pub fn to_i16(x: f32) -> i16 { (x.clamp(-1.0, 1.0) * 32767.0) as i16 }
 
 /// Микрофон и компьютер (стерео, по `n` кадров) → дорожки 16 бит.
@@ -180,6 +189,14 @@ pub fn audio_from(pk: Vec<Packet>, tv0: u64) -> (Vec<Packet>, u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn volume() {
+        assert_eq!(gain(vec![0.25, -0.5], 200), vec![0.5, -1.0]);
+        assert_eq!(gain(vec![0.5], 0), vec![0.0]);
+        assert_eq!(gain(vec![0.3], 100), vec![0.3]);
+        assert_eq!(to_i16(gain(vec![0.8], 200)[0]), 32767);
+    }
 
     #[test]
     fn options_follow_monitor() {

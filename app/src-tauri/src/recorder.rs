@@ -141,6 +141,8 @@ pub fn load(app: &AppHandle) -> RecSettings {
     }
     crate::rec_audio::MIC_ON.store(s.mic, Ordering::Relaxed);
     crate::rec_audio::SYS_ON.store(s.sys, Ordering::Relaxed);
+    crate::rec_audio::MIC_VOL.store(s.mic_vol, Ordering::Relaxed);
+    crate::rec_audio::SYS_VOL.store(s.sys_vol, Ordering::Relaxed);
     s
 }
 
@@ -1222,6 +1224,9 @@ pub fn rec_save_settings(app: AppHandle, settings: RecSettings) -> Result<RecSta
     // Клавиши меняются только через rec_set_key (с проверкой)
     let new = RecSettings { replay_on: old.replay_on, keys: old.keys.clone(), ..settings }.sanitized();
     store(&app, &new)?;
+    // Громкость — сразу, без перезапуска записи
+    crate::rec_audio::MIC_VOL.store(new.mic_vol, Ordering::Relaxed);
+    crate::rec_audio::SYS_VOL.store(new.sys_vol, Ordering::Relaxed);
     // Качество или дорожки изменились — ffmpeg перезапускается с новыми настройками (повтор начнётся заново).
     // Микрофон и звук компьютера включаются на лету, без перезапуска.
     if (old.res.as_str(), old.fps, old.tracks.as_str(), old.mbps) != (new.res.as_str(), new.fps, new.tracks.as_str(), new.mbps) {

@@ -45,7 +45,13 @@ pub struct RecSettings {
     /// Микрофон и устройство, с которого берём звук компьютера (название; пусто — по умолчанию Windows)
     pub mic_dev: String,
     pub sys_dev: String,
+    /// Громкость микрофона и звука компьютера в записи, % (0–200; 100 — как есть)
+    pub mic_vol: u32,
+    pub sys_vol: u32,
 }
+
+/// Предел усиления звука, %
+pub const MAX_VOL: u32 = 200;
 
 /// Клавиши записи по умолчанию (порядок как в RecSettings.keys)
 pub const DEFAULT_KEYS: [&str; 5] = ["Alt+F9", "Alt+F10", "Alt+Shift+F10", "Alt+X", "Ctrl+Alt+M"];
@@ -54,7 +60,7 @@ pub const KEY_NAMES: [&str; 5] = ["Запись", "Сохранить повто
 
 impl Default for RecSettings {
     fn default() -> Self {
-        Self { replay_on: false, minutes: 15, res: "1080p".into(), fps: 60, folder: String::new(), mic: true, sys: true, tracks: "mix".into(), mbps: 0, keys: DEFAULT_KEYS.map(String::from).to_vec(), engine2: false, mic_dev: String::new(), sys_dev: String::new() }
+        Self { replay_on: false, minutes: 15, res: "1080p".into(), fps: 60, folder: String::new(), mic: true, sys: true, tracks: "mix".into(), mbps: 0, keys: DEFAULT_KEYS.map(String::from).to_vec(), engine2: false, mic_dev: String::new(), sys_dev: String::new(), mic_vol: 100, sys_vol: 100 }
     }
 }
 
@@ -62,6 +68,8 @@ impl RecSettings {
     /// Привести к допустимым значениям (файл могли править руками)
     pub fn sanitized(mut self) -> Self {
         self.minutes = self.minutes.clamp(MIN_MINUTES, MAX_MINUTES);
+        self.mic_vol = self.mic_vol.min(MAX_VOL);
+        self.sys_vol = self.sys_vol.min(MAX_VOL);
         if !["360p", "480p", "720p", "1080p", "1440p", "native"].contains(&self.res.as_str()) {
             self.res = "1080p".into();
         }
