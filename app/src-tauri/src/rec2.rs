@@ -16,7 +16,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use windows::core::{Interface, GUID};
-use windows::Graphics::Capture::{Direct3D11CaptureFramePool, GraphicsCaptureItem, GraphicsCaptureSession};
+use windows::Graphics::Capture::{Direct3D11CaptureFramePool, GraphicsCaptureAccess, GraphicsCaptureAccessKind, GraphicsCaptureItem, GraphicsCaptureSession};
 use windows::Graphics::DirectX::Direct3D11::IDirect3DDevice;
 use windows::Graphics::DirectX::DirectXPixelFormat;
 use windows::Win32::Foundation::{HMODULE, HWND, RECT};
@@ -249,9 +249,14 @@ fn run(
         hr(CreateDirect3D11DeviceFromDXGIDevice(&dxgi), "Устройство захвата")?.cast().map_err(|e| e.to_string())?
     };
     let pool = hr(Direct3D11CaptureFramePool::CreateFreeThreaded(&d3d, DirectXPixelFormat::B8G8R8A8UIntNormalized, 2, isz), "Пул кадров")?;
+    // Windows 11 рисует жёлтую рамку вокруг записываемого окна. Убрать её можно только с разрешения,
+    // которое настольному приложению выдаётся без вопросов; на Windows 10 такого нет — рамка останется.
+    let borderless = GraphicsCaptureAccess::RequestAccessAsync(GraphicsCaptureAccessKind::Borderless)
+        .and_then(|op| op.get())
+        .is_ok_and(|st| st == windows::Security::Authorization::AppCapabilityAccess::AppCapabilityAccessStatus::Allowed);
     let session: GraphicsCaptureSession = hr(pool.CreateCaptureSession(&item), "Сессия захвата")?;
     let _ = session.SetIsCursorCaptureEnabled(false);
-    let _ = session.SetIsBorderRequired(false); // Windows 11: без жёлтой рамки
+    let border_off = borderless && session.SetIsBorderRequired(false).is_ok();
     hr(session.StartCapture(), "Старт захвата")?;
 
     // ── Свой кадр-источник (копия последнего от Windows) и видеопроцессор ──
@@ -315,7 +320,7 @@ fn run(
     let enc = Encoder::new(&dev, out, fps, kbps)?;
     let ring = Ring::create(&cfg.dir.join("replay.buf"), core::ring_bytes(kbps, cfg.minutes)).map_err(|e| e.to_string())?;
     *ring_slot.lock().unwrap() = Some(ring);
-    *info.lock().unwrap() = format!("захват: {what} {}x{} → {}x{} · {fps} к/с · {} кбит/с · кодер: {}", src_size.0, src_size.1, out.0, out.1, kbps, enc.name);
+    *info.lock().unwrap() = format!("захват: {what} {}x{} → {}x{} · {fps} к/с · {} кбит/с · кодер: {} · рамка: {}", src_size.0, src_size.1, out.0, out.1, kbps, enc.name, if border_off { "нет" } else { "есть" });
     let _ = ready.send(Ok(()));
 
     // ── Главный цикл: ровно fps кадров в секунду ──
