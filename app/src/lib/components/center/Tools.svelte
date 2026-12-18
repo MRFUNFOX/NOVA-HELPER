@@ -5,6 +5,7 @@
   import GameDocs from '../game/GameDocs.svelte';
   import BuyersView from '../BuyersView.svelte';
   import CalcView from '../CalcView.svelte';
+  import AdsView from '../AdsView.svelte';
   import AiPanel from '../AiPanel.svelte';
   import WikiView from '../WikiView.svelte';
   import Icon from '../Icon.svelte';
@@ -16,7 +17,7 @@
   // Открытая статья вики живёт в app.view — кнопка «назад» и переходы между вкладками её не теряют
   let wikiId = $state(app.view.kind === 'wiki' ? (app.view.article ?? '') : '');
   $effect(() => { if (kind === 'wiki' && app.view.kind === 'wiki' && (app.view.article ?? '') !== wikiId) app.view = { kind: 'wiki', article: wikiId || undefined }; });
-  const earn = $derived(app.view.kind === 'calc' && app.calcEnabled ? 'calc' : 'buyers');
+  const earn = $derived(app.view.kind === 'ads' ? 'ads' : app.view.kind === 'calc' && app.calcEnabled ? 'calc' : 'buyers');
 
   const TITLE = { rules: 'Правила', laws: 'Законы', earn: 'Заработок', ai: 'ИИ-помощник', wiki: 'Вики' } as const;
   const LEAD = {
@@ -31,10 +32,11 @@
 <header class="c-head" class:small={kind === 'wiki'}>
   <h1 class="c-h1">{kind === 'laws' && app.serverName ? `Законы ${app.serverName}` : TITLE[kind]}</h1>
   <p>{LEAD[kind]}</p>
-  {#if kind === 'earn' && app.buyersEnabled && app.calcEnabled}
+  {#if kind === 'earn' && (app.buyersEnabled || app.calcEnabled)}
     <div class="c-seg" role="tablist" aria-label="Что показывать">
       <button role="tab" aria-selected={earn === 'buyers'} class:on={earn === 'buyers'} onclick={() => (app.view = { kind: 'buyers' })}>Скупщики</button>
       <button role="tab" aria-selected={earn === 'calc'} class:on={earn === 'calc'} onclick={() => (app.view = { kind: 'calc' })}>Учёт{#if isNew('calc')}<i class="new">NEW</i>{/if}</button>
+      <button role="tab" aria-selected={earn === 'ads'} class:on={earn === 'ads'} onclick={() => (app.view = { kind: 'ads' })}>Объявления<i class="new">NEW</i></button>
     </div>
   {:else if kind === 'ai' && ai.ready}
     <div class="c-seg">
@@ -49,7 +51,7 @@
   {:else if kind === 'laws'}<GameDocs section="laws" />
   {:else if kind === 'wiki'}<WikiView bind:id={wikiId} />
   {:else if kind === 'earn'}
-    {#if earn === 'calc'}<CalcView />{:else}<div class="pad"><BuyersView /></div>{/if}
+    {#if earn === 'ads'}<AdsView />{:else if earn === 'calc'}<CalcView />{:else}<div class="pad"><BuyersView /></div>{/if}
   {:else}
     <div class="ai"><AiPanel bind:view={aiView} /></div>
   {/if}
