@@ -27,6 +27,12 @@
     if (view === 'set' && st?.settings.engine2) void backend.recDevices().then(([m, o]) => { mics = ['', ...m]; outs = ['', ...o]; }).catch(() => {});
   });
   const devName = (d: string) => d || 'Как в Windows';
+  // Пока идёт повтор или запись, настройки, из-за которых запись пришлось бы перезапустить, закрыты
+  const busy = $derived(!!st && (st.replayOn || st.recording));
+  const lockTip = $derived(
+    !st ? '' : st.replayOn && st.recording ? 'Остановите запись и выключите повтор, чтобы изменить'
+      : st.recording ? 'Идёт запись — остановите её, чтобы изменить' : 'Выключите мгновенный повтор, чтобы изменить',
+  );
   const LIMITS = [0, 10, 20, 50, 100, 200, 500];
   const NOTES = [
     { k: 'nSaved', icon: 'sv', name: 'Ролик сохранён', what: 'Повтор или запись сохранены' },
@@ -309,40 +315,40 @@
       <svg class="save" width="24" height="24"><use href="#sv" /></svg>
     </button>
     <div class="sep"></div>
-    <div class="r">
+    <div class="r" class:locked={busy} data-tip={busy ? lockTip : null}>
       <svg width="28" height="28"><use href="#tm" /></svg>
       <span class="t"><b>Длина повтора</b><span>Займёт около {gb} ГБ на диске</span></span>
       <span class="sel">
-        <button class="ib sm" aria-label="Меньше" onclick={() => change('minutes', MIN, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
+        <button class="ib sm" disabled={busy} aria-label="Меньше" onclick={() => change('minutes', MIN, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
         <i>{st.settings.minutes} мин</i>
-        <button class="ib sm" aria-label="Больше" onclick={() => change('minutes', MIN, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
+        <button class="ib sm" disabled={busy} aria-label="Больше" onclick={() => change('minutes', MIN, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
       </span>
     </div>
     <p class="note">Пока повтор включён, хелпер держит наготове последние {st.settings.minutes} минут игры. Сохранить их можно клавишами {k(1)} или кнопкой на главном экране.</p>
     {#if err}<p class="note warn">{err}</p>{/if}
   {:else if view === 'set'}
-    <div class="r">
+    <div class="r" class:locked={busy} data-tip={busy ? lockTip : null}>
       <svg width="28" height="28"><use href="#vd" /></svg>
       <span class="t"><b>Разрешение</b><span>Размер картинки в ролике</span></span>
       <span class="sel">
-        <button class="ib sm" aria-label="Меньше" onclick={() => change('res', RES, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
+        <button class="ib sm" disabled={busy} aria-label="Меньше" onclick={() => change('res', RES, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
         <i>{RES_NAME[st.settings.res]}</i>
-        <button class="ib sm" aria-label="Больше" onclick={() => change('res', RES, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
+        <button class="ib sm" disabled={busy} aria-label="Больше" onclick={() => change('res', RES, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
       </span>
     </div>
-    <div class="r">
+    <div class="r" class:locked={busy} data-tip={busy ? lockTip : null}>
       <svg width="28" height="28"><use href="#vd" /></svg>
       <span class="t"><b>Кадры в секунду</b><span>Плавность видео</span></span>
       <span class="sel">
-        <button class="ib sm" aria-label="Меньше" onclick={() => change('fps', FPS, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
+        <button class="ib sm" disabled={busy} aria-label="Меньше" onclick={() => change('fps', FPS, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
         <i>{st.settings.fps}</i>
-        <button class="ib sm" aria-label="Больше" onclick={() => change('fps', FPS, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
+        <button class="ib sm" disabled={busy} aria-label="Больше" onclick={() => change('fps', FPS, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
       </span>
     </div>
-    <div class="r vol">
+    <div class="r vol" class:locked={busy} data-tip={busy ? lockTip : null}>
       <svg width="28" height="28"><use href="#bt" /></svg>
       <span class="t"><b>Битрейт</b><span>{vol('mbps') ? 'Выбран вручную' : 'Подобран сам'}</span></span>
-      <input class="free" type="range" min="0" max="80" step="1" value={vol('mbps')} aria-label="Битрейт"
+      <input class="free" disabled={busy} type="range" min="0" max="80" step="1" value={vol('mbps')} aria-label="Битрейт"
         style="--p: {vol('mbps') / 0.8}%"
         oninput={(e) => (drag = { ...drag, mbps: +e.currentTarget.value })}
         onchange={(e) => saveVol('mbps', +e.currentTarget.value)}
@@ -350,13 +356,13 @@
       <i class="pct mb">{vol('mbps') ? `${vol('mbps')} Мбит/с` : `Авто · ${st.autoMbps}`}</i>
     </div>
     <div class="sep"></div>
-    <div class="r">
+    <div class="r" class:locked={busy} data-tip={busy ? lockTip : null}>
       <svg width="28" height="28"><use href="#tr" /></svg>
       <span class="t"><b>Дорожки</b><span>{st.settings.tracks === 'split' ? 'Компьютер и микрофон — отдельно' : 'Весь звук вместе'}</span></span>
       <span class="sel">
-        <button class="ib sm" aria-label="Меньше" onclick={() => change('tracks', TRACKS, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
+        <button class="ib sm" disabled={busy} aria-label="Меньше" onclick={() => change('tracks', TRACKS, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
         <i>{st.settings.tracks === 'split' ? 'Раздельно' : 'Одна'}</i>
-        <button class="ib sm" aria-label="Больше" onclick={() => change('tracks', TRACKS, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
+        <button class="ib sm" disabled={busy} aria-label="Больше" onclick={() => change('tracks', TRACKS, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
       </span>
     </div>
     {#each [{ k: 'micVol', icon: 'mc', name: 'Громкость микрофона' }, { k: 'sysVol', icon: 'sk', name: 'Громкость компьютера' }] as const as row (row.k)}
@@ -374,32 +380,32 @@
     <p class="note">{st.settings.tracks === 'split' ? 'В ролике две звуковые дорожки: 1 — компьютер, 2 — микрофон. Удобно для монтажа: голос можно приглушить отдельно.' : 'Голос и звук компьютера смешаны в одну дорожку — ролик сразу можно выкладывать.'}</p>
     <div class="sep"></div>
     <!-- Проверка нового механизма записи (v2): только повтор, без звука — шаг 1 из claude/recorder-v2-spec.md -->
-    <div class="r">
+    <div class="r" class:locked={busy} data-tip={busy ? lockTip : null}>
       <svg width="28" height="28"><use href="#vd" /></svg>
       <span class="t"><b>Механизм записи</b><span>{st.settings.engine2 ? 'Новый — проверка: только повтор' : 'Прежний'}</span></span>
       <span class="sel">
-        <button class="ib sm" aria-label="Меньше" onclick={() => change('engine2', ENGINE, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
+        <button class="ib sm" disabled={busy} aria-label="Меньше" onclick={() => change('engine2', ENGINE, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
         <i>{st.settings.engine2 ? 'Новый' : 'Прежний'}</i>
-        <button class="ib sm" aria-label="Больше" onclick={() => change('engine2', ENGINE, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
+        <button class="ib sm" disabled={busy} aria-label="Больше" onclick={() => change('engine2', ENGINE, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
       </span>
     </div>
     {#if st.settings.engine2}
-      <div class="r">
+      <div class="r" class:locked={busy} data-tip={busy ? lockTip : null}>
         <svg width="28" height="28"><use href="#mc" /></svg>
         <span class="t"><b>Микрофон</b><span>Откуда записывать голос</span></span>
         <span class="sel">
-          <button class="ib sm" aria-label="Предыдущий" onclick={() => change('micDev', mics, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
+          <button class="ib sm" disabled={busy} aria-label="Предыдущий" onclick={() => change('micDev', mics, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
           <i class="dev" title={devName(st.settings.micDev)}>{devName(st.settings.micDev)}</i>
-          <button class="ib sm" aria-label="Следующий" onclick={() => change('micDev', mics, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
+          <button class="ib sm" disabled={busy} aria-label="Следующий" onclick={() => change('micDev', mics, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
         </span>
       </div>
-      <div class="r">
+      <div class="r" class:locked={busy} data-tip={busy ? lockTip : null}>
         <svg width="28" height="28"><use href="#tr" /></svg>
         <span class="t"><b>Звук компьютера</b><span>Колонки или наушники</span></span>
         <span class="sel">
-          <button class="ib sm" aria-label="Предыдущее" onclick={() => change('sysDev', outs, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
+          <button class="ib sm" disabled={busy} aria-label="Предыдущее" onclick={() => change('sysDev', outs, -1)}><svg width="18" height="18"><use href="#lf" /></svg></button>
           <i class="dev" title={devName(st.settings.sysDev)}>{devName(st.settings.sysDev)}</i>
-          <button class="ib sm" aria-label="Следующее" onclick={() => change('sysDev', outs, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
+          <button class="ib sm" disabled={busy} aria-label="Следующее" onclick={() => change('sysDev', outs, 1)}><svg width="18" height="18"><use href="#ch" /></svg></button>
         </span>
       </div>
     {/if}
@@ -469,6 +475,12 @@
   .vol .pct.hot { color: #ffc300; }
   .vol .pct.mb { width: 104px; }
   .vol input.free { background: none; }
+  .r.locked { position: relative; }
+  .r.locked > :not(svg:first-child, .t) { opacity: 0.35; pointer-events: none; }
+  .r.locked .t b::after { content: ''; display: inline-block; width: 12px; height: 12px; margin-left: 8px; vertical-align: -1px; background: currentColor; opacity: 0.55;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z'/%3E%3C/svg%3E") center / contain no-repeat; }
+  .r.locked[data-tip]:hover::after { content: attr(data-tip); position: absolute; right: 16px; top: calc(100% - 10px); z-index: 5; padding: 8px 12px; border-radius: 8px;
+    background: #2b2b2b; border: 1px solid #ffc300; color: #f2f2f2; font-size: 13px; white-space: nowrap; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); pointer-events: none; }
   .cap { margin: 10px 16px 2px; font-size: 13px; font-weight: 600; color: #9a9a9a; }
   .sel i.dev { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   :global(html), :global(body) { margin: 0; background: #151515; overflow: hidden; user-select: none; }

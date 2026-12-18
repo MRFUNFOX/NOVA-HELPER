@@ -1264,7 +1264,18 @@ pub fn rec_remove(app: AppHandle) -> Result<RecState, String> {
 pub fn rec_save_settings(app: AppHandle, settings: RecSettings) -> Result<RecState, String> {
     let old = load(&app);
     // Клавиши меняются только через rec_set_key (с проверкой)
-    let new = RecSettings { replay_on: old.replay_on, keys: old.keys.clone(), ..settings }.sanitized();
+    let mut new = RecSettings { replay_on: old.replay_on, keys: old.keys.clone(), ..settings }.sanitized();
+    // Пока идёт повтор или запись, то, что потребовало бы перезапуска, не меняем (в интерфейсе эти пункты закрыты)
+    if old.replay_on || lock().record_from.is_some() {
+        new.res = old.res.clone();
+        new.fps = old.fps;
+        new.minutes = old.minutes;
+        new.mbps = old.mbps;
+        new.tracks = old.tracks.clone();
+        new.engine2 = old.engine2;
+        new.mic_dev = old.mic_dev.clone();
+        new.sys_dev = old.sys_dev.clone();
+    }
     store(&app, &new)?;
     // Громкость — сразу, без перезапуска записи
     crate::rec_audio::MIC_VOL.store(new.mic_vol, Ordering::Relaxed);
