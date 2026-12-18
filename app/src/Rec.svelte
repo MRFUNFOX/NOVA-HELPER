@@ -231,6 +231,7 @@
     {/if}
     <button class="ib" aria-label="Закрыть" title="Закрыть (Esc)" onclick={() => act('hide')}><svg width="26" height="26"><use href="#x" /></svg></button>
   </header>
+  <div class="body">
 
   {#if !st}
     <div class="empty"></div>
@@ -462,6 +463,7 @@
       <button class="reset" onclick={resetKeys}>Вернуть стандартные</button>
     </div>
   {/if}
+  </div>
 </div>
 
 <style>
@@ -489,6 +491,9 @@
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
   button:disabled { cursor: default; }
   button:focus-visible { outline: 2px solid #ffc300; outline-offset: -2px; }
+  .body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; scrollbar-width: thin; scrollbar-color: #4a4a4a transparent; }
+  .body::-webkit-scrollbar { width: 6px; }
+  .body::-webkit-scrollbar-thumb { background: #4a4a4a; border-radius: 3px; }
   .hd { height: 56px; flex: none; background: #3a3a3a; display: flex; align-items: center; padding: 0 16px; font-size: 18px; font-weight: 600; }
   .hd .g { flex: 1; }
   .ib { display: grid; place-items: center; color: #ddd; border-radius: 6px; }
