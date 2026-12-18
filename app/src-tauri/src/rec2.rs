@@ -19,12 +19,12 @@ use windows::core::{Interface, GUID};
 use windows::Graphics::Capture::{Direct3D11CaptureFramePool, GraphicsCaptureAccess, GraphicsCaptureAccessKind, GraphicsCaptureItem, GraphicsCaptureSession};
 use windows::Graphics::DirectX::Direct3D11::IDirect3DDevice;
 use windows::Graphics::DirectX::DirectXPixelFormat;
-use windows::Win32::Foundation::{HMODULE, HWND, RECT};
-use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_HARDWARE;
+use windows::Win32::Foundation::{HMODULE, HWND, POINT, RECT};
+use windows::Win32::Graphics::Direct3D::{D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_UNKNOWN};
 use windows::Win32::Graphics::Direct3D11::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
-use windows::Win32::Graphics::Dxgi::IDXGIDevice;
-use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, HMONITOR, MONITORINFO, MONITOR_DEFAULTTOPRIMARY};
+use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIAdapter1, IDXGIDevice, IDXGIFactory1, IDXGIOutput1, IDXGIOutputDuplication, IDXGIResource, DXGI_ERROR_ACCESS_LOST, DXGI_ERROR_WAIT_TIMEOUT, DXGI_OUTDUPL_FRAME_INFO};
+use windows::Win32::Graphics::Gdi::{ClientToScreen, GetMonitorInfoW, MonitorFromWindow, HMONITOR, MONITORINFO, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTOPRIMARY};
 use windows::Win32::Media::MediaFoundation::*;
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
 use windows::Win32::System::Variant::VARIANT;
@@ -195,6 +195,100 @@ fn game_window() -> Option<HWND> {
     unsafe { FindWindowW(windows::core::w!("grcWindow"), None).ok().filter(|h| !h.is_invalid()) }
 }
 
+/// Выход (монитор) и его видеокарта
+unsafe fn output_of(mon: HMONITOR) -> Option<(IDXGIAdapter1, IDXGIOutput1)> {
+    let f: IDXGIFactory1 = CreateDXGIFactory1().ok()?;
+    let mut i = 0;
+    while let Ok(ad) = f.EnumAdapters1(i) {
+        let mut j = 0;
+        while let Ok(o) = ad.EnumOutputs(j) {
+            if o.GetDesc().is_ok_and(|d| d.Monitor == mon) {
+                return o.cast::<IDXGIOutput1>().ok().map(|o1| (ad.clone(), o1));
+            }
+            j += 1;
+        }
+        i += 1;
+    }
+    None
+}
+
+/// Где на мониторе картинка игры (без рамок окна): x, y от угла монитора, ширина, высота
+unsafe fn crop_of(h: HWND, mon: &RECT) -> Option<(u32, u32, u32, u32)> {
+    let mut rc = RECT::default();
+    GetClientRect(h, &mut rc).ok()?;
+    let mut p = POINT { x: 0, y: 0 };
+    if !ClientToScreen(h, &mut p).as_bool() { return None; }
+    let l = p.x.max(mon.left);
+    let t = p.y.max(mon.top);
+    let r = (p.x + rc.right).min(mon.right);
+    let b = (p.y + rc.bottom).min(mon.bottom);
+    (r - l >= 64 && b - t >= 64).then(|| ((l - mon.left) as u32, (t - mon.top) as u32, (r - l) as u32, (b - t) as u32))
+}
+
+/// Откуда берём кадры
+enum Capture {
+    /// Копия экрана (DXGI Desktop Duplication): без рамки, снимает то, что видно на мониторе
+    Dup { out: IDXGIOutput1, dup: Option<IDXGIOutputDuplication> },
+    /// Захват Windows (запасной)
+    Wgc { pool: Direct3D11CaptureFramePool, session: GraphicsCaptureSession },
+}
+
+impl Capture {
+    /// Положить свежий кадр в `src`. false — нового кадра нет (повторим прошлый)
+    fn grab(&mut self, dev: &ID3D11Device, ctx: &ID3D11DeviceContext, src: &ID3D11Texture2D, size: (u32, u32), hwnd: Option<HWND>, mon: &RECT) -> Result<bool, String> {
+        match self {
+            Capture::Dup { out, dup } => unsafe {
+                // Копию сбрасывает смена режима экрана, UAC, полноэкранная игра — пересоздаём
+                if dup.is_none() {
+                    *dup = out.DuplicateOutput(dev).ok();
+                    if dup.is_none() { return Ok(false); }
+                }
+                let d = dup.as_ref().unwrap();
+                let mut fi = DXGI_OUTDUPL_FRAME_INFO::default();
+                let mut res: Option<IDXGIResource> = None;
+                match d.AcquireNextFrame(0, &mut fi, &mut res) {
+                    Ok(()) => {}
+                    Err(e) if e.code() == DXGI_ERROR_WAIT_TIMEOUT => return Ok(false),
+                    Err(e) if e.code() == DXGI_ERROR_ACCESS_LOST => { *dup = None; return Ok(false); }
+                    Err(e) => return Err(format!("Копия экрана: {e}")),
+                }
+                let mut got = false;
+                if fi.LastPresentTime != 0 {
+                    if let Some(t) = res.and_then(|r| r.cast::<ID3D11Texture2D>().ok()) {
+                        let (x, y, w, h) = hwnd.and_then(|h| crop_of(h, mon)).unwrap_or((0, 0, size.0, size.1));
+                        let b = D3D11_BOX { left: x, top: y, front: 0, right: x + w.min(size.0), bottom: y + h.min(size.1), back: 1 };
+                        ctx.CopySubresourceRegion(src, 0, 0, 0, 0, &t, 0, Some(&b));
+                        got = true;
+                    }
+                }
+                let _ = d.ReleaseFrame();
+                Ok(got)
+            },
+            Capture::Wgc { pool, .. } => {
+                let mut got = false;
+                while let Ok(f) = pool.TryGetNextFrame() {
+                    if let Ok(t) = f.Surface().and_then(|s| s.cast::<IDirect3DDxgiInterfaceAccess>()).and_then(|a| unsafe { a.GetInterface::<ID3D11Texture2D>() }) {
+                        let mut d = D3D11_TEXTURE2D_DESC::default();
+                        unsafe { t.GetDesc(&mut d); }
+                        let b = D3D11_BOX { left: 0, top: 0, front: 0, right: d.Width.min(size.0), bottom: d.Height.min(size.1), back: 1 };
+                        unsafe { ctx.CopySubresourceRegion(src, 0, 0, 0, 0, &t, 0, Some(&b)); }
+                        got = true;
+                    }
+                    let _ = f.Close();
+                }
+                Ok(got)
+            }
+        }
+    }
+
+    fn close(&mut self) {
+        match self {
+            Capture::Dup { dup, .. } => { *dup = None; }
+            Capture::Wgc { pool, session } => { let _ = session.Close(); let _ = pool.Close(); }
+        }
+    }
+}
+
 fn hr<T>(r: windows::core::Result<T>, what: &str) -> Result<T, String> { r.map_err(|e| format!("{what}: {e}")) }
 
 #[allow(clippy::too_many_arguments)]
@@ -206,60 +300,72 @@ fn run(
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         hr(MFStartup(MF_VERSION, MFSTARTUP_FULL), "Media Foundation")?;
     }
+    // ── Что снимаем: монитор с игрой ──
+    let hwnd = game_window();
+    let mon: HMONITOR = unsafe { match hwnd { Some(h) => MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), None => MonitorFromWindow(HWND::default(), MONITOR_DEFAULTTOPRIMARY) } };
+    let mon_rect = unsafe {
+        let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        let _ = GetMonitorInfoW(mon, &mut mi);
+        mi.rcMonitor
+    };
+    // Видеокарта, к которой подключён этот монитор: копия экрана берётся только с неё
+    let found = unsafe { output_of(mon) };
     // ── Видеокарта ──
     let (dev, ctx) = unsafe {
         let mut dev = None;
         let mut ctx = None;
-        hr(D3D11CreateDevice(None, D3D_DRIVER_TYPE_HARDWARE, HMODULE::default(),
-            D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT, None, D3D11_SDK_VERSION,
-            Some(&mut dev), None, Some(&mut ctx)), "Видеокарта")?;
+        let flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT;
+        let r = match &found {
+            Some((ad, _)) => D3D11CreateDevice(ad, D3D_DRIVER_TYPE_UNKNOWN, HMODULE::default(), flags, None, D3D11_SDK_VERSION, Some(&mut dev), None, Some(&mut ctx)),
+            None => D3D11CreateDevice(None, D3D_DRIVER_TYPE_HARDWARE, HMODULE::default(), flags, None, D3D11_SDK_VERSION, Some(&mut dev), None, Some(&mut ctx)),
+        };
+        hr(r, "Видеокарта")?;
         (dev.ok_or("Видеокарта")?, ctx.ok_or("Видеокарта")?)
     };
     unsafe {
         if let Ok(mt) = dev.cast::<ID3D11Multithread>() { let _ = mt.SetMultithreadProtected(true); }
     }
-    // ── Что снимаем ──
-    let hwnd = game_window();
-    let interop = hr(windows::core::factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>(), "Захват Windows")?;
-    let (item, mon_size, what): (GraphicsCaptureItem, (u32, u32), String) = unsafe {
-        match hwnd {
-            Some(h) => {
-                let mut rc = RECT::default();
-                let _ = GetClientRect(h, &mut rc);
-                let it = hr(interop.CreateForWindow::<GraphicsCaptureItem>(h), "Окно игры")?;
-                ((it), ((rc.right - rc.left).max(2) as u32, (rc.bottom - rc.top).max(2) as u32), "окно игры".into())
-            }
-            None => {
-                let m: HMONITOR = MonitorFromWindow(HWND::default(), MONITOR_DEFAULTTOPRIMARY);
-                let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
-                let _ = GetMonitorInfoW(m, &mut mi);
-                let r = mi.rcMonitor;
-                let it = hr(interop.CreateForMonitor::<GraphicsCaptureItem>(m), "Монитор")?;
-                (it, ((r.right - r.left) as u32, (r.bottom - r.top) as u32), "монитор".into())
-            }
+    let mon_size = ((mon_rect.right - mon_rect.left).max(2) as u32, (mon_rect.bottom - mon_rect.top).max(2) as u32);
+    // Размер ролика — по окну игры (без рамок Windows) или по всему монитору
+    let src_size = match hwnd.and_then(|h| unsafe { crop_of(h, &mon_rect) }) {
+        Some(c) => (c.2.max(2) & !1, c.3.max(2) & !1),
+        None => mon_size,
+    };
+    // Основной способ — копия экрана (DXGI): без жёлтой рамки на любой Windows.
+    // Запасной — захват окна Windows (рамку на Windows 10 убрать нельзя).
+    let mut cap = match found.as_ref().and_then(|(_, o)| unsafe { o.DuplicateOutput(&dev) }.ok()) {
+        Some(d) => Capture::Dup { out: found.as_ref().map(|f| f.1.clone()).unwrap(), dup: Some(d) },
+        None => {
+            let interop = hr(windows::core::factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>(), "Захват Windows")?;
+            let item: GraphicsCaptureItem = unsafe { match hwnd {
+                Some(h) => hr(interop.CreateForWindow(h), "Окно игры")?,
+                None => hr(interop.CreateForMonitor(mon), "Монитор")?,
+            } };
+            let isz = hr(item.Size(), "Размер окна")?;
+            let d3d: IDirect3DDevice = unsafe {
+                let dxgi: IDXGIDevice = hr(dev.cast(), "DXGI")?;
+                hr(CreateDirect3D11DeviceFromDXGIDevice(&dxgi), "Устройство захвата")?.cast().map_err(|e| e.to_string())?
+            };
+            let pool = hr(Direct3D11CaptureFramePool::CreateFreeThreaded(&d3d, DirectXPixelFormat::B8G8R8A8UIntNormalized, 2, isz), "Пул кадров")?;
+            let borderless = GraphicsCaptureAccess::RequestAccessAsync(GraphicsCaptureAccessKind::Borderless)
+                .and_then(|op| op.get())
+                .is_ok_and(|st| st == windows::Security::Authorization::AppCapabilityAccess::AppCapabilityAccessStatus::Allowed);
+            let session: GraphicsCaptureSession = hr(pool.CreateCaptureSession(&item), "Сессия захвата")?;
+            let _ = session.SetIsCursorCaptureEnabled(false);
+            if borderless { let _ = session.SetIsBorderRequired(false); }
+            hr(session.StartCapture(), "Старт захвата")?;
+            Capture::Wgc { pool, session }
         }
     };
-    let isz = hr(item.Size(), "Размер окна")?;
-    let src_size = (isz.Width.max(2) as u32, isz.Height.max(2) as u32);
-    let _ = mon_size;
+    let what = match (&cap, hwnd.is_some()) {
+        (Capture::Dup { .. }, true) => "копия экрана, окно игры (без рамки)",
+        (Capture::Dup { .. }, false) => "копия экрана, весь монитор (без рамки)",
+        (Capture::Wgc { .. }, true) => "захват окна Windows (запасной, рамка возможна)",
+        (Capture::Wgc { .. }, false) => "захват монитора Windows (запасной, рамка возможна)",
+    };
     let out = core::out_size(&cfg.res, src_size);
     let fps = cfg.fps.clamp(30, 60);
     let kbps = if cfg.mbps > 0 { cfg.mbps * 1000 } else { core::bitrate_kbps(out.1, fps) };
-
-    let d3d: IDirect3DDevice = unsafe {
-        let dxgi: IDXGIDevice = hr(dev.cast(), "DXGI")?;
-        hr(CreateDirect3D11DeviceFromDXGIDevice(&dxgi), "Устройство захвата")?.cast().map_err(|e| e.to_string())?
-    };
-    let pool = hr(Direct3D11CaptureFramePool::CreateFreeThreaded(&d3d, DirectXPixelFormat::B8G8R8A8UIntNormalized, 2, isz), "Пул кадров")?;
-    // Windows 11 рисует жёлтую рамку вокруг записываемого окна. Убрать её можно только с разрешения,
-    // которое настольному приложению выдаётся без вопросов; на Windows 10 такого нет — рамка останется.
-    let borderless = GraphicsCaptureAccess::RequestAccessAsync(GraphicsCaptureAccessKind::Borderless)
-        .and_then(|op| op.get())
-        .is_ok_and(|st| st == windows::Security::Authorization::AppCapabilityAccess::AppCapabilityAccessStatus::Allowed);
-    let session: GraphicsCaptureSession = hr(pool.CreateCaptureSession(&item), "Сессия захвата")?;
-    let _ = session.SetIsCursorCaptureEnabled(false);
-    let border_off = borderless && session.SetIsBorderRequired(false).is_ok();
-    hr(session.StartCapture(), "Старт захвата")?;
 
     // ── Свой кадр-источник (копия последнего от Windows) и видеопроцессор ──
     let tex = |w: u32, h: u32, fmt: DXGI_FORMAT, bind: D3D11_BIND_FLAG| -> Result<ID3D11Texture2D, String> {
@@ -322,7 +428,7 @@ fn run(
     let enc = Encoder::new(&dev, out, fps, kbps)?;
     let ring = Ring::create(&cfg.dir.join("replay.buf"), core::ring_bytes(kbps, cfg.minutes)).map_err(|e| e.to_string())?;
     *ring_slot.lock().unwrap() = Some(ring);
-    *info.lock().unwrap() = format!("захват: {what} {}x{} → {}x{} · {fps} к/с · {} кбит/с · кодер: {} · рамка: {}", src_size.0, src_size.1, out.0, out.1, kbps, enc.name, if border_off { "нет" } else { "есть" });
+    *info.lock().unwrap() = format!("захват: {what} {}x{} → {}x{} · {fps} к/с · {} кбит/с · кодер: {}", src_size.0, src_size.1, out.0, out.1, kbps, enc.name);
     let _ = ready.send(Ok(()));
 
     // ── Главный цикл: ровно fps кадров в секунду ──
@@ -335,28 +441,9 @@ fn run(
         let due = t0 + period * n as u32;
         let now = Instant::now();
         if due > now { std::thread::sleep(due - now); }
-        // Самый свежий кадр от Windows
-        let mut got = false;
-        while let Ok(f) = pool.TryGetNextFrame() {
-            if let Ok(s) = f.Surface() {
-                if let Ok(acc) = s.cast::<IDirect3DDxgiInterfaceAccess>() {
-                    if let Ok(t) = unsafe { acc.GetInterface::<ID3D11Texture2D>() } {
-                        let mut d = D3D11_TEXTURE2D_DESC::default();
-                        unsafe { t.GetDesc(&mut d); }
-                        // Окно поменяло размер — копируем, сколько влезает (перезапуск под новый размер — на шаге 3)
-                        if d.Width == src_size.0 && d.Height == src_size.1 {
-                            unsafe { ctx.CopyResource(&src, &t); }
-                        } else {
-                            let b = D3D11_BOX { left: 0, top: 0, front: 0, right: d.Width.min(src_size.0), bottom: d.Height.min(src_size.1), back: 1 };
-                            unsafe { ctx.CopySubresourceRegion(&src, 0, 0, 0, 0, &t, 0, Some(&b)); }
-                        }
-                        got = true;
-                        have = true;
-                    }
-                }
-            }
-            let _ = f.Close();
-        }
+        // Самый свежий кадр
+        let got = cap.grab(&dev, &ctx, &src, src_size, hwnd, &mon_rect)?;
+        if got { have = true; }
         if !have { n += 1; continue; }
         if !got { stats.repeats.fetch_add(1, Ordering::Relaxed); }
         // Размер и цвет — на видеокарте
@@ -391,8 +478,7 @@ fn run(
             n = (t0.elapsed().as_nanos() / period.as_nanos()) as u64;
         }
     }
-    let _ = session.Close();
-    let _ = pool.Close();
+    cap.close();
     Ok(())
 }
 
