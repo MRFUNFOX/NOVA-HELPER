@@ -19,6 +19,12 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.40',
+    test: true,
+    date: '2026-12-18',
+    items: ['Тестовая версия: новый механизм записи (настройки → «Механизм записи: Новый») — повтор с картинкой и звуком, одна или две дорожки, выбор микрофона и устройства звука; разрешения 360p и 480p; исправление записи на мониторах 1440p.'],
+  },
+  {
     version: '0.9.39',
     date: '2026-12-17',
     items: [
