@@ -465,15 +465,15 @@
 </div>
 
 <style>
-  .vol input[type='range'] { appearance: none; width: 150px; height: 24px; flex-shrink: 0; background: transparent; cursor: pointer; margin: 0; }
+  .vol input[type='range'] { appearance: none; width: 120px; height: 24px; flex-shrink: 0; background: transparent; cursor: pointer; margin: 0; }
   .vol input[type='range']::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, #ffc300 var(--p), #3a3a3a var(--p)); }
   .vol input[type='range']::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #f2f2f2; margin-top: -6px; box-shadow: 0 0 0 4px rgba(255, 195, 0, 0); transition: box-shadow 0.15s; }
   .vol input[type='range']:hover::-webkit-slider-thumb, .vol input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px rgba(255, 195, 0, 0.25); }
   .vol .t b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .vol input[type='range'] { background: linear-gradient(#777, #777) 50% 50% / 2px 10px no-repeat; }
-  .vol .pct { font-style: normal; width: 48px; text-align: right; color: #ddd; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .vol .pct { font-style: normal; width: 76px; flex-shrink: 0; white-space: nowrap; text-align: right; color: #ddd; font-size: 15px; font-variant-numeric: tabular-nums; }
   .vol .pct.hot { color: #ffc300; }
-  .vol .pct.mb { width: 104px; }
+  .vol { gap: 14px; }
   .vol input.free { background: none; }
   .r.locked { position: relative; }
   .r.locked > :not(svg:first-child, .t) { opacity: 0.35; pointer-events: none; }
