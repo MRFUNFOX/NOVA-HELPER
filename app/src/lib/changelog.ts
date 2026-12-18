@@ -19,6 +19,12 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.42',
+    test: true,
+    date: '2026-12-18',
+    items: ['Тестовая версия: настройки записи прокручиваются, если не помещаются на экране; ползунки выровнены.'],
+  },
+  {
     version: '0.9.41',
     test: true,
     date: '2026-12-18',
