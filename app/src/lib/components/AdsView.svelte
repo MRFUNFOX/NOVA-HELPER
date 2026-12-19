@@ -17,16 +17,17 @@
     { k: 'tires', n: 'Покрышки', s: 'Шины' },
   ] as const;
   type PartKey = (typeof PARTS)[number]['k'];
-  // Иконки деталей (свои, линейные): двигатель — блок как лампа «check engine», тормоза — диск с суппортом,
+  // Иконки деталей (свои, сплошные): двигатель — блок как лампа «check engine», тормоза — диск с суппортом,
   // подвеска — пружина, трансмиссия — схема рычага КПП, покрышки — колесо с протектором
   const ICON: Record<PartKey | 'radar', string> = {
-    engine: 'M4 10v4h2v2h3l2 2h7v-3h2v2h1V9h-1v2h-2V8h-3V6H9v2H7l-2 2zM9 6h5',
-    brakes: 'M11 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM11 15a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM7 13h.01M15 13h.01M11 9h.01M11 17h.01M14 3.5l4-.5 3 4-2 3.5-3-1z',
-    susp: 'M6 3h12M6 21h12M12 3v2M12 19v2M7 7l10 2M7 11l10 2M7 15l10 2M17 9l-10 2M17 13l-10 2',
-    trans: 'M6 6v12M12 6v12M18 6v6M6 12h12M6 4.5a1.5 1.5 0 1 0 0 .01M12 4.5a1.5 1.5 0 1 0 0 .01M18 4.5a1.5 1.5 0 1 0 0 .01',
-    tires: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',
-    radar: 'M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8',
+    engine: 'M3 10h2l2-2h2V6h6v2h3v3h1V9h2v9h-2v-2h-1v3h-7l-2-2H5v-2H3z',
+    brakes: 'M11 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm0 5.8a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zM7 12a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm8 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm-4-4a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm0 8a1 1 0 1 0 0 2 1 1 0 0 0 0-2zM14 2.6l4.8-.6 3.2 4.6-2.6 4.2-3.6-1.6z',
+    susp: 'M5 2h14v2.6H5zm0 17.4h14V22H5zM7 6l10 2.2v2.6L7 8.6zm0 4.6 10 2.2v2.6L7 13.2zm0 4.6 10 2.2V18L7 17.8z',
+    trans: 'M6.3 1.6a2.4 2.4 0 1 1 0 4.8 2.4 2.4 0 0 1 0-4.8zm5.7 0a2.4 2.4 0 1 1 0 4.8 2.4 2.4 0 0 1 0-4.8zm5.7 0a2.4 2.4 0 1 1 0 4.8 2.4 2.4 0 0 1 0-4.8zM5 6h2.6v16H5zm5.7 0h2.6v16h-2.6zM16.4 6H19v8.3h-2.6zM7.6 11.7h3.1v2.6H7.6zm5.7 0h3.1v2.6h-3.1z',
+    tires: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11zm0 3.7a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6zM12 7.4l1 2.2h-2zm4.4 3.3-1.8 1.7-.6-2zm-8.8 0 2.4-.3-.6 2zm6.9 5-2.4-.6 1.6-1.4zm-5 0 .8-2 1.6 1.4z',
+    radar: 'M12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM7.4 6.6l1.8 1.8a5 5 0 0 0 0 7.2l-1.8 1.8a7.6 7.6 0 0 1 0-10.8zm9.2 0a7.6 7.6 0 0 1 0 10.8l-1.8-1.8a5 5 0 0 0 0-7.2zM4.6 3.8l1.8 1.8a8.9 8.9 0 0 0 0 12.8l-1.8 1.8a11.5 11.5 0 0 1 0-16.4zm14.8 0a11.5 11.5 0 0 1 0 16.4l-1.8-1.8a8.9 8.9 0 0 0 0-12.8z',
   };
+
   interface Cell {
     id: number; mode: Mode; price: number; haggle: boolean; item: Thing | null;
     ft: boolean; parts: Record<PartKey, number>; radar: boolean;
@@ -452,7 +453,7 @@
   .tn { display: flex; flex-wrap: wrap; gap: 4px; }
   .tn { gap: 5px; }
   .tn em { font-style: normal; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 5px; border-radius: 8px; background: rgb(255 255 255 / 0.06); font-family: 'Montserrat W', sans-serif; font-size: 14px; font-weight: 800; color: #f2f1ee; }
-  .tn em svg { width: 20px; height: 20px; color: var(--a); stroke-width: 1.7; }
+  .tn em svg { width: 20px; height: 20px; fill: var(--a); stroke: none; fill-rule: evenodd; }
   .tn em.ft { background: var(--a); color: #111; font-weight: 800; }
   .pr { display: flex; flex-direction: column; margin-top: auto; padding-top: 6px; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 20px; line-height: 1.1; color: var(--a); }
   .m-buy .pr { color: #6cbcff; }
