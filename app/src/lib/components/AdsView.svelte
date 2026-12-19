@@ -1,16 +1,13 @@
 <script lang="ts">
   // Объявления: баннер для Discord (продажа, покупка, аренда, обмен) + готовая строка для объявления в игре.
-  // МАКЕТ v2 19.12.2026 — правка прямо на баннере: нажали на лот или шапку — справа его настройки.
+  // МАКЕТ v3 19.12.2026 (в стиле вики) — правка прямо на баннере: нажали на лот или шапку — справа его настройки.
   // Состояние пока не сохраняется и картинка не выгружается; сначала утверждаем вид.
-  import '@fontsource/oswald/500.css';
-  import '@fontsource/oswald/600.css';
-  import '@fontsource/oswald/700.css';
+  import '../../assets/fonts/wiki-fonts.css';
   import type { Thing } from '../catalogPick';
   import CatalogModal from './CatalogModal.svelte';
 
   type Mode = 'sell' | 'buy' | 'rent' | 'swap';
   type Extra = 'mine' | 'yours' | 'none';
-  type Style = 'salon' | 'tag' | 'night';
   const PARTS = [
     { k: 'engine', n: 'Двигатель', s: 'Двиг.' },
     { k: 'brakes', n: 'Тормоза', s: 'Торм.' },
@@ -27,11 +24,6 @@
   const MODE: Record<Mode, string> = { sell: 'Продам', buy: 'Куплю', rent: 'Сдам', swap: 'Обмен' };
   const MODE_LINE: Record<Mode, string> = { sell: 'Продам', buy: 'Куплю', rent: 'Сдам в аренду', swap: 'Обменяю' };
   const SERVERS = ['Horizon', 'Mirage', 'New Era'];
-  const STYLES: { k: Style; n: string; d: string }[] = [
-    { k: 'salon', n: 'Автосалон', d: 'Тёмный, как меню тюнинга' },
-    { k: 'tag', n: 'Ценник', d: 'Светлый, видно в ленте' },
-    { k: 'night', n: 'Вайнвуд', d: 'Ночной неон' },
-  ];
   const ACCENTS = ['#ffc300', '#ff4d5e', '#2ee59d', '#3ea6ff', '#b07cff'];
 
   const noParts = (): Record<PartKey, number> => ({ engine: 0, brakes: 0, susp: 0, trans: 0, tires: 0 });
@@ -41,7 +33,6 @@
     { ...blank(1), price: 6500000, haggle: true, parts: { engine: 4, brakes: 3, susp: 2, trans: 3, tires: 1 }, radar: true },
     { ...blank(2), mode: 'buy', price: 150000 },
   ]);
-  let style = $state<Style>('salon');
   let accent = $state(ACCENTS[0]);
   let server = $state('Horizon');
   let nick = $state('Alastor Warren');
@@ -89,23 +80,16 @@
 
 <div class="ads">
   <div class="tb">
-    <div class="styles" role="radiogroup" aria-label="Стиль баннера">
-      {#each STYLES as s (s.k)}
-        <button class="stl" class:on={style === s.k} role="radio" aria-checked={style === s.k} onclick={() => (style = s.k)}>
-          <i class="sw st-{s.k}" style="--a: {accent}"><b></b><b></b></i>
-          <span><b>{s.n}</b><small>{s.d}</small></span>
-        </button>
-      {/each}
-    </div>
+    <div class="ttl"><b>Баннер для Discord</b><span>Нажмите на лот или шапку на баннере, чтобы изменить</span></div>
     <span class="grow"></span>
     <div class="acc">{#each ACCENTS as a (a)}<button class="dot" class:on={accent === a} style="--c: {a}" aria-label="Цвет акцента" onclick={() => (accent = a)}></button>{/each}</div>
   </div>
 
   <div class="work">
     <div class="canvas">
-      <div class="banner st-{style}" style="--a: {accent}">
+      <div class="banner" style="--a: {accent}">
         <button class="bhead hit" class:sel={sel === 'head'} onclick={() => (sel = 'head')}>
-          <span class="srv"><i>NOVA RP</i><b>{server}</b></span>
+          <span class="srv"><i>Сервер NOVA</i><b>{server}</b></span>
           <span class="cts">
             {#if show.nick && nick}<span class="ct"><small>Ник</small><b>{nick}</b></span>{/if}
             {#if show.phone && phone}<span class="ct plate"><small>Телефон</small><b>{phone}</b></span>{/if}
@@ -145,7 +129,7 @@
           {/each}
           <button class="lot add" onclick={addCell}><b>+</b><span>Ещё лот</span></button>
         </div>
-        <span class="mark">NOVA HELPER</span>
+        <span class="mark">Сделано в NOVA HELPER</span>
       </div>
       <div class="line">
         <span class="lab">Текст для объявления в игре</span>
@@ -219,22 +203,14 @@
 {#if pickFor}<CatalogModal onpick={picked} onclose={() => (pickFor = null)} />{/if}
 
 <style>
-  .ads { --y: #ffc300; --ink: #f4f4f4; --mut: #9a9a9a; --s1: var(--k1, #1b1b1b); --s2: var(--k2, #252525); flex: 1; min-height: 0; overflow-y: auto; width: 100%; max-width: 1400px; margin: 0 auto; padding: 0 16px 28px; box-sizing: border-box; }
+  .ads { font-family: 'Geologica', var(--font, sans-serif); --y: #ffc300; --ink: #f4f4f4; --mut: #9a9a9a; --s1: var(--k1, #1b1b1b); --s2: var(--k2, #252525); flex: 1; min-height: 0; overflow-y: auto; width: 100%; max-width: 1400px; margin: 0 auto; padding: 0 16px 28px; box-sizing: border-box; }
   .grow { flex: 1; }
   button { font: inherit; }
 
   .tb { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
-  .styles { display: flex; gap: 8px; }
-  .stl { all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 7px 14px 7px 7px; border-radius: 16px; background: var(--s1); box-shadow: inset 0 0 0 1px transparent; transition: box-shadow 0.15s; }
-  .stl.on { box-shadow: inset 0 0 0 2px var(--y); }
-  .stl span { display: flex; flex-direction: column; }
-  .stl b { font-size: 13.5px; }
-  .stl small { font-size: 11.5px; color: var(--mut); }
-  .sw { width: 46px; height: 34px; border-radius: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 5px; box-sizing: border-box; }
-  .sw b { border-radius: 4px; }
-  .sw.st-salon { background: #0d0d0f; } .sw.st-salon b { background: #1c1c20; border-top: 3px solid var(--a); }
-  .sw.st-tag { background: #dcdcdc; } .sw.st-tag b { background: #fff; border-top: 3px solid #111; }
-  .sw.st-night { background: linear-gradient(135deg, #1a0b2e, #07152b); } .sw.st-night b { background: rgb(255 255 255 / 0.06); box-shadow: inset 0 0 0 1px var(--a); }
+  .ttl { display: flex; flex-direction: column; }
+  .ttl b { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 18px; }
+  .ttl span { font-size: 13px; color: var(--mut); }
   .acc { display: flex; gap: 8px; padding: 8px 12px; border-radius: 99px; background: var(--s1); }
   .dot { all: unset; cursor: pointer; width: 20px; height: 20px; border-radius: 50%; background: var(--c); }
   .dot.on { box-shadow: 0 0 0 2px var(--s1), 0 0 0 4px var(--c); }
@@ -246,112 +222,77 @@
   .lab { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 600; color: var(--mut); }
 
   /* ═════════ Баннер ═════════ */
-  .banner { --a: #ffc300; position: relative; isolation: isolate; border-radius: 22px; padding: 22px; overflow: hidden; font-family: 'Oswald', 'Manrope Variable', sans-serif; }
+  .banner { --a: #ffc300; position: relative; isolation: isolate; border-radius: 22px; padding: 22px; overflow: hidden; font-family: 'Geologica', var(--font, sans-serif); }
   .hit { all: unset; cursor: pointer; box-sizing: border-box; outline: 2px dashed transparent; outline-offset: 4px; transition: outline-color 0.15s; }
   .hit:hover { outline-color: rgb(255 255 255 / 0.25); }
   .hit.sel { outline-color: var(--y); }
   .bhead { display: flex; align-items: stretch; gap: 10px; width: 100%; margin-bottom: 16px; border-radius: 14px; }
   .srv { display: flex; flex-direction: column; justify-content: center; padding: 8px 16px; border-radius: 12px; line-height: 1; }
-  .srv i { font-style: normal; font-size: 11px; font-weight: 600; letter-spacing: 0.2em; }
-  .srv b { font-size: 24px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; margin-top: 3px; }
+  .srv i { font-style: normal; font-size: 10.5px; font-weight: 700; opacity: 0.75; }
+  .srv b { font-family: 'Montserrat W', sans-serif; font-size: 20px; font-weight: 800; margin-top: 3px; }
   .cts { display: flex; gap: 8px; flex: 1; justify-content: flex-end; flex-wrap: wrap; }
   .ct { display: flex; flex-direction: column; justify-content: center; padding: 6px 14px; border-radius: 12px; line-height: 1.1; }
-  .ct small { font-family: 'Manrope Variable', sans-serif; font-size: 10.5px; font-weight: 600; }
-  .ct b { font-size: 19px; font-weight: 600; letter-spacing: 0.03em; }
+  .ct small { font-family: 'Geologica', sans-serif; font-size: 10.5px; font-weight: 600; }
+  .ct b { font-family: 'Montserrat W', sans-serif; font-size: 16px; font-weight: 800; }
   .lots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .lot { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; min-height: 290px; padding: 14px 16px 16px; border-radius: 16px; text-align: center; overflow: hidden; }
   .lot.wide { grid-column: 1 / -1; min-height: 250px; }
   .ltop { align-self: stretch; display: flex; align-items: center; gap: 8px; }
-  .mode { font-size: 26px; font-weight: 700; text-transform: uppercase; line-height: 1; letter-spacing: 0.01em; }
-  .hag { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; padding: 4px 8px; border-radius: 6px; }
+  .mode { font-family: 'Montserrat W', sans-serif; font-size: 20px; font-weight: 800; line-height: 1; }
+  .hag { font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 6px; }
   .no { margin-left: auto; font-size: 14px; font-weight: 500; opacity: 0.45; }
   .pic { display: grid; place-items: center; width: 100%; height: 90px; }
   .pic.big { flex: 1; min-height: 130px; height: auto; }
   .pic img { max-width: 94%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 14px 18px rgb(0 0 0 / 0.45)); }
   .pic.big img { max-height: 150px; }
   .pic img { width: auto; height: auto; }
-  .ph { font-style: normal; font-family: 'Manrope Variable', sans-serif; font-size: 12px; opacity: 0.4; }
-  .nm { font-size: 15px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
-  .nm.big { font-size: 22px; font-weight: 600; line-height: 1.1; }
-  .price { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; font-size: 34px; font-weight: 700; line-height: 1; letter-spacing: 0.01em; }
-  .price small { font-family: 'Manrope Variable', sans-serif; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.6; }
+  .ph { font-style: normal; font-family: 'Geologica', sans-serif; font-size: 12px; opacity: 0.4; }
+  .nm { font-size: 14px; font-weight: 600; }
+  .nm.big { font-family: 'Montserrat W', sans-serif; font-size: 18px; font-weight: 800; line-height: 1.15; }
+  .price { font-family: 'Montserrat W', sans-serif; display: flex; align-items: baseline; gap: 8px; margin-top: 6px; font-size: 28px; font-weight: 800; line-height: 1; }
+  .price small { font-family: 'Geologica', sans-serif; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.6; }
   .tune { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 12px; width: 100%; }
-  .ft { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.12em; padding: 4px 10px; border-radius: 6px; }
+  .ft { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 6px; }
   .bars { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: 100%; }
   .bar { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-  .bar i { font-style: normal; font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.75; }
+  .bar i { font-style: normal; font-size: 11px; font-weight: 600; opacity: 0.75; }
   .bar.z i { opacity: 0.35; }
   .pips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; width: 100%; }
   .pips b { height: 5px; border-radius: 2px; }
-  .rad { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; opacity: 0.8; }
+  .rad { font-size: 12px; font-weight: 600; opacity: 0.8; }
   .swap { flex: 1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; width: 100%; margin-top: 8px; }
   .side { display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .side .pic { height: 110px; overflow: hidden; }
   .side .pic img { max-height: 104px; max-width: 100%; }
   .arrow { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-  .arrow small { display: flex; flex-direction: column; font-family: 'Manrope Variable', sans-serif; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.8; }
-  .arrow small b { font-family: 'Oswald', sans-serif; font-size: 22px; letter-spacing: 0; opacity: 1; }
-  .lot.add { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 120px; border-radius: 16px; border: 2px dashed rgb(128 128 128 / 0.35); font-family: 'Manrope Variable', sans-serif; font-size: 13px; font-weight: 600; opacity: 0.7; }
+  .arrow small { display: flex; flex-direction: column; font-family: 'Geologica', sans-serif; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.8; }
+  .arrow small b { font-family: 'Montserrat W', sans-serif; font-size: 22px; letter-spacing: 0; opacity: 1; }
+  .lot.add { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 120px; border-radius: 16px; border: 2px dashed rgb(128 128 128 / 0.35); font-family: 'Geologica', sans-serif; font-size: 13px; font-weight: 600; opacity: 0.7; }
   .lot.add b { font-size: 28px; font-weight: 400; line-height: 1; }
   .lot.add:hover { opacity: 1; }
   .lots.one .lot.add, .lot.wide ~ .lot.add { grid-column: 1 / -1; min-height: 64px; flex-direction: row; }
-  .mark { display: block; margin-top: 14px; text-align: right; font-size: 11px; font-weight: 600; letter-spacing: 0.24em; opacity: 0.35; }
+  .mark { display: block; margin-top: 14px; text-align: right; font-size: 11px; font-weight: 700; opacity: 0.35; }
 
-  /* ── «Автосалон»: асфальт, жёлтый, как меню тюнинга в игре ── */
-  .st-salon { background: radial-gradient(120% 90% at 100% 0%, #26262b 0%, #0d0d0f 55%); color: var(--ink); }
-  .st-salon::before { content: ''; position: absolute; inset: 0; z-index: -1; background: repeating-linear-gradient(115deg, transparent 0 46px, rgb(255 255 255 / 0.018) 46px 47px); }
-  .st-salon .srv { background: var(--a); color: #111; }
-  .st-salon .ct { background: #1b1b1f; } .st-salon .ct small { color: #8b8b92; }
-  .st-salon .ct.plate { background: #e9e9e9; color: #111; box-shadow: inset 0 0 0 2px #bdbdbd; } .st-salon .ct.plate small { color: #666; }
-  .st-salon .lot:not(.add) { background: linear-gradient(180deg, #1d1d22, #141417); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05); }
-  .st-salon .lot:not(.add)::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--a); }
-  .st-salon .m-buy::after { background: #3ea6ff !important; }
-  .st-salon .m-swap::after { background: linear-gradient(90deg, var(--a), #3ea6ff) !important; }
-  .st-salon .mode { color: var(--a); } .st-salon .m-buy .mode { color: #3ea6ff; }
-  .st-salon .hag { background: rgb(46 229 157 / 0.14); color: #2ee59d; }
-  .st-salon .ft { background: var(--a); color: #111; }
-  .st-salon .pips b { background: #2c2c33; } .st-salon .pips b.f { background: var(--a); }
-  .st-salon .arrow { color: var(--a); }
-  .st-salon .lot.add { color: #aaa; }
-
-  /* ── «Ценник»: белые бирки, чёрный шрифт, штамп ── */
-  .st-tag { background: #dcdcdc; color: #111; }
-  .st-tag::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(circle at 1px 1px, rgb(0 0 0 / 0.08) 1px, transparent 1.5px) 0 0 / 14px 14px; }
-  .st-tag .srv { background: #111; color: #fff; } .st-tag .srv i { color: var(--a); }
-  .st-tag .ct { background: #fff; box-shadow: 0 1px 0 rgb(0 0 0 / 0.08); } .st-tag .ct small { color: #777; }
-  .st-tag .ct.plate { background: var(--a); }
-  .st-tag .lot:not(.add) { background: #fff; border-radius: 10px; box-shadow: 0 2px 0 rgb(0 0 0 / 0.06), 0 12px 24px -16px rgb(0 0 0 / 0.4); }
-  .st-tag .lot:not(.add)::before { content: ''; position: absolute; left: 50%; top: 10px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #dcdcdc; box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.3); }
-  .st-tag .ltop { padding-top: 12px; border-bottom: 2px solid #111; padding-bottom: 8px; }
-  .st-tag .mode { color: #111; }
-  .st-tag .hag { border: 2px solid #e0283c; color: #e0283c; transform: rotate(-6deg); font-weight: 700; }
-  .st-tag .price { background: var(--a); padding: 4px 12px; border-radius: 4px; }
-  .st-tag .ft { background: #111; color: #fff; }
-  .st-tag .pips b { background: #e3e3e3; } .st-tag .pips b.f { background: #111; }
-  .st-tag .pic img { filter: drop-shadow(0 10px 10px rgb(0 0 0 / 0.25)); }
-  .st-tag .arrow { color: #111; }
-  .st-tag .mark { color: #111; }
-  .st-tag .lot.add { color: #555; border-color: rgb(0 0 0 / 0.2); }
-
-  /* ── «Вайнвуд»: ночь, неон ── */
-  .st-night { background: linear-gradient(140deg, #190a2c 0%, #0a1024 55%, #04121f 100%); color: #f3f0ff; }
-  .st-night::before { content: ''; position: absolute; inset: -20%; z-index: -1; background: radial-gradient(40% 35% at 85% 10%, color-mix(in srgb, var(--a) 40%, transparent), transparent 70%), radial-gradient(35% 30% at 0% 100%, rgb(62 166 255 / 0.25), transparent 70%); }
-  .st-night .srv { background: transparent; box-shadow: inset 0 0 0 2px var(--a), 0 0 18px color-mix(in srgb, var(--a) 45%, transparent); color: var(--a); }
-  .st-night .ct { background: rgb(255 255 255 / 0.06); } .st-night .ct small { color: #a9a3c9; }
-  .st-night .lot:not(.add) { background: rgb(255 255 255 / 0.045); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); }
-  .st-night .mode { color: transparent; -webkit-text-stroke: 1.4px var(--a); text-shadow: 0 0 14px color-mix(in srgb, var(--a) 60%, transparent); font-size: 30px; }
-  .st-night .m-buy .mode { -webkit-text-stroke-color: #5cc0ff; text-shadow: 0 0 14px rgb(92 192 255 / 0.6); }
-  .st-night .hag { background: rgb(46 229 157 / 0.12); color: #2ee59d; box-shadow: 0 0 10px rgb(46 229 157 / 0.3); }
-  .st-night .price { text-shadow: 0 0 22px color-mix(in srgb, var(--a) 50%, transparent); }
-  .st-night .ft { box-shadow: inset 0 0 0 1.5px var(--a); color: var(--a); }
-  .st-night .pips b { background: rgb(255 255 255 / 0.1); } .st-night .pips b.f { background: var(--a); box-shadow: 0 0 6px var(--a); }
-  .st-night .arrow { color: var(--a); filter: drop-shadow(0 0 8px var(--a)); }
+  /* ── Вид баннера: как вики NOVA — тёмные карточки, жёлтый, узор треугольников из угла ── */
+  .banner { background: #121212; color: var(--ink); }
+  .banner::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url('../../assets/wiki-tri.svg') right top / 34px 30px repeat; opacity: 0.07; mask-image: linear-gradient(225deg, #000 0%, rgb(0 0 0 / 0.5) 25%, transparent 60%); }
+  .srv { background: var(--a); color: #111; }
+  .ct { background: #1e1e1e; } .ct small { color: #8b8b8b; }
+  .lot:not(.add) { background: #1c1c1c; }
+  .lot:not(.add)::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url('../../assets/wiki-tri.svg') right top / 24px 21px repeat; opacity: 0.06; mask-image: linear-gradient(225deg, #000 0%, transparent 45%); }
+  .mode { color: var(--a); } .m-buy .mode { color: #3ea6ff; }
+  .hag { background: rgb(46 229 157 / 0.14); color: #2ee59d; }
+  .ft { background: var(--a); color: #111; }
+  .pips b { background: #2e2e2e; } .pips b.f { background: var(--a); }
+  .arrow { color: var(--a); }
+  .lot.add { color: #9a9a9a; }
 
   /* ═════════ Настройки справа ═════════ */
-  .insp { position: sticky; top: 0; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 22px; background: var(--s1); }
+  .insp { position: sticky; top: 0; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 10px; padding: 18px; border-radius: 24px; background: var(--s1); }
+  .insp::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url('../../assets/wiki-tri.svg') right top / 30px 26px repeat; opacity: 0.07; mask-image: linear-gradient(225deg, #000 0%, rgb(0 0 0 / 0.5) 20%, transparent 45%); }
   .out { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-bottom: 14px; margin-bottom: 4px; border-bottom: 1px solid rgb(255 255 255 / 0.07); }
   .out .seg { grid-column: 1 / -1; }
-  h3 { margin: 4px 0 0; font-size: 16px; }
+  h3 { margin: 4px 0 0; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 17px; }
   .ih { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .del { all: unset; cursor: pointer; font-size: 12px; font-weight: 600; color: #ff6b6b; }
   .seg { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--s2); }
