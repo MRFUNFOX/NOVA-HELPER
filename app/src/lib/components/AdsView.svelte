@@ -1,6 +1,6 @@
 <script lang="ts">
   // Объявления: баннер для Discord (продажа, покупка, аренда, обмен) + готовая строка для объявления в игре.
-  // МАКЕТ v3 19.12.2026 (в стиле вики) — правка прямо на баннере: нажали на лот или шапку — справа его настройки.
+  // МАКЕТ v4 19.12.2026: слева конструктор (профиль + лоты карточками), справа живой предпросмотр — правка прямо на баннере: нажали на лот или шапку — справа его настройки.
   // Состояние пока не сохраняется и картинка не выгружается; сначала утверждаем вид.
   import '../../assets/fonts/wiki-fonts.css';
   import type { Thing } from '../catalogPick';
@@ -40,8 +40,8 @@
   let discord = $state('');
   let show = $state({ nick: true, phone: true, discord: false });
   let size = $state<'1080' | '1440' | '4k'>('1080');
-  let sel = $state<number | 'head'>(1);
-  const cur = $derived(typeof sel === 'number' ? cells.find((c) => c.id === sel) : undefined);
+  let sel = $state<number | null>(1);
+  
 
   let pickFor = $state<{ id: number; slot: 'item' | 'give' | 'want' } | null>(null);
   function picked(t: Thing) {
@@ -55,7 +55,9 @@
   const isCar = (c: Cell) => c.item?.group === 'vehicles';
   const tuned = (c: Cell) => c.ft || PARTS.some((p) => c.parts[p.k] > 0) || c.radar;
   function addCell() { const c = blank(seq++); cells.push(c); sel = c.id; }
-  function delCell(id: number) { const i = cells.findIndex((c) => c.id === id); cells.splice(i, 1); sel = cells[Math.max(0, i - 1)]?.id ?? 'head'; }
+  function delCell(id: number) { const i = cells.findIndex((c) => c.id === id); cells.splice(i, 1); sel = null; }
+  const MODE_TAB: Record<Mode, string> = { sell: 'Продажа', buy: 'Покупка', rent: 'Аренда', swap: 'Обмен' };
+  const toggle = (id: number) => (sel = sel === id ? null : id);
   const money = (n: number) => `$${n.toLocaleString('ru-RU').replace(/\u00a0/g, ' ')}`;
   const lvl = (c: Cell, k: PartKey) => (c.ft ? 4 : c.parts[k]);
 
@@ -79,263 +81,293 @@
 </script>
 
 <div class="ads">
-  <div class="tb">
-    <div class="ttl"><b>Баннер для Discord</b><span>Нажмите на лот или шапку на баннере, чтобы изменить</span></div>
-    <span class="grow"></span>
-    <div class="acc">{#each ACCENTS as a (a)}<button class="dot" class:on={accent === a} style="--c: {a}" aria-label="Цвет акцента" onclick={() => (accent = a)}></button>{/each}</div>
+  <!-- ═════ Конструктор ═════ -->
+  <div class="build">
+    <section class="card prof">
+      <header class="ch"><span class="ci"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 8a7 7 0 0 1 14 0" /></svg></span><span><b>Профиль</b><small>Сервер и контакты на баннере</small></span></header>
+      <div class="srvs" role="radiogroup" aria-label="Сервер">{#each SERVERS as s (s)}<button role="radio" aria-checked={server === s} class:on={server === s} onclick={() => (server = s)}>{s}</button>{/each}</div>
+      {#each [{ k: 'nick', n: 'Ник в игре', ph: 'Имя Фамилия' }, { k: 'phone', n: 'Телефон', ph: '000-00-00' }, { k: 'discord', n: 'Discord', ph: 'ник' }] as const as f (f.k)}
+        <label class="crow" class:off={!show[f.k]}>
+          <span class="cl">{f.n}</span>
+          {#if f.k === 'nick'}<input bind:value={nick} placeholder={f.ph} />{:else if f.k === 'phone'}<input bind:value={phone} placeholder={f.ph} />{:else}<input bind:value={discord} placeholder={f.ph} />{/if}
+          <button class="tg" class:on={show[f.k]} role="switch" aria-checked={show[f.k]} aria-label="Показывать «{f.n}» на баннере" onclick={(e) => { e.preventDefault(); show[f.k] = !show[f.k]; }}><i></i></button>
+        </label>
+      {/each}
+    </section>
+
+    <section class="card">
+      <header class="ch"><span class="ci"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10" /></svg></span><span><b>Лоты</b><small>{cells.length} на баннере · нажмите, чтобы изменить</small></span></header>
+      <div class="lots-ed">
+        {#each cells as c, i (c.id)}
+          <div class="le" class:open={sel === c.id}>
+            <button class="lh" aria-expanded={sel === c.id} onclick={() => toggle(c.id)}>
+              <span class="th">{#if c.mode === 'swap'}<svg viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4" /></svg>{:else if c.item}<img src={c.item.img} alt="" />{:else}<i>+</i>{/if}</span>
+              <span class="lt"><b>{c.mode === 'swap' ? `${c.give[0]?.n ?? '…'} → ${c.want[0]?.n ?? '…'}` : (c.item?.n ?? 'Предмет не выбран')}</b><small><em class="mb m-{c.mode}">{MODE_TAB[c.mode]}</em>{#if c.mode !== 'swap' && c.price}{money(c.price)}{/if}{#if c.haggle && c.mode !== 'swap'} · торг{/if}</small></span>
+              <svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg>
+            </button>
+            {#if sel === c.id}
+              <div class="lb">
+                <div class="seg" role="radiogroup" aria-label="Тип лота">{#each ['sell', 'buy', 'rent', 'swap'] as const as m (m)}{#if m !== 'rent' || !c.item || isCar(c)}<button role="radio" aria-checked={c.mode === m} class:on={c.mode === m} onclick={() => (c.mode = m)}>{MODE_TAB[m]}</button>{/if}{/each}</div>
+                {#if c.mode === 'swap'}
+                  <div class="sw2">
+                    {#each [['give', 'Отдаю'], ['want', 'Хочу']] as const as [slot, n] (slot)}
+                      <div class="sd"><span class="cl">{n}</span>
+                        {#each c[slot] as t, j (t.r + j)}<div class="mi"><img src={t.img} alt="" /><span>{t.n}</span><button class="x" aria-label="Убрать {t.n}" onclick={() => c[slot].splice(j, 1)}>×</button></div>{/each}
+                        <button class="addi" onclick={() => (pickFor = { id: c.id, slot })}>+ Из каталога</button>
+                      </div>
+                    {/each}
+                  </div>
+                  <div class="seg" role="radiogroup" aria-label="Доплата">{#each [['none', 'Без доплаты'], ['mine', 'Доплачу я'], ['yours', 'Доплатите вы']] as const as [k, n] (k)}<button role="radio" aria-checked={c.extra === k} class:on={c.extra === k} onclick={() => (c.extra = k)}>{n}</button>{/each}</div>
+                  {#if c.extra !== 'none'}<label class="fl"><span class="cl">Сумма доплаты, $</span><input type="number" min="0" step="10000" bind:value={c.extraSum} /></label>{/if}
+                {:else}
+                  <button class="item" onclick={() => (pickFor = { id: c.id, slot: 'item' })}>
+                    {#if c.item}<img src={c.item.img} alt="" /><span><b>{c.item.n}</b><small>{c.item.sub}</small></span><em>Сменить</em>
+                    {:else}<i>+</i><span><b>Выбрать предмет</b><small>Каталог NOVA: транспорт, предметы, одежда</small></span>{/if}
+                  </button>
+                  <div class="pr">
+                    <label class="fl"><span class="cl">{c.mode === 'buy' ? 'Бюджет, $' : c.mode === 'rent' ? 'За сутки, $' : 'Цена, $'}</span><input type="number" min="0" step="10000" bind:value={c.price} /></label>
+                    <button class="chk" class:on={c.haggle} role="switch" aria-checked={c.haggle} onclick={() => (c.haggle = !c.haggle)}><i></i>Торг</button>
+                  </div>
+                  {#if isCar(c)}
+                    <div class="tune-ed">
+                      <div class="tr"><span class="cl">Тюнинг</span><button class="chk" class:on={c.ft} role="switch" aria-checked={c.ft} onclick={() => (c.ft = !c.ft)}><i></i>F/T</button><button class="chk" class:on={c.radar} role="switch" aria-checked={c.radar} onclick={() => (c.radar = !c.radar)}><i></i>Антирадар</button></div>
+                      {#each PARTS as p (p.k)}
+                        <div class="pe" class:dim={c.ft}>
+                          <span>{p.n}</span>
+                          <span class="lv" role="radiogroup" aria-label={p.n}>
+                            {#each [0, 1, 2, 3, 4] as n (n)}<button role="radio" aria-checked={lvl(c, p.k) === n} class:fill={n > 0 && lvl(c, p.k) >= n} class:on={lvl(c, p.k) === n} disabled={c.ft} onclick={() => (c.parts[p.k] = n)}>{n === 0 ? 'Сток' : n}</button>{/each}
+                          </span>
+                        </div>
+                      {/each}
+                    </div>
+                  {/if}
+                {/if}
+                <button class="rm" onclick={() => delCell(c.id)}>Удалить лот</button>
+              </div>
+            {/if}
+          </div>
+        {/each}
+        <button class="addlot" onclick={addCell}><span>+</span>Добавить лот</button>
+      </div>
+    </section>
   </div>
 
-  <div class="work">
-    <div class="canvas">
-      <div class="banner" style="--a: {accent}">
-        <button class="bhead hit" class:sel={sel === 'head'} onclick={() => (sel = 'head')}>
-          <span class="srv"><i>Сервер NOVA</i><b>{server}</b></span>
-          <span class="cts">
-            {#if show.nick && nick}<span class="ct"><small>Ник</small><b>{nick}</b></span>{/if}
-            {#if show.phone && phone}<span class="ct plate"><small>Телефон</small><b>{phone}</b></span>{/if}
-            {#if show.discord && discord}<span class="ct"><small>Discord</small><b>{discord}</b></span>{/if}
-          </span>
-        </button>
+  <!-- ═════ Предпросмотр ═════ -->
+  <div class="view">
+    <div class="vbar">
+      <span class="vt"><b>Предпросмотр</b><small>Так баннер увидят в Discord</small></span>
+      <span class="grow"></span>
+      <div class="acc" role="radiogroup" aria-label="Цвет акцента">{#each ACCENTS as a (a)}<button class="dot" role="radio" aria-checked={accent === a} class:on={accent === a} style="--c: {a}" aria-label="Цвет акцента" onclick={() => (accent = a)}></button>{/each}</div>
+      <div class="seg sm" role="radiogroup" aria-label="Размер картинки">{#each [['1080', '1080p'], ['1440', '1440p'], ['4k', '4K']] as const as [k, n] (k)}<button role="radio" aria-checked={size === k} class:on={size === k} onclick={() => (size = k)}>{n}</button>{/each}</div>
+    </div>
 
-        <div class="lots" class:one={cells.length === 1}>
-          {#each cells as c, i (c.id)}
-            <button class="lot hit m-{c.mode}" class:sel={sel === c.id} class:wide={c.mode === 'swap' || cells.length === 1} onclick={() => (sel = c.id)}>
-              <span class="ltop">
-                <span class="mode">{c.mode === 'swap' ? 'Обмен' : MODE[c.mode]}</span>
-                {#if c.haggle && c.mode !== 'swap'}<span class="hag">Торг</span>{/if}
-                <span class="no">{String(i + 1).padStart(2, '0')}</span>
-              </span>
+    <div class="stage">
+      <div class="banner" style="--a: {accent}">
+        <div class="bh">
+          <span class="srv"><small>NOVA RP</small>{server}</span>
+          <span class="cts">
+            {#if show.nick && nick}<span class="ct"><small>Ник</small>{nick}</span>{/if}
+            {#if show.phone && phone}<span class="ct"><small>Телефон</small>{phone}</span>{/if}
+            {#if show.discord && discord}<span class="ct"><small>Discord</small>{discord}</span>{/if}
+          </span>
+        </div>
+        <div class="bl">
+          {#each cells as c (c.id)}
+            <button class="bc m-{c.mode}" class:wide={c.mode === 'swap' || cells.length === 1} class:sel={sel === c.id} onclick={() => (sel = c.id)}>
               {#if c.mode === 'swap'}
-                <span class="swap">
-                  <span class="side">{#each c.give.length ? c.give : [null] as t, j (j)}<span class="pic">{#if t}<img src={t.img} alt="" />{:else}<i class="ph">?</i>{/if}</span><span class="nm">{t?.n ?? 'Что отдаю'}</span>{/each}</span>
-                  <span class="arrow"><svg viewBox="0 0 48 32" width="48" height="32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h36l-7-7M44 22H8l7 7" /></svg>{#if c.extra !== 'none' && c.extraSum}<small>{c.extra === 'mine' ? '+ доплачу' : '+ доплата вам'}<b>{money(c.extraSum)}</b></small>{/if}</span>
-                  <span class="side">{#each c.want.length ? c.want : [null] as t, j (j)}<span class="pic">{#if t}<img src={t.img} alt="" />{:else}<i class="ph">?</i>{/if}</span><span class="nm">{t?.n ?? 'Что хочу'}</span>{/each}</span>
+                <span class="bm">{c.extra === 'mine' ? 'Обмен с моей доплатой' : c.extra === 'yours' ? 'Обмен с вашей доплатой' : 'Обмен'}</span>
+                <span class="bsw">
+                  <span class="bs">{#each c.give.length ? c.give : [null] as t, j (j)}<span class="bi">{#if t}<img src={t.img} alt="" />{/if}</span><b>{t?.n ?? 'Что отдаю'}</b>{/each}</span>
+                  <span class="ba"><svg viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4" /></svg>{#if c.extra !== 'none' && c.extraSum}<b>+{money(c.extraSum)}</b>{/if}</span>
+                  <span class="bs">{#each c.want.length ? c.want : [null] as t, j (j)}<span class="bi">{#if t}<img src={t.img} alt="" />{/if}</span><b>{t?.n ?? 'Что хочу'}</b>{/each}</span>
                 </span>
               {:else}
-                <span class="pic big">{#if c.item}<img src={c.item.img} alt="" />{:else}<i class="ph">Выберите предмет</i>{/if}</span>
-                <span class="nm big">{c.item?.n ?? 'Название'}</span>
-                {#if c.price}<span class="price"><small>{c.mode === 'buy' ? 'Бюджет' : c.mode === 'rent' ? 'В сутки' : 'Цена'}</small>{money(c.price)}</span>{/if}
+                <span class="bi big">{#if c.item}<img src={c.item.img} alt="" />{/if}</span>
+                <span class="bt">
+                  <span class="bm">{MODE[c.mode]}{#if c.haggle}<em>торг</em>{/if}</span>
+                  <b class="bn">{c.item?.n ?? 'Название предмета'}</b>
+                  {#if c.price}<span class="bp">{money(c.price)}{#if c.mode === 'rent'}<small>/ сутки</small>{/if}</span>{/if}
+                </span>
                 {#if isCar(c) && tuned(c)}
-                  <span class="tune">
-                    {#if c.ft}<span class="ft">F/T · полный тюнинг</span>{/if}
-                    <span class="bars">
-                      {#each PARTS as p (p.k)}<span class="bar" class:z={lvl(c, p.k) === 0}><i>{p.s}</i><span class="pips">{#each [1, 2, 3, 4] as n (n)}<b class:f={lvl(c, p.k) >= n}></b>{/each}</span></span>{/each}
-                    </span>
-                    {#if c.radar}<span class="rad">Антирадар</span>{/if}
+                  <span class="btn2">
+                    {#each PARTS as p (p.k)}<span class="bpt" class:z={lvl(c, p.k) === 0}><small>{p.s}</small><span class="pp">{#each [1, 2, 3, 4] as n (n)}<i class:f={lvl(c, p.k) >= n}></i>{/each}</span></span>{/each}
                   </span>
+                  {#if c.ft || c.radar}<span class="bx">{#if c.ft}<em class="hot">F/T</em>{/if}{#if c.radar}<em>Антирадар</em>{/if}</span>{/if}
                 {/if}
               {/if}
             </button>
           {/each}
-          <button class="lot add" onclick={addCell}><b>+</b><span>Ещё лот</span></button>
         </div>
-        <span class="mark">Сделано в NOVA HELPER</span>
-      </div>
-      <div class="line">
-        <span class="lab">Текст для объявления в игре</span>
-        <p>{cells.map(lineOf).join('\n')}</p>
+        <span class="bf">Сделано в NOVA HELPER</span>
       </div>
     </div>
 
-    <aside class="insp">
-      <div class="out">
-        <span class="seg">{#each [['1080', '1080p'], ['1440', '1440p'], ['4k', '4K']] as const as [k, n] (k)}<button class:on={size === k} onclick={() => (size = k)}>{n}</button>{/each}</span>
-        <button class="cta">Скопировать картинку</button>
-        <button class="cta ghost" onclick={copyText}>{copied ? 'Текст скопирован' : 'Скопировать текст'}</button>
-      </div>
-
-      {#if sel === 'head'}
-        <h3>Шапка баннера</h3>
-        <span class="lab">Сервер</span>
-        <span class="seg full">{#each SERVERS as s (s)}<button class:on={server === s} onclick={() => (server = s)}>{s}</button>{/each}</span>
-        {#each [{ k: 'nick', n: 'Ник в игре', ph: 'Имя Фамилия' }, { k: 'phone', n: 'Телефон в игре', ph: '000-00-00' }, { k: 'discord', n: 'Discord', ph: 'ник' }] as const as f (f.k)}
-          <div class="fld" class:off={!show[f.k]}>
-            <span class="lab">{f.n}<button class="tg" class:on={show[f.k]} role="switch" aria-checked={show[f.k]} aria-label="Показывать на баннере" onclick={() => (show[f.k] = !show[f.k])}><i></i></button></span>
-            {#if f.k === 'nick'}<input bind:value={nick} placeholder={f.ph} />{:else if f.k === 'phone'}<input bind:value={phone} placeholder={f.ph} />{:else}<input bind:value={discord} placeholder={f.ph} />{/if}
-          </div>
-        {/each}
-      {:else if cur}
-        {@const c = cur}
-        <div class="ih"><h3>Лот {String(cells.indexOf(c) + 1).padStart(2, '0')}</h3><button class="del" onclick={() => delCell(c.id)}>Удалить</button></div>
-        <span class="seg full">{#each ['sell', 'buy', 'rent', 'swap'] as const as m (m)}{#if m !== 'rent' || !c.item || isCar(c)}<button class:on={c.mode === m} onclick={() => (c.mode = m)}>{m === 'rent' ? 'Аренда' : MODE[m]}</button>{/if}{/each}</span>
-
-        {#if c.mode === 'swap'}
-          {#each [['give', 'Отдаю'], ['want', 'Хочу взамен']] as const as [slot, n] (slot)}
-            <span class="lab">{n}</span>
-            <div class="list">
-              {#each c[slot] as t, j (t.r + j)}<div class="row"><img src={t.img} alt="" /><span>{t.n}</span><button class="x" aria-label="Убрать" onclick={() => c[slot].splice(j, 1)}>×</button></div>{/each}
-              <button class="pick sm" onclick={() => (pickFor = { id: c.id, slot })}>+ Добавить из каталога</button>
-            </div>
-          {/each}
-          <span class="lab">Доплата</span>
-          <span class="seg full">{#each [['none', 'Без'], ['mine', 'Доплачу я'], ['yours', 'Доплатите вы']] as const as [k, n] (k)}<button class:on={c.extra === k} onclick={() => (c.extra = k)}>{n}</button>{/each}</span>
-          {#if c.extra !== 'none'}<label class="fld"><span class="lab">Сумма доплаты</span><input type="number" min="0" step="10000" bind:value={c.extraSum} /></label>{/if}
-        {:else}
-          <button class="pick" onclick={() => (pickFor = { id: c.id, slot: 'item' })}>
-            {#if c.item}<img src={c.item.img} alt="" /><span><b>{c.item.n}</b><small>{c.item.sub} · сменить</small></span>
-            {:else}<i>+</i><span><b>Выбрать из каталога NOVA</b><small>Транспорт, предметы, одежда, тюнинг</small></span>{/if}
-          </button>
-          <div class="pr">
-            <label class="fld"><span class="lab">{c.mode === 'buy' ? 'Бюджет' : c.mode === 'rent' ? 'Цена за сутки' : 'Цена'}</span><input type="number" min="0" step="10000" bind:value={c.price} /></label>
-            <button class="hagbtn" class:on={c.haggle} onclick={() => (c.haggle = !c.haggle)}>Торг</button>
-          </div>
-          {#if isCar(c)}
-            <div class="ih"><span class="lab">Тюнинг</span><button class="ftbtn" class:on={c.ft} onclick={() => (c.ft = !c.ft)}>F/T — полный тюнинг</button></div>
-            <div class="partsed" class:dim={c.ft}>
-              {#each PARTS as p (p.k)}
-                <div class="pe">
-                  <span>{p.n}</span>
-                  <span class="lv">
-                    <button class:on={lvl(c, p.k) === 0} disabled={c.ft} onclick={() => (c.parts[p.k] = 0)}>Сток</button>
-                    {#each [1, 2, 3, 4] as n (n)}<button class:on={lvl(c, p.k) >= n} class:cur={lvl(c, p.k) === n} disabled={c.ft} onclick={() => (c.parts[p.k] = n)}>{n}</button>{/each}
-                  </span>
-                </div>
-              {/each}
-            </div>
-            <button class="radbtn" class:on={c.radar} onclick={() => (c.radar = !c.radar)}><i></i>Антирадар установлен</button>
-          {/if}
-        {/if}
-      {/if}
-    </aside>
+    <div class="acts">
+      <button class="cta">Скопировать картинку</button>
+      <button class="cta ghost" onclick={copyText}>{copied ? 'Текст скопирован' : 'Скопировать текст для игры'}</button>
+    </div>
+    <div class="line"><span class="cl">Текст для объявления в игре</span><p>{cells.map(lineOf).join('\n')}</p></div>
   </div>
 </div>
 
 {#if pickFor}<CatalogModal onpick={picked} onclose={() => (pickFor = null)} />{/if}
 
 <style>
-  .ads { font-family: 'Geologica', var(--font, sans-serif); --y: #ffc300; --ink: #f4f4f4; --mut: #9a9a9a; --s1: var(--k1, #1b1b1b); --s2: var(--k2, #252525); flex: 1; min-height: 0; overflow-y: auto; width: 100%; max-width: 1400px; margin: 0 auto; padding: 0 16px 28px; box-sizing: border-box; }
+  .ads { --y: #ffc300; --ink: #f2f2f2; --mut: #8f8f8f; --s1: var(--k1, #1a1a1a); --s2: var(--k2, #232323); --s3: #2c2c2c;
+    font-family: 'Geologica', var(--font, sans-serif); flex: 1; min-height: 0; overflow-y: auto; width: 100%; max-width: 1400px; margin: 0 auto; padding: 0 16px 28px; box-sizing: border-box;
+    display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 20px; align-items: start; }
+  button { font: inherit; color: inherit; }
+  svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
   .grow { flex: 1; }
-  button { font: inherit; }
+  .cl { font-size: 12px; font-weight: 500; color: var(--mut); }
+  :is(button, input):focus-visible { outline: 2px solid var(--y); outline-offset: 2px; }
 
-  .tb { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
-  .ttl { display: flex; flex-direction: column; }
-  .ttl b { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 18px; }
-  .ttl span { font-size: 13px; color: var(--mut); }
-  .acc { display: flex; gap: 8px; padding: 8px 12px; border-radius: 99px; background: var(--s1); }
-  .dot { all: unset; cursor: pointer; width: 20px; height: 20px; border-radius: 50%; background: var(--c); }
-  .dot.on { box-shadow: 0 0 0 2px var(--s1), 0 0 0 4px var(--c); }
+  /* ── Конструктор ── */
+  .build { display: flex; flex-direction: column; gap: 14px; }
+  .card { position: relative; isolation: isolate; overflow: hidden; border-radius: 24px; background: var(--s1); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .card::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url('../../assets/wiki-tri.svg') right top / 30px 26px repeat; opacity: 0.06; mask-image: linear-gradient(225deg, #000 0%, transparent 35%); }
+  .ch { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+  .ci { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgb(255 195 0 / 0.12); color: var(--y); }
+  .ch > span:last-child { display: flex; flex-direction: column; }
+  .ch b { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 16px; }
+  .ch small { font-size: 12.5px; color: var(--mut); }
+  .srvs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .srvs button { all: unset; cursor: pointer; text-align: center; padding: 10px 0; border-radius: 12px; background: var(--s2); font-size: 13.5px; font-weight: 600; color: #cfcfcf; transition: background 0.15s, color 0.15s; }
+  .srvs button:hover { background: var(--s3); }
+  .srvs button.on { background: var(--y); color: #111; }
+  .crow { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 0 12px; height: 46px; border-radius: 12px; background: var(--s2); cursor: text; }
+  .crow input { all: unset; min-width: 0; font-size: 14px; font-weight: 600; color: var(--ink); }
+  .crow.off input { color: #6b6b6b; text-decoration: line-through; }
+  .tg { all: unset; cursor: pointer; width: 34px; height: 20px; border-radius: 99px; background: #444; position: relative; transition: background 0.15s; }
+  .tg i { position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #ddd; transition: transform 0.15s; }
+  .tg.on { background: var(--y); } .tg.on i { transform: translateX(14px); background: #111; }
 
-  .work { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start; }
-  .canvas { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  .line { border-radius: 18px; background: var(--s1); padding: 12px 16px; }
-  .line p { margin: 6px 0 0; font-size: 13px; line-height: 1.55; color: #d6d6d6; white-space: pre-wrap; }
-  .lab { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 600; color: var(--mut); }
-
-  /* ═════════ Баннер ═════════ */
-  .banner { --a: #ffc300; position: relative; isolation: isolate; border-radius: 22px; padding: 22px; overflow: hidden; font-family: 'Geologica', var(--font, sans-serif); }
-  .hit { all: unset; cursor: pointer; box-sizing: border-box; outline: 2px dashed transparent; outline-offset: 4px; transition: outline-color 0.15s; }
-  .hit:hover { outline-color: rgb(255 255 255 / 0.25); }
-  .hit.sel { outline-color: var(--y); }
-  .bhead { display: flex; align-items: stretch; gap: 10px; width: 100%; margin-bottom: 16px; border-radius: 14px; }
-  .srv { display: flex; flex-direction: column; justify-content: center; padding: 8px 16px; border-radius: 12px; line-height: 1; }
-  .srv i { font-style: normal; font-size: 10.5px; font-weight: 700; opacity: 0.75; }
-  .srv b { font-family: 'Montserrat W', sans-serif; font-size: 20px; font-weight: 800; margin-top: 3px; }
-  .cts { display: flex; gap: 8px; flex: 1; justify-content: flex-end; flex-wrap: wrap; }
-  .ct { display: flex; flex-direction: column; justify-content: center; padding: 6px 14px; border-radius: 12px; line-height: 1.1; }
-  .ct small { font-family: 'Geologica', sans-serif; font-size: 10.5px; font-weight: 600; }
-  .ct b { font-family: 'Montserrat W', sans-serif; font-size: 16px; font-weight: 800; }
-  .lots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .lot { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; min-height: 290px; padding: 14px 16px 16px; border-radius: 16px; text-align: center; overflow: hidden; }
-  .lot.wide { grid-column: 1 / -1; min-height: 250px; }
-  .ltop { align-self: stretch; display: flex; align-items: center; gap: 8px; }
-  .mode { font-family: 'Montserrat W', sans-serif; font-size: 20px; font-weight: 800; line-height: 1; }
-  .hag { font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 6px; }
-  .no { margin-left: auto; font-size: 14px; font-weight: 500; opacity: 0.45; }
-  .pic { display: grid; place-items: center; width: 100%; height: 90px; }
-  .pic.big { flex: 1; min-height: 130px; height: auto; }
-  .pic img { max-width: 94%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 14px 18px rgb(0 0 0 / 0.45)); }
-  .pic.big img { max-height: 150px; }
-  .pic img { width: auto; height: auto; }
-  .ph { font-style: normal; font-family: 'Geologica', sans-serif; font-size: 12px; opacity: 0.4; }
-  .nm { font-size: 14px; font-weight: 600; }
-  .nm.big { font-family: 'Montserrat W', sans-serif; font-size: 18px; font-weight: 800; line-height: 1.15; }
-  .price { font-family: 'Montserrat W', sans-serif; display: flex; align-items: baseline; gap: 8px; margin-top: 6px; font-size: 28px; font-weight: 800; line-height: 1; }
-  .price small { font-family: 'Geologica', sans-serif; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.6; }
-  .tune { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 12px; width: 100%; }
-  .ft { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 6px; }
-  .bars { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: 100%; }
-  .bar { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-  .bar i { font-style: normal; font-size: 11px; font-weight: 600; opacity: 0.75; }
-  .bar.z i { opacity: 0.35; }
-  .pips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; width: 100%; }
-  .pips b { height: 5px; border-radius: 2px; }
-  .rad { font-size: 12px; font-weight: 600; opacity: 0.8; }
-  .swap { flex: 1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; width: 100%; margin-top: 8px; }
-  .side { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-  .side .pic { height: 110px; overflow: hidden; }
-  .side .pic img { max-height: 104px; max-width: 100%; }
-  .arrow { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-  .arrow small { display: flex; flex-direction: column; font-family: 'Geologica', sans-serif; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.8; }
-  .arrow small b { font-family: 'Montserrat W', sans-serif; font-size: 22px; letter-spacing: 0; opacity: 1; }
-  .lot.add { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 120px; border-radius: 16px; border: 2px dashed rgb(128 128 128 / 0.35); font-family: 'Geologica', sans-serif; font-size: 13px; font-weight: 600; opacity: 0.7; }
-  .lot.add b { font-size: 28px; font-weight: 400; line-height: 1; }
-  .lot.add:hover { opacity: 1; }
-  .lots.one .lot.add, .lot.wide ~ .lot.add { grid-column: 1 / -1; min-height: 64px; flex-direction: row; }
-  .mark { display: block; margin-top: 14px; text-align: right; font-size: 11px; font-weight: 700; opacity: 0.35; }
-
-  /* ── Вид баннера: как вики NOVA — тёмные карточки, жёлтый, узор треугольников из угла ── */
-  .banner { background: #121212; color: var(--ink); }
-  .banner::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url('../../assets/wiki-tri.svg') right top / 34px 30px repeat; opacity: 0.07; mask-image: linear-gradient(225deg, #000 0%, rgb(0 0 0 / 0.5) 25%, transparent 60%); }
-  .srv { background: var(--a); color: #111; }
-  .ct { background: #1e1e1e; } .ct small { color: #8b8b8b; }
-  .lot:not(.add) { background: #1c1c1c; }
-  .lot:not(.add)::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url('../../assets/wiki-tri.svg') right top / 24px 21px repeat; opacity: 0.06; mask-image: linear-gradient(225deg, #000 0%, transparent 45%); }
-  .mode { color: var(--a); } .m-buy .mode { color: #3ea6ff; }
-  .hag { background: rgb(46 229 157 / 0.14); color: #2ee59d; }
-  .ft { background: var(--a); color: #111; }
-  .pips b { background: #2e2e2e; } .pips b.f { background: var(--a); }
-  .arrow { color: var(--a); }
-  .lot.add { color: #9a9a9a; }
-
-  /* ═════════ Настройки справа ═════════ */
-  .insp { position: sticky; top: 0; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 10px; padding: 18px; border-radius: 24px; background: var(--s1); }
-  .insp::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url('../../assets/wiki-tri.svg') right top / 30px 26px repeat; opacity: 0.07; mask-image: linear-gradient(225deg, #000 0%, rgb(0 0 0 / 0.5) 20%, transparent 45%); }
-  .out { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-bottom: 14px; margin-bottom: 4px; border-bottom: 1px solid rgb(255 255 255 / 0.07); }
-  .out .seg { grid-column: 1 / -1; }
-  h3 { margin: 4px 0 0; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 17px; }
-  .ih { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .del { all: unset; cursor: pointer; font-size: 12px; font-weight: 600; color: #ff6b6b; }
-  .seg { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--s2); }
-  .seg button { all: unset; cursor: pointer; flex: 1; text-align: center; padding: 7px 8px; border-radius: 9px; font-size: 13px; font-weight: 600; color: #cfcfcf; white-space: nowrap; }
-  .seg button.on { background: #f4f4f4; color: #111; }
-  .cta { all: unset; cursor: pointer; text-align: center; padding: 10px 12px; border-radius: 12px; font-size: 13px; font-weight: 700; background: #ffc300; color: #111; }
-  .cta.ghost { background: var(--s2); color: var(--ink); }
-  .fld { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 14px; background: var(--s2); }
-  .fld.off input { opacity: 0.4; }
-  .fld input { all: unset; font-size: 15px; font-weight: 600; color: var(--ink); }
-  .tg { all: unset; cursor: pointer; width: 30px; height: 18px; border-radius: 99px; background: #444; position: relative; }
-  .tg i { position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: #ddd; transition: transform 0.15s; }
-  .tg.on { background: var(--y); } .tg.on i { transform: translateX(12px); background: #111; }
-  .pick { all: unset; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--s2); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); }
-  .pick:hover { box-shadow: inset 0 0 0 1px var(--y); }
-  .pick img { width: 64px; height: 46px; object-fit: contain; }
-  .pick > i { width: 64px; height: 46px; display: grid; place-items: center; font-style: normal; font-size: 24px; color: var(--y); border-radius: 10px; background: rgb(255 255 255 / 0.04); }
-  .pick span { display: flex; flex-direction: column; min-width: 0; }
-  .pick b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pick small { font-size: 12px; color: var(--mut); }
-  .pick.sm { justify-content: center; padding: 8px; font-size: 13px; font-weight: 600; color: var(--y); }
-  .pr { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
-  .hagbtn, .ftbtn { all: unset; cursor: pointer; padding: 0 16px; border-radius: 14px; font-size: 13px; font-weight: 700; background: var(--s2); color: #bdbdbd; display: grid; place-items: center; }
-  .ftbtn { padding: 6px 10px; border-radius: 99px; font-size: 12px; }
-  .hagbtn.on { background: #2ee59d; color: #06261a; }
-  .ftbtn.on { background: var(--y); color: #111; }
-  .partsed { display: flex; flex-direction: column; gap: 6px; }
-  .partsed.dim { opacity: 0.55; }
-  .pe { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 600; }
+  .lots-ed { display: flex; flex-direction: column; gap: 8px; }
+  .le { border-radius: 16px; background: var(--s2); transition: box-shadow 0.15s; }
+  .le.open { box-shadow: inset 0 0 0 1.5px var(--y); }
+  .lh { all: unset; cursor: pointer; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+  .th { width: 56px; height: 42px; border-radius: 10px; background: rgb(0 0 0 / 0.25); display: grid; place-items: center; color: var(--y); flex-shrink: 0; }
+  .th img { max-width: 52px; max-height: 38px; object-fit: contain; }
+  .th i { font-style: normal; font-size: 20px; }
+  .lt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .lt b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lt small { font-size: 12.5px; color: var(--mut); display: flex; align-items: center; gap: 8px; }
+  .mb { font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: rgb(255 195 0 / 0.14); color: var(--y); }
+  .mb.m-buy { background: rgb(62 166 255 / 0.14); color: #5cb4ff; }
+  .mb.m-swap { background: rgb(176 124 255 / 0.16); color: #c4a0ff; }
+  .mb.m-rent { background: rgb(46 229 157 / 0.14); color: #2ee59d; }
+  .chev { color: var(--mut); transition: transform 0.2s; }
+  .le.open .chev { transform: rotate(180deg); color: var(--y); }
+  .lb { display: flex; flex-direction: column; gap: 10px; padding: 2px 12px 12px; }
+  .seg { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: rgb(0 0 0 / 0.28); }
+  .seg button { all: unset; cursor: pointer; flex: 1; text-align: center; padding: 8px 6px; border-radius: 9px; font-size: 13px; font-weight: 600; color: #bdbdbd; white-space: nowrap; transition: background 0.15s, color 0.15s; }
+  .seg button:hover { color: #fff; }
+  .seg button.on { background: var(--ink); color: #111; }
+  .seg.sm { background: var(--s1); }
+  .seg.sm button { padding: 6px 12px; flex: none; }
+  .item { all: unset; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: rgb(0 0 0 / 0.28); transition: box-shadow 0.15s; }
+  .item:hover { box-shadow: inset 0 0 0 1px rgb(255 195 0 / 0.6); }
+  .item img { width: 64px; height: 46px; object-fit: contain; }
+  .item > i { width: 64px; height: 46px; display: grid; place-items: center; font-style: normal; font-size: 22px; color: var(--y); border-radius: 10px; border: 1.5px dashed rgb(255 195 0 / 0.5); box-sizing: border-box; }
+  .item span { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .item b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item small { font-size: 12px; color: var(--mut); }
+  .item em { font-style: normal; font-size: 12px; font-weight: 600; color: var(--y); }
+  .pr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .fl { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 8px 12px; border-radius: 12px; background: rgb(0 0 0 / 0.28); }
+  .fl input { all: unset; font-family: 'Montserrat W', sans-serif; font-size: 17px; font-weight: 800; color: var(--ink); }
+  .chk { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; min-height: 36px; border-radius: 12px; background: rgb(0 0 0 / 0.28); font-size: 13px; font-weight: 600; color: #cfcfcf; }
+  .chk i { width: 16px; height: 16px; border-radius: 5px; box-shadow: inset 0 0 0 2px #5a5a5a; transition: background 0.15s; }
+  .chk.on { color: #fff; }
+  .chk.on i { background: var(--y) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center / 12px no-repeat; box-shadow: none; }
+  .tune-ed { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 14px; background: rgb(0 0 0 / 0.28); }
+  .tr { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+  .tr .cl { flex: 1; }
+  .tr .chk { min-height: 30px; padding: 0 10px; background: var(--s3); }
+  .pe { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 500; }
+  .pe.dim { opacity: 0.45; }
   .lv { display: flex; gap: 3px; }
-  .lv button { all: unset; cursor: pointer; min-width: 26px; height: 26px; padding: 0 6px; box-sizing: border-box; display: grid; place-items: center; border-radius: 7px; font-size: 12px; font-weight: 700; background: var(--s2); color: #8a8a8a; }
-  .lv button:first-child { padding: 0 8px; }
-  .lv button.on { background: rgb(255 195 0 / 0.18); color: var(--y); }
-  .lv button.cur { background: var(--y); color: #111; }
-  .lv button:first-child.on { background: #3a3a3a; color: #eee; }
+  .lv button { all: unset; cursor: pointer; min-width: 28px; height: 28px; padding: 0 7px; box-sizing: border-box; display: grid; place-items: center; border-radius: 8px; font-size: 12px; font-weight: 700; background: var(--s3); color: #8a8a8a; transition: background 0.15s, color 0.15s; }
+  .lv button.fill { background: rgb(255 195 0 / 0.2); color: var(--y); }
+  .lv button.on { background: var(--y); color: #111; }
+  .lv button:first-child.on { background: var(--ink); }
   .lv button:disabled { cursor: default; }
-  .radbtn { all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--s2); font-size: 13px; font-weight: 600; color: #cfcfcf; }
-  .radbtn i { width: 16px; height: 16px; border-radius: 5px; box-shadow: inset 0 0 0 2px #666; }
-  .radbtn.on i { background: var(--y); box-shadow: none; }
-  .list { display: flex; flex-direction: column; gap: 6px; }
-  .row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 12px; background: var(--s2); font-size: 13px; font-weight: 600; }
-  .row img { width: 44px; height: 32px; object-fit: contain; }
-  .row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .x { all: unset; cursor: pointer; width: 24px; text-align: center; color: var(--mut); font-size: 18px; }
-  @media (max-width: 1150px) { .work { grid-template-columns: 1fr; } .insp { position: static; } .stl small { display: none; } }
+  .sw2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .sd { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px; background: rgb(0 0 0 / 0.28); }
+  .mi { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+  .mi img { width: 40px; height: 30px; object-fit: contain; }
+  .mi span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .x { all: unset; cursor: pointer; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: var(--mut); font-size: 16px; }
+  .x:hover { background: var(--s3); color: #fff; }
+  .addi { all: unset; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--y); padding: 4px 0; }
+  .rm { all: unset; cursor: pointer; align-self: flex-start; font-size: 12.5px; font-weight: 600; color: #ff7a7a; padding: 4px 0; }
+  .addlot { all: unset; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 10px; height: 52px; border-radius: 16px; border: 1.5px dashed rgb(255 255 255 / 0.14); font-size: 14px; font-weight: 600; color: #cfcfcf; transition: border-color 0.15s, color 0.15s; }
+  .addlot span { color: var(--y); font-size: 20px; }
+  .addlot:hover { border-color: var(--y); color: #fff; }
+
+  /* ── Предпросмотр ── */
+  .view { position: sticky; top: 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .vbar { display: flex; align-items: center; gap: 12px; }
+  .vt { display: flex; flex-direction: column; }
+  .vt b { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 16px; }
+  .vt small { font-size: 12.5px; color: var(--mut); }
+  .acc { display: flex; gap: 6px; padding: 7px 10px; border-radius: 99px; background: var(--s1); }
+  .dot { all: unset; cursor: pointer; width: 18px; height: 18px; border-radius: 50%; background: var(--c); }
+  .dot.on { box-shadow: 0 0 0 2px var(--s1), 0 0 0 4px var(--c); }
+  .stage { border-radius: 24px; padding: 20px; background: #0b0b0b repeating-conic-gradient(#0f0f0f 0 25%, #0b0b0b 0 50%) 0 0 / 24px 24px; }
+  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cta { all: unset; cursor: pointer; text-align: center; padding: 13px; border-radius: 14px; font-size: 14px; font-weight: 700; background: var(--y); color: #111; transition: filter 0.15s; }
+  .cta:hover { filter: brightness(1.08); }
+  .cta.ghost { background: var(--s1); color: var(--ink); }
+  .line { border-radius: 16px; background: var(--s1); padding: 12px 16px; }
+  .line p { margin: 6px 0 0; font-size: 13px; line-height: 1.6; color: #d6d6d6; white-space: pre-wrap; }
+
+  /* ── Баннер ── */
+  .banner { --a: #ffc300; position: relative; isolation: isolate; overflow: hidden; border-radius: 20px; padding: 20px; background: #151515; color: var(--ink); }
+  .banner::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url('../../assets/wiki-tri.svg') right top / 34px 30px repeat; opacity: 0.08; mask-image: linear-gradient(225deg, #000 0%, transparent 40%); }
+  .bh { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .srv { display: flex; flex-direction: column; padding: 8px 16px; border-radius: 12px; background: var(--a); color: #111; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 19px; line-height: 1.1; }
+  .srv small { font-family: 'Geologica', sans-serif; font-size: 10.5px; font-weight: 600; opacity: 0.7; }
+  .cts { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+  .ct { display: flex; flex-direction: column; padding: 8px 14px; border-radius: 12px; background: #202020; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 15px; line-height: 1.15; }
+  .ct small { font-family: 'Geologica', sans-serif; font-size: 10.5px; font-weight: 500; color: #8f8f8f; }
+  .bl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .bc { all: unset; cursor: pointer; box-sizing: border-box; position: relative; display: flex; flex-direction: column; min-height: 250px; padding: 14px; border-radius: 16px; background: #1d1d1d; overflow: hidden; transition: box-shadow 0.15s; }
+  .bc:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14); }
+  .bc.sel { box-shadow: inset 0 0 0 1.5px rgb(255 195 0 / 0.55); }
+  .bc.wide { grid-column: 1 / -1; min-height: 210px; }
+  .bi { display: grid; place-items: center; height: 96px; }
+  .bi.big { flex: 1; min-height: 120px; border-radius: 12px; background: radial-gradient(60% 70% at 50% 60%, rgb(255 255 255 / 0.05), transparent 70%); }
+  .bi img { max-width: 92%; max-height: 100%; object-fit: contain; }
+  .bi.big img { max-height: 140px; }
+  .bt { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; }
+  .bm { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--a); }
+  .m-buy .bm { color: #5cb4ff; } .m-rent .bm { color: #2ee59d; } .m-swap .bm { color: #c4a0ff; }
+  .bm em { font-style: normal; font-size: 10.5px; padding: 2px 7px; border-radius: 6px; background: rgb(46 229 157 / 0.14); color: #2ee59d; }
+  .bn { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 17px; line-height: 1.2; }
+  .bp { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 26px; line-height: 1.1; color: var(--a); }
+  .m-buy .bp { color: #5cb4ff; }
+  .bp small { font-family: 'Geologica', sans-serif; font-size: 12px; font-weight: 600; color: #8f8f8f; margin-left: 6px; }
+  .btn2 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgb(255 255 255 / 0.06); }
+  .bpt { display: flex; flex-direction: column; gap: 4px; }
+  .bpt small { font-size: 10.5px; font-weight: 600; color: #a5a5a5; }
+  .bpt.z small { color: #5c5c5c; }
+  .pp { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
+  .pp i { height: 4px; border-radius: 2px; background: #2f2f2f; }
+  .pp i.f { background: var(--a); }
+  .bx { display: flex; gap: 6px; margin-top: 8px; }
+  .bx em { font-style: normal; font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: #282828; color: #cfcfcf; }
+  .bx em.hot { background: var(--a); color: #111; }
+  .bsw { flex: 1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin-top: 6px; }
+  .bs { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+  .bs b { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 15px; }
+  .bs .bi { width: 100%; }
+  .bs .bi img { max-height: 92px; }
+  .ba { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--a); }
+  .ba svg { width: 34px; height: 34px; }
+  .ba b { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 18px; }
+  .bf { display: block; margin-top: 12px; text-align: right; font-size: 10.5px; font-weight: 600; color: #4f4f4f; }
+
+  @media (max-width: 1180px) { .ads { grid-template-columns: 1fr; } .view { position: static; } }
+  @media (prefers-reduced-motion: reduce) { .ads * { transition: none !important; } }
 </style>
