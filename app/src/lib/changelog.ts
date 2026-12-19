@@ -19,6 +19,12 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.46',
+    test: true,
+    date: '2026-12-19',
+    items: ['Тестовая версия: «Объявления» — картинка сохраняется и с предметами без фото, и с машинами; подробнее лог.'],
+  },
+  {
     version: '0.9.45',
     test: true,
     date: '2026-12-19',

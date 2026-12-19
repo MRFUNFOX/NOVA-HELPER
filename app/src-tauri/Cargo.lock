@@ -2724,7 +2724,7 @@ dependencies = [
 
 [[package]]
 name = "nova-helper"
-version = "0.9.45"
+version = "0.9.46"
 dependencies = [
  "base64 0.22.1",
  "cpal",
