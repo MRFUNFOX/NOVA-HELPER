@@ -222,8 +222,10 @@
       <div class="stage">
         <div class="banner" style="--a: {accent}">
           <div class="bh">
-            <span class="who"><small>Продавец</small><b>{show.nick && nick ? nick : 'Объявление'}</b><span class="srvl"><i></i>Сервер {server}</span></span>
-            <span class="brand"><small>Сделано в</small><span class="bw"><Logo size={30} /><b>NOVA <i>HELPER</i></b></span></span>
+            <span class="who"><small>Продавец</small><b>{show.nick && nick ? nick : 'Объявление'}</b></span>
+            {#if (show.phone && phone) || (show.discord && discord)}<span class="sep"></span>
+              {#if show.phone && phone}<span class="cc"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></svg><span><small>Телефон в игре</small>{phone}</span></span>{/if}
+              {#if show.discord && discord}<span class="cc"><svg viewBox="0 0 24 24"><path d="M8 17c-3 0-5-1-5-1l1-9 3-1 1 2h8l1-2 3 1 1 9s-2 1-5 1l-1-2M9 12h.01M15 12h.01" /></svg><span><small>Discord</small>{discord}</span></span>{/if}{/if}
           </div>
           <div class="grid n{Math.min(cells.length, 4)}">
             {#each cells as c (c.id)}
@@ -252,13 +254,7 @@
               </div>
             {/each}
           </div>
-          {#if (show.phone && phone) || (show.discord && discord)}
-            <div class="bf">
-              <span class="cl2">Связь</span>
-              {#if show.phone && phone}<span class="cc"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></svg><span><small>Телефон в игре</small>{phone}</span></span>{/if}
-              {#if show.discord && discord}<span class="cc"><svg viewBox="0 0 24 24"><path d="M8 17c-3 0-5-1-5-1l1-9 3-1 1 2h8l1-2 3 1 1 9s-2 1-5 1l-1-2M9 12h.01M15 12h.01" /></svg><span><small>Discord</small>{discord}</span></span>{/if}
-            </div>
-          {/if}
+          <div class="bf"><small>Сделано в</small><Logo size={22} /><b>NOVA <i>HELPER</i></b></div>
         </div>
       </div>
       {#if step === 3}
@@ -428,23 +424,19 @@
   /* ── Баннер: каталог как на вики NOVA — тёмные карточки, жёлтый, узор треугольников из угла ── */
   .banner { --a: #ffc300; position: relative; isolation: isolate; overflow: hidden; border-radius: 22px; padding: 22px; color: #f2f1ee; background: #101012; font-family: 'Geologica', sans-serif; }
   .banner::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url('../../assets/wiki-tri.svg') right top / 34px 30px repeat; opacity: 0.08; mask-image: linear-gradient(225deg, #000 0%, rgb(0 0 0 / 0.5) 20%, transparent 50%); }
-  .bh { display: flex; align-items: center; gap: 16px; }
+  .bh { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px 14px 12px 18px; border-radius: 18px; background: #18181b; }
+  .sep { width: 1px; align-self: stretch; margin: 4px 6px; background: #2c2c31; }
   .who { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   .who small { font-size: 11.5px; font-weight: 500; color: #8e8d93; }
   .who b { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 26px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .srvl { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: #cfcfd3; }
-  .srvl i { width: 8px; height: 8px; border-radius: 50%; background: var(--a); box-shadow: 0 0 0 3px color-mix(in srgb, var(--a) 22%, transparent); }
-  .brand { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-  .brand small { font-size: 11px; font-weight: 500; color: #8e8d93; }
-  .bw { display: flex; align-items: center; gap: 10px; }
-  .bw b { font-family: 'NovaWord', 'Montserrat W', sans-serif; font-style: italic; font-weight: 900; font-size: 22px; line-height: 1; }
-  .bw b i { color: var(--a); }
+  .bf b { font-family: 'NovaWord', 'Montserrat W', sans-serif; font-style: italic; font-weight: 900; font-size: 18px; line-height: 1; }
+  .bf b i { color: var(--a); }
   .grid { display: grid; gap: 10px; margin-top: 18px; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: row dense; }
   .grid .bc.car { grid-column: span 2; }
   .grid.n1 { grid-template-columns: minmax(0, 1fr); } .grid.n1 .bc.car { grid-column: auto; }
   .grid.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid.n2 .bc.car { grid-column: auto; }
   .grid.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .grid.n3 .bc.car { grid-column: auto; }
-  .bc { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; border-radius: 18px; background: #1a1a1d; }
+  .bc { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; border-radius: 18px; background: linear-gradient(180deg, color-mix(in srgb, var(--m) 7%, #1a1a1d), #1a1a1d 55%); }
   .bc::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url('../../assets/wiki-tri.svg') right top / 22px 19px repeat; opacity: 0.05; mask-image: linear-gradient(225deg, #000 0%, transparent 45%); }
   .bc.sel { box-shadow: inset 0 0 0 1.5px rgb(255 195 0 / 0.55); }
   .bc { --m: var(--a); } .bc.m-buy { --m: #5cb4ff; } .bc.m-rent { --m: #2ee59d; } .bc.m-swap { --m: #c4a0ff; }
@@ -457,7 +449,9 @@
   .tn em svg { width: 17px; height: 17px; fill: #f2f1ee; stroke: none; fill-rule: evenodd; }
   .tn em svg.ok { width: 14px; height: 14px; fill: none; stroke: var(--a); stroke-width: 3.5; }
   .tn em.ft { justify-content: center; background: var(--a); color: #111; padding: 6px 8px; }
-  .im { flex: 1; display: grid; place-items: center; min-width: 0; min-height: 150px; }
+  .im { position: relative; isolation: isolate; flex: 1; display: grid; place-items: center; min-width: 0; min-height: 150px; }
+  .im::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: 78%; aspect-ratio: 1.6; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--m) 30%, transparent), color-mix(in srgb, var(--m) 8%, transparent) 60%, transparent); }
+  .im::after { content: ''; position: absolute; z-index: -1; left: 50%; bottom: 6%; width: 60%; height: 14%; translate: -50% 0; border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / 0.55), transparent); }
   .im > img { max-width: 100%; max-height: 170px; object-fit: contain; filter: drop-shadow(0 14px 16px rgb(0 0 0 / 0.55)); }
   .car .im > img { max-height: 190px; }
   .nm { padding: 8px 14px 0; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 16px; line-height: 1.2; }
@@ -470,8 +464,8 @@
   .sv img { max-width: 100%; max-height: 140px; object-fit: contain; filter: drop-shadow(0 12px 14px rgb(0 0 0 / 0.5)); }
   .ar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--a); color: #111; }
   .ar svg { width: 18px; height: 18px; stroke-width: 2.5; }
-  .bf { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 12px; border-radius: 16px; background: #18181b; }
-  .cl2 { padding: 0 6px; font-size: 12px; font-weight: 600; color: #8e8d93; }
+  .bf { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 14px; padding: 0 4px; }
+  .bf small { font-size: 11.5px; font-weight: 500; color: #8e8d93; margin-right: 2px; }
   .cc { display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 8px; border-radius: 12px; background: #222226; }
   .cc svg { width: 30px; height: 30px; padding: 6px; box-sizing: border-box; border-radius: 9px; background: color-mix(in srgb, var(--a) 16%, transparent); color: var(--a); }
   .cc > span { display: flex; flex-direction: column; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 16px; line-height: 1.15; }
