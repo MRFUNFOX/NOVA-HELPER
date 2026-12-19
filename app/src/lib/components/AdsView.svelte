@@ -116,7 +116,10 @@
   
 
   let pickFor = $state<{ id: number; slot: 'item' | 'give' | 'want' } | null>(null);
-  function picked(t: Thing) {
+  function picked(t0: Thing, color?: string) {
+    // Выбранный цвет одежды: его картинка и номер в названии (у вариантов на вики своих имён нет)
+    const ci = color && t0.colors ? t0.colors.indexOf(color) : -1;
+    const t: Thing = ci >= 0 ? { ...t0, img: color!, n: `${t0.n} (цвет ${ci + 1})`, colors: undefined } : t0;
     const c = cells.find((x) => x.id === pickFor?.id);
     if (c && pickFor) {
       if (pickFor.slot === 'item') { c.item = t; if (t.group !== 'vehicles') { c.ft = false; c.parts = noParts(); c.radar = false; if (c.mode === 'rent') c.mode = 'sell'; } }

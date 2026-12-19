@@ -30,7 +30,11 @@
   let sure = $state(0);
   let pickFor = $state(-1);
 
-  function pick(t: Thing) { const r = rows[pickFor]; if (r) { r.t = t; r.on = true; } pickFor = -1; }
+  function pick(t0: Thing, color?: string) {
+    const ci = color && t0.colors ? t0.colors.indexOf(color) : -1;
+    const t: Thing = ci >= 0 ? { ...t0, img: color!, n: `${t0.n} (цвет ${ci + 1})`, colors: undefined } : t0;
+    const r = rows[pickFor]; if (r) { r.t = t; r.on = true; } pickFor = -1;
+  }
   function save() {
     calc.attach(chosen.map((r) => ({ prof: r.prof, id: r.id, it: { r: r.t!.r, n: r.t!.n, ...(r.t!.img ? { img: r.t!.img } : {}), q: Math.max(1, digits(r.q) || 1) } })));
     doneLink();
