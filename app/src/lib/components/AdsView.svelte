@@ -284,7 +284,7 @@
             {#if orient === 'v'}<span class="grow"></span>{/if}
             {#if show.phone && phone}<span class="ct"><svg class="fi" viewBox="0 0 24 24"><path d={I_PHONE} /></svg><span><small>Телефон в игре</small>{phone}</span></span>{/if}
             {#if show.discord && discord}<span class="ct"><svg class="fi" viewBox="0 0 24 24"><path d={I_DISCORD} /></svg><span><small>Discord</small>{discord}</span></span>{/if}
-            {#if orient === 'h'}<span class="grow"></span><span class="bf top"><Logo size={34} /><span class="bw"><small>Сделано в</small><b>NOVA <i>HELPER</i></b></span></span>{/if}
+            {#if orient === 'h'}<span class="grow"></span><span class="bf top"><Logo size={34} /><b>NOVA <i>HELPER</i></b></span>{/if}
           </div>
           <div class="grid n{Math.min(cells.length, orient === 'h' ? 6 : 4)}">
             {#each cells as c (c.id)}
@@ -314,7 +314,7 @@
               </div>
             {/each}
           </div>
-          {#if orient === 'v'}<div class="bf"><Logo size={30} /><span class="bw"><small>Сделано в</small><b>NOVA <i>HELPER</i></b></span></div>{/if}
+          {#if orient === 'v'}<div class="bf"><Logo size={30} /><b>NOVA <i>HELPER</i></b></div>{/if}
         </div>
       </div>
       {#if step === 3}
@@ -562,8 +562,6 @@
   .ar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--a); color: #111; }
   .ar svg { width: 18px; height: 18px; stroke-width: 2.5; }
   .bf { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 14px; padding: 0 4px; }
-  .bw { display: flex; flex-direction: column; gap: 3px; }
-  .bf small { font-family: 'NovaWord', 'Montserrat W', sans-serif; font-style: italic; font-weight: 900; font-size: 10px; line-height: 1; text-transform: uppercase; letter-spacing: 0.06em; color: #8e8d93; }
   .swr { flex: 1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px; }
   .sv { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; min-width: 0; }
   .ar { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--a) 16%, transparent); color: var(--a); }
