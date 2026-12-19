@@ -5,6 +5,7 @@
   import '../../assets/fonts/wiki-fonts.css';
   import type { Thing } from '../catalogPick';
   import CatalogModal from './CatalogModal.svelte';
+  import Logo from './Logo.svelte';
 
   type Mode = 'sell' | 'buy' | 'rent' | 'swap';
   type Extra = 'mine' | 'yours' | 'none';
@@ -16,6 +17,16 @@
     { k: 'tires', n: 'Покрышки', s: 'Шины' },
   ] as const;
   type PartKey = (typeof PARTS)[number]['k'];
+  // Иконки деталей (свои, линейные): двигатель — блок как лампа «check engine», тормоза — диск с суппортом,
+  // подвеска — пружина, трансмиссия — схема рычага КПП, покрышки — колесо с протектором
+  const ICON: Record<PartKey | 'radar', string> = {
+    engine: 'M4 10v4h2v2h3l2 2h7v-3h2v2h1V9h-1v2h-2V8h-3V6H9v2H7l-2 2zM9 6h5',
+    brakes: 'M11 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM11 15a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM7 13h.01M15 13h.01M11 9h.01M11 17h.01M14 3.5l4-.5 3 4-2 3.5-3-1z',
+    susp: 'M6 3h12M6 21h12M12 3v2M12 19v2M7 7l10 2M7 11l10 2M7 15l10 2M17 9l-10 2M17 13l-10 2',
+    trans: 'M6 6v12M12 6v12M18 6v6M6 12h12M6 4.5a1.5 1.5 0 1 0 0 .01M12 4.5a1.5 1.5 0 1 0 0 .01M18 4.5a1.5 1.5 0 1 0 0 .01',
+    tires: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',
+    radar: 'M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8',
+  };
   interface Cell {
     id: number; mode: Mode; price: number; haggle: boolean; item: Thing | null;
     ft: boolean; parts: Record<PartKey, number>; radar: boolean;
@@ -210,12 +221,8 @@
       <div class="stage">
         <div class="banner" style="--a: {accent}">
           <div class="bh">
-            <span class="srv"><small>Сервер</small>{server}</span>
-            <span class="who"><b>{show.nick && nick ? nick : 'Объявление'}</b><small>{cells.length} {cells.length === 1 ? 'лот' : cells.length < 5 ? 'лота' : 'лотов'} · NOVA RP</small></span>
-            <span class="cts">
-              {#if show.phone && phone}<span class="ct"><small>Телефон</small>{phone}</span>{/if}
-              {#if show.discord && discord}<span class="ct"><small>Discord</small>{discord}</span>{/if}
-            </span>
+            <span class="who"><small>Продавец</small><b>{show.nick && nick ? nick : 'Объявление'}</b><span class="srvl"><i></i>Сервер {server}</span></span>
+            <span class="brand"><small>Сделано в</small><span class="bw"><Logo size={30} /><b>NOVA <i>HELPER</i></b></span></span>
           </div>
           <div class="grid n{Math.min(cells.length, 4)}">
             {#each cells as c (c.id)}
@@ -232,14 +239,20 @@
                   <span class="im">{#if c.item}<img src={c.item.img} alt="" />{/if}</span>
                   <b class="nm">{c.item?.n ?? 'Название'}</b>
                   {#if isCar(c) && tuned(c)}
-                    <span class="tn">{#if c.ft}<em class="ft">F/T</em>{:else}{#each PARTS.filter((p) => c.parts[p.k] > 0) as p (p.k)}<em>{p.s} {c.parts[p.k]}</em>{/each}{/if}{#if c.radar}<em>Антирадар</em>{/if}</span>
+                    <span class="tn">{#if c.ft}<em class="ft">F/T</em>{:else}{#each PARTS.filter((p) => c.parts[p.k] > 0) as p (p.k)}<em title={p.n}><svg viewBox="0 0 24 24"><path d={ICON[p.k]} /></svg>{c.parts[p.k]}</em>{/each}{/if}{#if c.radar}<em title="Антирадар"><svg viewBox="0 0 24 24"><path d={ICON.radar} /></svg>✓</em>{/if}</span>
                   {/if}
                   {#if c.price}<span class="pr"><small>{c.mode === 'buy' ? 'Бюджет' : c.mode === 'rent' ? 'В сутки' : 'Цена'}</small>{money(c.price)}</span>{/if}
                 {/if}
               </div>
             {/each}
           </div>
-          <div class="bf"><span class="wm">NOVA <i>HELPER</i></span></div>
+          {#if (show.phone && phone) || (show.discord && discord)}
+            <div class="bf">
+              <span class="cl2">Связь</span>
+              {#if show.phone && phone}<span class="cc"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></svg><span><small>Телефон в игре</small>{phone}</span></span>{/if}
+              {#if show.discord && discord}<span class="cc"><svg viewBox="0 0 24 24"><path d="M8 17c-3 0-5-1-5-1l1-9 3-1 1 2h8l1-2 3 1 1 9s-2 1-5 1l-1-2M9 12h.01M15 12h.01" /></svg><span><small>Discord</small>{discord}</span></span>{/if}
+            </div>
+          {/if}
         </div>
       </div>
       {#if step === 3}
@@ -256,6 +269,7 @@
 {#if pickFor}<CatalogModal onpick={picked} onclose={() => (pickFor = null)} />{/if}
 
 <style>
+  @font-face { font-family: 'NovaWord'; src: url('../../assets/fonts/montserrat-latin-900-italic.woff2') format('woff2'); font-weight: 900; font-style: italic; }
   .ads { --y: #ffc300; --ink: #f2f2f2; --mut: #8f8f8f; --s1: var(--k1, #1a1a1a); --s2: var(--k2, #232323); --s3: #2c2c2c;
     font-family: 'Geologica', var(--font, sans-serif); flex: 1; min-height: 0; overflow-y: auto; width: 100%; max-width: 1400px; margin: 0 auto; padding: 0 16px 28px; box-sizing: border-box;
     display: flex; flex-direction: column; gap: 16px; }
@@ -408,16 +422,18 @@
   /* ── Баннер: каталог как на вики NOVA — тёмные карточки, жёлтый, узор треугольников из угла ── */
   .banner { --a: #ffc300; position: relative; isolation: isolate; overflow: hidden; border-radius: 22px; padding: 22px; color: #f2f1ee; background: #101012; font-family: 'Geologica', sans-serif; }
   .banner::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url('../../assets/wiki-tri.svg') right top / 34px 30px repeat; opacity: 0.08; mask-image: linear-gradient(225deg, #000 0%, rgb(0 0 0 / 0.5) 20%, transparent 50%); }
-  .bh { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
-  .srv { display: flex; flex-direction: column; justify-content: center; height: 54px; padding: 0 16px; border-radius: 14px; background: var(--a); color: #111; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 18px; line-height: 1.1; }
-  .srv small { font-family: 'Geologica', sans-serif; font-size: 10.5px; font-weight: 600; opacity: 0.65; }
-  .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .who b { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 22px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .who small { font-size: 12.5px; color: #8e8d93; }
-  .cts { display: flex; gap: 8px; margin-left: auto; }
-  .ct { display: flex; flex-direction: column; justify-content: center; height: 54px; padding: 0 16px; border-radius: 14px; background: #1b1b1e; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 16px; line-height: 1.15; }
-  .ct small { font-family: 'Geologica', sans-serif; font-size: 10.5px; font-weight: 500; color: #8e8d93; }
-  .grid { display: grid; gap: 10px; }
+  .bh { display: flex; align-items: center; gap: 16px; }
+  .who { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .who small { font-size: 11.5px; font-weight: 500; color: #8e8d93; }
+  .who b { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 26px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .srvl { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: #cfcfd3; }
+  .srvl i { width: 8px; height: 8px; border-radius: 50%; background: var(--a); box-shadow: 0 0 0 3px color-mix(in srgb, var(--a) 22%, transparent); }
+  .brand { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .brand small { font-size: 11px; font-weight: 500; color: #8e8d93; }
+  .bw { display: flex; align-items: center; gap: 10px; }
+  .bw b { font-family: 'NovaWord', 'Montserrat W', sans-serif; font-style: italic; font-weight: 900; font-size: 22px; line-height: 1; }
+  .bw b i { color: var(--a); }
+  .grid { display: grid; gap: 10px; margin-top: 18px; }
   .grid.n1 { grid-template-columns: minmax(0, 1fr); } .grid.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .grid.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .bc { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; border-radius: 18px; background: #1a1a1d; min-height: 230px; }
@@ -434,11 +450,19 @@
   .grid.n1 .im img, .grid.n2 .im img { max-height: 150px; }
   .nm { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 15px; line-height: 1.2; }
   .tn { display: flex; flex-wrap: wrap; gap: 4px; }
-  .tn em { font-style: normal; padding: 2px 7px; border-radius: 6px; background: rgb(255 255 255 / 0.06); font-size: 10.5px; font-weight: 600; color: #c9c8cd; }
+  .tn { gap: 5px; }
+  .tn em { font-style: normal; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 5px; border-radius: 8px; background: rgb(255 255 255 / 0.06); font-family: 'Montserrat W', sans-serif; font-size: 14px; font-weight: 800; color: #f2f1ee; }
+  .tn em svg { width: 20px; height: 20px; color: var(--a); stroke-width: 1.7; }
   .tn em.ft { background: var(--a); color: #111; font-weight: 800; }
   .pr { display: flex; flex-direction: column; margin-top: auto; padding-top: 6px; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 20px; line-height: 1.1; color: var(--a); }
   .m-buy .pr { color: #6cbcff; }
   .pr small { font-family: 'Geologica', sans-serif; font-size: 10.5px; font-weight: 500; color: #8e8d93; }
+  .bf { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 12px; border-radius: 16px; background: #18181b; }
+  .cl2 { padding: 0 6px; font-size: 12px; font-weight: 600; color: #8e8d93; }
+  .cc { display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 8px; border-radius: 12px; background: #222226; }
+  .cc svg { width: 30px; height: 30px; padding: 6px; box-sizing: border-box; border-radius: 9px; background: color-mix(in srgb, var(--a) 16%, transparent); color: var(--a); }
+  .cc > span { display: flex; flex-direction: column; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 16px; line-height: 1.15; }
+  .cc small { font-family: 'Geologica', sans-serif; font-size: 10.5px; font-weight: 500; color: #8e8d93; }
   .swr { flex: 1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px; }
   .swr .im { min-height: 70px; }
   .swr .im img { max-height: 64px; }
@@ -447,10 +471,6 @@
   .sv b { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 12.5px; line-height: 1.2; }
   .ar { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--a) 16%, transparent); color: var(--a); }
   .ar svg { width: 18px; height: 18px; }
-  .bf { display: flex; justify-content: flex-end; margin-top: 12px; }
-  .wm { font-family: 'NovaWord', 'Montserrat W', sans-serif; font-style: italic; font-weight: 900; font-size: 12px; color: #6d6c72; }
-  .wm i { color: var(--a); }
-  @font-face { font-family: 'NovaWord'; src: url('../../assets/fonts/montserrat-latin-900-italic.woff2') format('woff2'); font-weight: 900; font-style: italic; }
 
   @media (max-width: 1100px) { .body { grid-template-columns: 1fr; } .view { position: static; } .steps .st { font-size: 13px; } }
   @media (prefers-reduced-motion: reduce) { .ads * { transition: none !important; } }
