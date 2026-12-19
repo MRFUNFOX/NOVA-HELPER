@@ -1,7 +1,7 @@
 <script lang="ts">
   // Объявления: баннер для Discord (продажа, покупка, аренда, обмен) + готовая строка для объявления в игре.
   // МАКЕТ v5 19.12.2026: мастер по шагам (Профиль → Лоты → Вид → Готово), к любому шагу можно вернуться — правка прямо на баннере: нажали на лот или шапку — справа его настройки.
-  // Состояние пока не сохраняется и картинка не выгружается; сначала утверждаем вид.
+  // Лоты, контакты и оформление хранятся на компьютере (localStorage nova.ads), до 5 профилей.
   import '../../assets/fonts/wiki-fonts.css';
   import type { Thing } from '../catalogPick';
   import CatalogModal from './CatalogModal.svelte';
@@ -36,21 +36,16 @@
   }
   const MODE: Record<Mode, string> = { sell: 'Продам', buy: 'Куплю', rent: 'Сдам', swap: 'Обмен' };
   const MODE_LINE: Record<Mode, string> = { sell: 'Продам', buy: 'Куплю', rent: 'Сдам в аренду', swap: 'Обменяю' };
-  const SERVERS = ['Horizon', 'Mirage', 'New Era'];
-
+  
   const noParts = (): Record<PartKey, number> => ({ engine: 0, brakes: 0, susp: 0, trans: 0, tires: 0 });
   const blank = (id: number): Cell => ({ id, mode: 'sell', price: 0, haggle: false, item: null, ft: false, parts: noParts(), radar: false, give: [], want: [], extra: 'none', extraSum: 0 });
   let seq = 3;
-  let cells = $state<Cell[]>([
-    { ...blank(1), price: 6500000, haggle: true, parts: { engine: 4, brakes: 3, susp: 2, trans: 3, tires: 1 }, radar: true },
-    { ...blank(2), mode: 'buy', price: 150000 },
-  ]);
+  let cells = $state<Cell[]>([blank(1)]);
   let accent = $state<string>('#ffc300');
-  let server = $state('Horizon');
-  let nick = $state('Alastor Warren');
-  let phone = $state('333-00-33');
+    let nick = $state('');
+  let phone = $state('');
   let discord = $state('');
-  let show = $state({ nick: true, phone: true, discord: false });
+  let show = $state({ nick: true, phone: true, discord: true });
   let size = $state<'1080' | '1440' | '4k'>('1080');
   let orient = $state<'v' | 'h'>('v');
   // Значки контактов: Discord — официальный знак (пакет simple-icons, CC0), телефон — Material Design Icons (Apache-2.0)
@@ -141,9 +136,84 @@
   async function copyText() {
     try { await navigator.clipboard.writeText(cells.map(lineOf).join('\n')); copied = true; setTimeout(() => (copied = false), 1500); } catch { /* макет */ }
   }
+  // ── Сохранение и профили ──
+  const KEY = 'nova.ads';
+  const PMAX = 5;
+  type Design = {
+    cells: Cell[]; nick: string; phone: string; discord: string; show: { nick: boolean; phone: boolean; discord: boolean };
+    size: '1080' | '1440' | '4k'; orient: 'v' | 'h'; motif: string; motifColor: string; texture: string; backColor: string; tint: 'mode' | 'one'; accent: string;
+  };
+  type Prof = { id: string; name: string; d: Design };
+  const snap = (): Design => $state.snapshot({ cells, nick, phone, discord, show, size, orient, motif, motifColor, texture, backColor, tint, accent }) as Design;
+  function apply(d: Partial<Design>) {
+    cells = d.cells?.length ? d.cells : [blank(1)];
+    seq = Math.max(0, ...cells.map((c) => c.id)) + 1;
+    nick = d.nick ?? ''; phone = d.phone ?? ''; discord = d.discord ?? '';
+    show = { nick: true, phone: true, discord: true, ...d.show };
+    size = d.size ?? '1080'; orient = d.orient ?? 'v';
+    motif = (MOTIFS.some((x) => x.id === d.motif) ? d.motif : 'poly') as typeof motif;
+    texture = (TEXTURES.some((x) => x.id === d.texture) ? d.texture : 'tri') as typeof texture;
+    motifColor = d.motifColor ?? '#ffc300'; backColor = d.backColor ?? '#ffc300'; tint = d.tint ?? 'mode'; accent = d.accent ?? '#ffc300';
+  }
+  function read(): { active: string; profiles: Prof[] } | null {
+    try {
+      const j = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+      if (j && Array.isArray(j.profiles) && j.profiles.length) return j;
+    } catch { /* повреждено — начнём заново */ }
+    return null;
+  }
+  const saved = read();
+  let profiles = $state<Prof[]>(saved?.profiles ?? [{ id: 'p1', name: 'Основной', d: snap() }]);
+  let active = $state(saved && saved.profiles.some((p) => p.id === saved.active) ? saved.active : profiles[0]!.id);
+  if (saved) { apply(profiles.find((p) => p.id === active)!.d); seen = 3; }
+  // Любое изменение — в текущий профиль и на диск
+  $effect(() => {
+    const d = snap();
+    const p = profiles.find((x) => x.id === active);
+    if (!p) return;
+    p.d = d;
+    try { localStorage.setItem(KEY, JSON.stringify({ active, profiles: $state.snapshot(profiles) })); } catch { /* место кончилось — останется до перезапуска */ }
+  });
+  function useProf(id: string) { if (id === active) return; active = id; apply(profiles.find((p) => p.id === id)!.d); sel = null; }
+  function addProf() {
+    if (profiles.length >= PMAX) return;
+    let n = profiles.length + 1;
+    while (profiles.some((p) => p.name === `Профиль ${n}`)) n++;
+    // Новый профиль — копия контактов и оформления, лоты пустые
+    const d = { ...snap(), cells: [blank(1)] };
+    const id = `p${Date.now()}`;
+    profiles.push({ id, name: `Профиль ${n}`, d });
+    active = id; apply(d); sel = null; go(1);
+  }
+  let renaming = $state(false);
+  function delProf(id: string) {
+    if (profiles.length < 2) return;
+    const i = profiles.findIndex((p) => p.id === id);
+    profiles.splice(i, 1);
+    if (active === id) { active = profiles[Math.max(0, i - 1)]!.id; apply(profiles.find((p) => p.id === active)!.d); }
+  }
 </script>
 
 <div class="ads">
+  <!-- Профили: разные наборы лотов и оформления -->
+  <div class="profs" role="tablist" aria-label="Профили объявлений">
+    {#each profiles as p (p.id)}
+      {#if p.id === active && renaming}
+        <!-- svelte-ignore a11y_autofocus -->
+        <input class="pren" bind:value={p.name} maxlength="24" autofocus onblur={() => { p.name = p.name.trim() || 'Профиль'; renaming = false; }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') (e.currentTarget as HTMLInputElement).blur(); }} />
+      {:else}
+        <span class="pr0" class:on={p.id === active}>
+          <button role="tab" aria-selected={p.id === active} onclick={() => useProf(p.id)} ondblclick={() => { if (p.id === active) renaming = true; }}>{p.name}</button>
+          {#if p.id === active}
+            <button class="pi" title="Переименовать" aria-label="Переименовать профиль" onclick={() => (renaming = true)}><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" /></svg></button>
+            {#if profiles.length > 1}<button class="pi" title="Удалить" aria-label="Удалить профиль" onclick={() => delProf(p.id)}><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" /></svg></button>{/if}
+          {/if}
+        </span>
+      {/if}
+    {/each}
+    {#if profiles.length < PMAX}<button class="padd" onclick={addProf}><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>Новый профиль</button>{/if}
+    <span class="pcnt">{profiles.length} из {PMAX}</span>
+  </div>
   <!-- Шаги -->
   <ol class="steps">
     {#each STEPS as n, i (n)}
@@ -162,8 +232,6 @@
         {#if step === 0}
           <h2>Кто продаёт</h2>
           <p class="hint">Эти данные будут в шапке баннера. Ненужное можно скрыть.</p>
-          <span class="cl">Сервер</span>
-          <div class="srvs" role="radiogroup" aria-label="Сервер">{#each SERVERS as sv (sv)}<button role="radio" aria-checked={server === sv} class:on={server === sv} onclick={() => (server = sv)}>{sv}</button>{/each}</div>
           {#each [{ k: 'nick', n: 'Ник в игре', ph: 'Имя Фамилия' }, { k: 'phone', n: 'Телефон в игре', ph: '000-00-00' }, { k: 'discord', n: 'Discord', ph: 'ваш ник' }] as const as f (f.k)}
             <label class="big" class:off={!show[f.k]}>
               <span class="bl2"><span class="cl">{f.n}</span>
@@ -272,7 +340,7 @@
     <div class="view">
       {#if step === 3}
         <div class="sum">
-          <button onclick={() => go(0)}><small>Профиль</small><b>{server} · {[show.nick && nick, show.phone && phone].filter(Boolean).join(' · ')}</b></button>
+          <button onclick={() => go(0)}><small>Профиль</small><b>{[show.nick && nick, show.phone && phone, show.discord && discord].filter(Boolean).join(' · ') || 'Не заполнено'}</b></button>
           <button onclick={() => go(1)}><small>Лоты</small><b>{cells.length} шт.</b></button>
           <button onclick={() => go(2)}><small>Вид</small><b><i class="cdot" style="--c: {accent}"></i>{size === '4k' ? '4K' : size + 'p'}</b></button>
         </div>
@@ -342,10 +410,6 @@
   :is(button, input):focus-visible { outline: 2px solid var(--y); outline-offset: 2px; }
 
   /* ── Конструктор ── */
-  .srvs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .srvs button { all: unset; cursor: pointer; text-align: center; padding: 10px 0; border-radius: 12px; background: var(--s2); font-size: 13.5px; font-weight: 600; color: #cfcfcf; transition: background 0.15s, color 0.15s; }
-  .srvs button:hover { background: var(--s3); }
-  .srvs button.on { background: var(--y); color: #111; }
   .tg { all: unset; cursor: pointer; width: 34px; height: 20px; border-radius: 99px; background: #444; position: relative; transition: background 0.15s; }
   .tg i { position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #ddd; transition: transform 0.15s; }
   .tg.on { background: var(--y); } .tg.on i { transform: translateX(14px); background: #111; }
@@ -488,6 +552,17 @@
 
   /* ── Предпросмотр ── */
   .view { position: sticky; top: 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .profs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .pr0 { display: flex; align-items: center; border-radius: 12px; background: var(--s1); }
+  .pr0 > button { all: unset; cursor: pointer; padding: 9px 14px; font-size: 13.5px; font-weight: 600; color: var(--mut); }
+  .pr0.on { background: var(--s2); box-shadow: inset 0 0 0 1.5px var(--y); } .pr0.on > button:first-child { color: #f2f1ee; padding-right: 6px; }
+  .pr0 .pi { padding: 6px; display: grid; place-items: center; color: var(--mut); border-radius: 8px; }
+  .pr0 .pi:last-child { margin-right: 4px; }
+  .pr0 .pi:hover { color: #f2f1ee; } .pr0 .pi svg { width: 15px; height: 15px; }
+  .pren { all: unset; padding: 8px 12px; border-radius: 12px; background: var(--s2); box-shadow: inset 0 0 0 1.5px var(--y); font-size: 13.5px; font-weight: 600; width: 150px; }
+  .padd { all: unset; cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 12px; font-size: 13.5px; font-weight: 600; color: var(--mut); box-shadow: inset 0 0 0 1px var(--s2); }
+  .padd:hover { color: #f2f1ee; } .padd svg { width: 15px; height: 15px; }
+  .pcnt { margin-left: auto; font-size: 12.5px; color: var(--mut); }
   .orient { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .orient button { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 8px; border-radius: 14px; background: var(--s2); text-align: center; transition: box-shadow 0.15s; }
   .orient i { display: block; border-radius: 4px; border: 2px solid var(--mut); margin-bottom: 4px; }
