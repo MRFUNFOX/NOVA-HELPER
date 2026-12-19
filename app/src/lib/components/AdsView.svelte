@@ -281,9 +281,10 @@
         <div class="banner t-{tint}" class:h={orient === 'h'} style="width: {BW}px; zoom: {fit}; --a: {tint === 'one' ? accent : '#ffc300'}; --bc: {backColor}; --tex: {tex.bg}; --ts: {tex.sz}; --to: {tex.op}; --cc: {motifColor}; --mask: {MASK[motif] ?? 'none'}; --at: {motAt}">
           <div class="bh">
             <span class="who"><b>{show.nick && nick ? nick : 'Объявление'}</b></span>
-            <span class="grow"></span>
+            {#if orient === 'v'}<span class="grow"></span>{/if}
             {#if show.phone && phone}<span class="ct"><svg class="fi" viewBox="0 0 24 24"><path d={I_PHONE} /></svg><span><small>Телефон в игре</small>{phone}</span></span>{/if}
             {#if show.discord && discord}<span class="ct"><svg class="fi" viewBox="0 0 24 24"><path d={I_DISCORD} /></svg><span><small>Discord</small>{discord}</span></span>{/if}
+            {#if orient === 'h'}<span class="grow"></span><span class="bf top"><small>Сделано в</small><Logo size={26} /><b>NOVA <i>HELPER</i></b></span>{/if}
           </div>
           <div class="grid n{Math.min(cells.length, orient === 'h' ? 6 : 4)}">
             {#each cells as c (c.id)}
@@ -313,7 +314,7 @@
               </div>
             {/each}
           </div>
-          <div class="bf"><small>Сделано в</small><Logo size={22} /><b>NOVA <i>HELPER</i></b></div>
+          {#if orient === 'v'}<div class="bf"><small>Сделано в</small><Logo size={22} /><b>NOVA <i>HELPER</i></b></div>{/if}
         </div>
       </div>
       {#if step === 3}
@@ -512,6 +513,8 @@
   .bf b i { color: var(--a); }
   .bh { position: relative; display: flex; align-items: center; gap: 22px; }
   .bh .grow { flex: 1; }
+  .bf.top { margin: 0; padding: 0; } .bf.top b { font-size: 22px; }
+  .banner.h .bh { gap: 28px; }
   .who { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .who small { font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: #8e8d93; }
   .who b { font-family: 'NovaWord', 'Montserrat W', sans-serif; font-style: italic; font-weight: 900; font-size: 34px; line-height: 1; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 4px; }
