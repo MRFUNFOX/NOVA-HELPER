@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * Плашка «Что нового» после обновления 0.9.39 (для всех): главное — «Учёт» с каталогом и складом.
+   * Плашка «Что нового» после обновления 0.9.48 (для всех): главное — «Объявления» (баннер для Discord).
    * Одна и та же в Центре и в меню в игре. Четыре карточки ниже — 2×2.
    */
   import Icon, { type IconName } from './Icon.svelte';
@@ -8,13 +8,13 @@
   let { onClose, onGo, inGame = false }: { onClose: () => void; onGo: () => void; inGame?: boolean } = $props();
   // Картинки — с вики NOVA (разрешено): инвентарь и пара предметов из каталога
   const CDN = 'https://cdn.nova-gamecloud.com/images/';
-  const arts = ['https://wiki.nova-rp.com/img/wiki/resources/inventory.webp', `${CDN}other_items/105.png`, `${CDN}other_items/102.png`];
+  const arts = [`${CDN}allveh/newera_720pp.png`, `${CDN}other_items/100.png`, `${CDN}other_items/105.png`];
   let broken = $state<Record<string, boolean>>({});
   const more: { icon: IconName; title: string; text: string }[] = [
-    { icon: 'gavel', title: 'Звёзды и срок', text: 'В Уголовном кодексе у статей видно звёзды розыска и сколько срок длится в реальном времени.' },
-    { icon: 'keyboard', title: 'Любые клавиши', text: 'Нампад, сочетания из нескольких клавиш и боковые кнопки мыши.' },
-    { icon: 'window', title: 'Новый вид', text: '«Заработок» и окна поверх игры — в стиле вики, у скупщика картинки товаров.' },
-    { icon: 'check', title: 'Исправлено', text: 'Программа снова всегда закрывается крестиком и из трея.' },
+    { icon: 'contrast', title: 'Оформление на выбор', text: 'Рисунок карточек, фон, цвета, вертикальная или горизонтальная картинка. До 5 профилей.' },
+    { icon: 'download', title: 'Сразу в Discord', text: 'Картинка сохраняется в «Загрузки» и копируется — вставьте в Discord через Ctrl+V.' },
+    { icon: 'window', title: 'Центр отдельно', text: 'Настройка «Держать Центр отдельно от игры» — удобно со вторым монитором.' },
+    { icon: 'check', title: 'Исправлено', text: 'Кнопка «Проверить» обновления в меню игры снова видит новую версию.' },
   ];
   function onKey(e: KeyboardEvent) {
     if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
@@ -36,10 +36,10 @@
     <section class="hero">
       <div class="txt">
         <span class="tag">Новое</span>
-        <h3>«Учёт»: деньги и склад</h3>
-        <p>Калькулятор вырос. Выбирайте предмет из каталога NOVA — с картинкой, цветом и количеством, — и склад посчитается сам: купил — прибавилось, продал — убавилось. Сразу видно, сколько всё стоит у скупщика. Старые записи не пропадут — программа поможет указать, что в них было.</p>
+        <h3>«Объявления»: картинка для Discord</h3>
+        <p>Соберите до 8 лотов — продам, куплю, сдам или обменяю. Машины с тюнингом, одежда нужного цвета, любые предметы из каталога NOVA. Программа сделает красивую картинку с вашими контактами для Discord и готовый текст для объявления в игре.</p>
         <div class="btns">
-          <button class="go" onclick={onGo}><Icon name="calc" size={16} />Открыть «Учёт»</button>
+          <button class="go" onclick={onGo}><Icon name="megaphone" size={16} />Открыть «Объявления»</button>
           <button class="ok" onclick={onClose}>Понятно</button>
         </div>
       </div>
