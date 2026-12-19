@@ -452,8 +452,8 @@
   .nm { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 15px; line-height: 1.2; }
   .tn { display: flex; flex-wrap: wrap; gap: 4px; }
   .tn { gap: 5px; }
-  .tn em { font-style: normal; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 5px; border-radius: 8px; background: rgb(255 255 255 / 0.06); font-family: 'Montserrat W', sans-serif; font-size: 14px; font-weight: 800; color: #f2f1ee; }
-  .tn em svg { width: 20px; height: 20px; fill: var(--a); stroke: none; fill-rule: evenodd; }
+  .tn em { font-style: normal; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 6px; border-radius: 8px; background: #121214; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--a) 35%, transparent); font-family: 'Montserrat W', sans-serif; font-size: 14px; font-weight: 800; color: var(--a); }
+  .tn em svg { width: 18px; height: 18px; fill: #f2f1ee; stroke: none; fill-rule: evenodd; }
   .tn em.ft { background: var(--a); color: #111; font-weight: 800; }
   .pr { display: flex; flex-direction: column; margin-top: auto; padding-top: 6px; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 20px; line-height: 1.1; color: var(--a); }
   .m-buy .pr { color: #6cbcff; }
