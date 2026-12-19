@@ -8,16 +8,14 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_opener::OpenerExt;
 
-/// Только CDN картинок NOVA — команда не должна ходить куда попало
-const CDN: &str = "https://ww-cdn.grandrp.site/images/";
 const MAX_IMG: usize = 8 * 1024 * 1024;
 const MAX_PNG: usize = 60 * 1024 * 1024;
 
-/// Картинка предмета с CDN → data:URL
+/// Картинка предмета (CDN NOVA, вики) → data:URL. Только https и только картинки.
 #[tauri::command]
 pub async fn ads_image(url: String) -> Result<String, String> {
-    if !url.starts_with(CDN) || url.contains("..") {
-        return Err("Картинка не с CDN NOVA".into());
+    if !url.starts_with("https://") || url.len() > 600 {
+        return Err("Картинка не по https".into());
     }
     let http = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(10))

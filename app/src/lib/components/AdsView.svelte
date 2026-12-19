@@ -235,16 +235,19 @@
   }
   async function inlineImages(root: HTMLElement, k: number) {
     // Картинки CDN подменяем на data:URL — иначе браузер не даст собрать из них PNG
-    await Promise.all([...root.querySelectorAll('img')].map(async (im) => {
+    const imgs = [...root.querySelectorAll('img')];
+    log(`картинок на баннере: ${imgs.length}`);
+    await Promise.all(imgs.map(async (im) => {
       const src = im.dataset.src ?? im.getAttribute('src') ?? '';
-      if (!src.startsWith(CDN)) { if (!src.startsWith('data:')) log(`картинка не с CDN: «${src.slice(0, 60)}»`); return; }
+      if (src.startsWith('data:')) return;
+      if (!src.startsWith('https://')) { log(`картинка с непонятным адресом: «${src.slice(0, 80)}»`); return; }
       const need = Math.ceil(im.getBoundingClientRect().width * k);
       const key = `${src}|${need}`;
       let d = dataUrls.get(key);
       if (!d) {
-        const raw = await backend.adsImage(src).catch((e) => { log(`картинка ${src.slice(CDN.length)}: не скачалась — ${why(e)}`); throw e; });
+        const raw = await backend.adsImage(src).catch((e) => { log(`картинка ${src.replace(CDN, '')}: не скачалась — ${why(e)}`); throw e; });
         d = await shrink(raw, need);
-        log(`картинка ${src.slice(CDN.length)}: ${raw.slice(5, raw.indexOf(';'))} ${kb(raw.length)} → ${kb(d.length)} (ширина ${need})`);
+        log(`картинка ${src.replace(CDN, '')}: ${raw.slice(5, raw.indexOf(';'))} ${kb(raw.length)} → ${kb(d.length)} (ширина ${need})`);
         dataUrls.set(key, d);
       }
       im.dataset.src = src;
