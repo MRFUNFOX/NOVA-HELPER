@@ -1,0 +1,55 @@
+NOVA HELPER
+Copyright (c) 2026 MRFUNFOX. Все права защищены. All rights reserved.
+
+РУССКИЙ
+
+Исходный код, дизайн, тексты, изображения и прочие материалы этого репозитория
+(далее — «Программа») принадлежат правообладателю (MRFUNFOX).
+
+То, что репозиторий можно открыть и прочитать, не даёт никаких прав на использование.
+Без письменного разрешения правообладателя запрещается:
+  - копировать Программу целиком или частями, в том числе отдельные файлы,
+    фрагменты кода, дизайн и тексты;
+  - изменять Программу и создавать на её основе свои программы, сайты, ботов
+    и другие производные работы;
+  - распространять, публиковать, продавать, сдавать в аренду или иным образом
+    передавать Программу или её части третьим лицам;
+  - выдавать Программу или её части за свою работу.
+
+Разрешено только:
+  - просматривать код на GitHub;
+  - скачивать и использовать готовые сборки NOVA HELPER из раздела Releases
+    этого репозитория для личного некоммерческого использования.
+
+Сторонние компоненты, входящие в Программу (библиотеки, шрифты, значки и т.п.),
+распространяются на условиях своих собственных лицензий; эти условия
+сохраняются и не меняются настоящим файлом.
+
+Программа предоставляется «как есть», без каких-либо гарантий.
+
+По вопросам разрешений — через GitHub: https://github.com/MRFUNFOX
+
+ENGLISH
+
+The source code, design, texts, images and other materials in this repository
+(the "Software") are the property of the copyright holder (MRFUNFOX).
+
+Being able to view this repository does not grant any license. Without prior
+written permission from the copyright holder you may not:
+  - copy the Software in whole or in part, including individual files,
+    code fragments, design and texts;
+  - modify the Software or create derivative works based on it;
+  - distribute, publish, sell, sublicense or otherwise make the Software
+    or any part of it available to third parties;
+  - present the Software or any part of it as your own work.
+
+You may only:
+  - view the source code on GitHub;
+  - download and use the official NOVA HELPER builds from this repository's
+    Releases page for personal, non-commercial use.
+
+Third-party components included in the Software (libraries, fonts, icons, etc.)
+are licensed under their own terms, which remain in effect and are not changed
+by this file.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
