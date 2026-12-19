@@ -53,6 +53,9 @@
   let show = $state({ nick: true, phone: true, discord: false });
   let size = $state<'1080' | '1440' | '4k'>('1080');
   let orient = $state<'v' | 'h'>('v');
+  // ВРЕМЕННО: варианты шапки для выбора (?hv=a|b|c)
+  const hv = new URLSearchParams(location.search).get('hv') ?? 'a';
+  const initials = $derived((nick || '?').split(/\s+/).map((w) => w[0] ?? '').join('').slice(0, 2).toUpperCase());
   // Баннер рисуется в своей ширине (как при сохранении) и уменьшается под окно
   let stageW = $state(0);
   const BW = $derived(orient === 'h' ? 1760 : 960);
@@ -276,11 +279,13 @@
       {/if}
       <div class="stage" bind:clientWidth={stageW}>
         <div class="banner t-{tint}" class:h={orient === 'h'} style="width: {BW}px; zoom: {fit}; --a: {tint === 'one' ? accent : '#ffc300'}; --bc: {backColor}; --tex: {tex.bg}; --ts: {tex.sz}; --to: {tex.op}; --cc: {motifColor}; --mask: {MASK[motif] ?? 'none'}; --at: {motAt}">
-          <div class="bh">
-            <span class="who"><small>Продавец</small><b>{show.nick && nick ? nick : 'Объявление'}</b></span>
-            {#if (show.phone && phone) || (show.discord && discord)}<span class="sep"></span>
-              {#if show.phone && phone}<span class="cc"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></svg><span><small>Телефон в игре</small>{phone}</span></span>{/if}
-              {#if show.discord && discord}<span class="cc"><svg viewBox="0 0 24 24"><path d="M8 17c-3 0-5-1-5-1l1-9 3-1 1 2h8l1-2 3 1 1 9s-2 1-5 1l-1-2M9 12h.01M15 12h.01" /></svg><span><small>Discord</small>{discord}</span></span>{/if}{/if}
+          <div class="bh hv-{hv}">
+            {#if hv === 'a'}<span class="mono"><span class="mot mo-{motif}"></span>{initials}</span>{/if}
+            {#if hv === 'c'}<span class="tag">Продавец</span>{/if}
+            <span class="who">{#if hv === 'a'}<small>Продавец</small>{/if}<b>{show.nick && nick ? nick : 'Объявление'}</b></span>
+            <span class="grow"></span>
+            {#if show.phone && phone}<span class="ct"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></svg><span><small>Телефон в игре</small>{phone}</span></span>{/if}
+            {#if show.discord && discord}<span class="ct"><svg viewBox="0 0 24 24"><path d="M8 17c-3 0-5-1-5-1l1-9 3-1 1 2h8l1-2 3 1 1 9s-2 1-5 1l-1-2M9 12h.01M15 12h.01" /></svg><span><small>Discord</small>{discord}</span></span>{/if}
           </div>
           <div class="grid n{Math.min(cells.length, orient === 'h' ? 6 : 4)}">
             {#each cells as c (c.id)}
@@ -505,13 +510,32 @@
   .banner { --a: #ffc300; position: relative; isolation: isolate; overflow: hidden; border-radius: 22px; padding: 22px; color: #f2f1ee; background: #101012; font-family: 'Geologica', sans-serif; }
   .banner { background: color-mix(in srgb, var(--bc) 5%, #0f0f11); }
   .banner::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--tex) right top / var(--ts) repeat; opacity: var(--to); mask-image: linear-gradient(215deg, #000, rgb(0 0 0 / 0.45) 45%, rgb(0 0 0 / 0.15) 100%); }
-  .bh { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px 14px 12px 18px; border-radius: 18px; background: #18181b; }
-  .sep { width: 1px; align-self: stretch; margin: 4px 6px; background: #2c2c31; }
-  .who { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  .who small { font-size: 11.5px; font-weight: 500; color: #8e8d93; }
-  .who b { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 26px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .bf b { font-family: 'NovaWord', 'Montserrat W', sans-serif; font-style: italic; font-weight: 900; font-size: 18px; line-height: 1; }
   .bf b i { color: var(--a); }
+  .bh { position: relative; display: flex; align-items: center; gap: 22px; }
+  .bh .grow { flex: 1; }
+  .who { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .who small { font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: #8e8d93; }
+  .who b { font-family: 'NovaWord', 'Montserrat W', sans-serif; font-style: italic; font-weight: 900; font-size: 34px; line-height: 1; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 4px; }
+  .ct { display: flex; align-items: center; gap: 12px; white-space: nowrap; flex-shrink: 0; }
+  .ct svg { width: 22px; height: 22px; flex-shrink: 0; color: var(--a); stroke-width: 2.2; }
+  .ct > span { display: flex; flex-direction: column; gap: 2px; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 20px; line-height: 1.1; }
+  .ct small { font-family: 'Geologica', sans-serif; font-size: 11.5px; font-weight: 500; color: #8e8d93; }
+  .ct + .ct { padding-left: 22px; border-left: 1px solid #2c2c31; }
+  /* A — визитка: монограмма в цвете акцента */
+  .hv-a { padding: 14px 22px 14px 14px; border-radius: 20px; background: #18181b; }
+  .mono { position: relative; isolation: isolate; overflow: hidden; display: grid; place-items: center; width: 68px; height: 68px; border-radius: 16px; background: color-mix(in srgb, var(--a) 14%, #1d1d21); font-family: 'NovaWord', 'Montserrat W', sans-serif; font-style: italic; font-weight: 900; font-size: 28px; color: var(--a); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--a) 35%, transparent); }
+  .mono .mot { opacity: 0.35; }
+  /* B — лента: без плашки, крупный ник с косой полосой, линия снизу */
+  .hv-b { padding: 6px 4px 18px 22px; }
+  .hv-b::before { content: ''; position: absolute; left: 0; top: 4px; bottom: 20px; width: 8px; background: var(--a); transform: skewX(-12deg); border-radius: 2px; }
+  .hv-b::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, var(--a), color-mix(in srgb, var(--a) 25%, transparent) 40%, transparent); }
+  .hv-b .who b { font-size: 40px; }
+  .hv-b .ct > span { font-size: 22px; }
+  /* C — табличка: косой ярлык «Продавец» в цвете акцента */
+  .hv-c { padding: 0 22px 0 0; border-radius: 18px; background: #18181b; overflow: hidden; min-height: 84px; }
+  .hv-c .who b { font-size: 30px; }
+  .tag { align-self: stretch; display: grid; place-items: center; padding: 0 30px 0 22px; margin-right: -4px; background: var(--a); color: #111; clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%); font-family: 'NovaWord', 'Montserrat W', sans-serif; font-style: italic; font-weight: 900; font-size: 18px; text-transform: uppercase; }
   .grid { display: grid; gap: 10px; margin-top: 18px; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: row dense; }
   .grid .bc.car { grid-column: span 2; }
   .grid.n1 { grid-template-columns: minmax(0, 1fr); } .grid.n1 .bc.car { grid-column: auto; }
@@ -547,10 +571,6 @@
   .ar svg { width: 18px; height: 18px; stroke-width: 2.5; }
   .bf { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 14px; padding: 0 4px; }
   .bf small { font-size: 11.5px; font-weight: 500; color: #8e8d93; margin-right: 2px; }
-  .cc { display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 8px; border-radius: 12px; background: #222226; }
-  .cc svg { width: 30px; height: 30px; padding: 6px; box-sizing: border-box; border-radius: 9px; background: color-mix(in srgb, var(--a) 16%, transparent); color: var(--a); }
-  .cc > span { display: flex; flex-direction: column; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 16px; line-height: 1.15; }
-  .cc small { font-family: 'Geologica', sans-serif; font-size: 10.5px; font-weight: 500; color: #8e8d93; }
   .swr { flex: 1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px; }
   .sv { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; min-width: 0; }
   .ar { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--a) 16%, transparent); color: var(--a); }
