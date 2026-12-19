@@ -6,6 +6,7 @@
   import type { Thing } from '../catalogPick';
   import CatalogModal from './CatalogModal.svelte';
   import Logo from './Logo.svelte';
+  import triUrl from '../../assets/wiki-tri.svg';
 
   type Mode = 'sell' | 'buy' | 'rent' | 'swap';
   type Extra = 'mine' | 'yours' | 'none';
@@ -52,6 +53,20 @@
   let discord = $state('');
   let show = $state({ nick: true, phone: true, discord: false });
   let size = $state<'1080' | '1440' | '4k'>('1080');
+  // Узоры фона карточек: белый рисунок, прозрачность задаёт CSS
+  const svg = (w: number, h: number, body: string) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'>${body}</svg>`)}")`;
+  const PATTERNS = [
+    { id: 'tri', n: 'Треугольники', bg: `url(${triUrl})`, sz: '22px 19px', op: 0.06 },
+    { id: 'hex', n: 'Соты', bg: svg(28, 48, "<path d='M14 0l14 8v16L14 32 0 24V8zM14 32v16' fill='none' stroke='#fff' stroke-width='1.4'/>"), sz: '28px 48px', op: 0.07 },
+    { id: 'diag', n: 'Полосы', bg: svg(14, 14, "<path d='M-2 16L16 -2M-2 2L2 -2M12 16l4-4' stroke='#fff' stroke-width='2.2'/>"), sz: '14px 14px', op: 0.05 },
+    { id: 'dots', n: 'Точки', bg: svg(14, 14, "<circle cx='7' cy='7' r='1.7' fill='#fff'/>"), sz: '14px 14px', op: 0.1 },
+    { id: 'carbon', n: 'Карбон', bg: svg(12, 12, "<rect width='6' height='6' fill='#fff' opacity='.7'/><rect x='6' y='6' width='6' height='6' fill='#fff' opacity='.7'/><rect x='6' width='6' height='6' fill='#fff' opacity='.25'/><rect y='6' width='6' height='6' fill='#fff' opacity='.25'/>"), sz: '8px 8px', op: 0.06 },
+    { id: 'none', n: 'Без узора', bg: 'none', sz: 'auto', op: 0 },
+  ] as const;
+  let pattern = $state<(typeof PATTERNS)[number]['id']>('tri');
+  const pat = $derived(PATTERNS.find((x) => x.id === pattern)!);
+  // Раскраска карточек: по типу лота или одним цветом акцента
+  let tint = $state<'mode' | 'one' | 'plain'>('mode');
   let sel = $state<number | null>(null);
   let step = $state(0);
   let seen = $state(0); // до какого шага уже дошли
@@ -194,9 +209,13 @@
 
         {:else if step === 2}
           <h2>Как выглядит</h2>
-          <p class="hint">Цвет акцента и размер картинки. Остальное мы уже оформили.</p>
+          <p class="hint">Выбери оформление под себя. Баннер справа меняется сразу.</p>
           <span class="cl">Цвет акцента</span>
           <div class="accs" role="radiogroup" aria-label="Цвет акцента">{#each ACCENTS as a (a)}<button role="radio" aria-checked={accent === a} class:on={accent === a} style="--c: {a}" aria-label="Цвет {a}" onclick={() => (accent = a)}><i></i></button>{/each}</div>
+          <span class="cl">Узор на карточках</span>
+          <div class="pats" role="radiogroup" aria-label="Узор на карточках">{#each PATTERNS as x (x.id)}<button role="radio" aria-checked={pattern === x.id} class:on={pattern === x.id} onclick={() => (pattern = x.id)}><i><span style="background-image: {x.bg}; background-size: {x.sz}"></span></i><small>{x.n}</small></button>{/each}</div>
+          <span class="cl">Цвет карточек</span>
+          <div class="seg3" role="radiogroup" aria-label="Цвет карточек">{#each [['mode', 'По типу лота', 'Продам жёлтым, куплю голубым…'], ['one', 'Одним цветом', 'Всё в цвете акцента'], ['plain', 'Спокойно', 'Без подсветки, только цена']] as const as [k, n, d] (k)}<button role="radio" aria-checked={tint === k} class:on={tint === k} onclick={() => (tint = k)}><b>{n}</b><small>{d}</small></button>{/each}</div>
           <span class="cl">Размер картинки</span>
           <div class="sizes" role="radiogroup" aria-label="Размер картинки">{#each [['1080', '1080p', 'Хватит для Discord'], ['1440', '1440p', 'Чётче на больших экранах'], ['4k', '4K', 'Максимум, файл тяжелее']] as const as [k, n, d] (k)}<button role="radio" aria-checked={size === k} class:on={size === k} onclick={() => (size = k)}><b>{n}</b><small>{d}</small></button>{/each}</div>
         {/if}
@@ -220,7 +239,7 @@
         </div>
       {/if}
       <div class="stage">
-        <div class="banner" style="--a: {accent}">
+        <div class="banner t-{tint}" style="--a: {accent}; --pat: {pat.bg}; --ps: {pat.sz}; --po: {pat.op}">
           <div class="bh">
             <span class="who"><small>Продавец</small><b>{show.nick && nick ? nick : 'Объявление'}</b></span>
             {#if (show.phone && phone) || (show.discord && discord)}<span class="sep"></span>
@@ -393,6 +412,16 @@
   .accs button { all: unset; cursor: pointer; width: 48px; height: 48px; border-radius: 14px; background: var(--s2); display: grid; place-items: center; transition: box-shadow 0.15s; }
   .accs i { width: 24px; height: 24px; border-radius: 50%; background: var(--c); }
   .accs button.on { box-shadow: inset 0 0 0 2px var(--c); }
+  .pats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .pats button { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 14px; background: var(--s2); transition: box-shadow 0.15s; }
+  .pats i { position: relative; height: 44px; border-radius: 9px; background-color: #1a1a1d; overflow: hidden; }
+  .pats i span { position: absolute; inset: 0; background-repeat: repeat; opacity: 0.3; }
+  .pats small { font-size: 12.5px; text-align: center; color: var(--mut); }
+  .pats button.on { box-shadow: inset 0 0 0 2px var(--y); } .pats button.on small { color: #f2f1ee; }
+  .seg3 { display: flex; flex-direction: column; gap: 6px; }
+  .seg3 button { all: unset; cursor: pointer; display: flex; align-items: baseline; gap: 12px; padding: 11px 14px; border-radius: 14px; background: var(--s2); transition: box-shadow 0.15s; }
+  .seg3 b { font-weight: 700; font-size: 14px; min-width: 118px; } .seg3 small { font-size: 12.5px; color: var(--mut); }
+  .seg3 button.on { box-shadow: inset 0 0 0 2px var(--y); }
   .sizes { display: flex; flex-direction: column; gap: 6px; }
   .sizes button { all: unset; cursor: pointer; display: flex; align-items: baseline; gap: 12px; padding: 13px 14px; border-radius: 14px; background: var(--s2); transition: box-shadow 0.15s; }
   .sizes b { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 16px; min-width: 56px; }
@@ -437,9 +466,10 @@
   .grid.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid.n2 .bc.car { grid-column: auto; }
   .grid.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .grid.n3 .bc.car { grid-column: auto; }
   .bc { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; border-radius: 18px; background: linear-gradient(180deg, color-mix(in srgb, var(--m) 7%, #1a1a1d), #1a1a1d 55%); }
-  .bc::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url('../../assets/wiki-tri.svg') right top / 22px 19px repeat; opacity: 0.05; mask-image: linear-gradient(225deg, #000 0%, transparent 45%); }
+  .bc::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--pat) right top / var(--ps) repeat; opacity: var(--po); mask-image: linear-gradient(225deg, #000 0%, rgb(0 0 0 / 0.4) 35%, transparent 70%); }
   .bc.sel { box-shadow: inset 0 0 0 1.5px rgb(255 195 0 / 0.55); }
-  .bc { --m: var(--a); } .bc.m-buy { --m: #5cb4ff; } .bc.m-rent { --m: #2ee59d; } .bc.m-swap { --m: #c4a0ff; }
+  .bc { --m: var(--a); } .t-mode .bc.m-buy { --m: #5cb4ff; } .t-mode .bc.m-rent { --m: #2ee59d; } .t-mode .bc.m-swap { --m: #c4a0ff; }
+  .t-plain .bc { background: #1a1a1d; } .t-plain .im::before { display: none; } .t-plain .mode { color: #f2f1ee; }
   .hd { display: flex; align-items: center; gap: 8px; padding: 14px 14px 0; }
   .mode { font-family: 'NovaWord', 'Montserrat W', sans-serif; font-style: italic; font-weight: 900; font-size: 22px; line-height: 1; text-transform: uppercase; color: var(--m); }
   .hg { margin-left: auto; padding: 4px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 700; background: rgb(46 229 157 / 0.14); color: #2ee59d; }
