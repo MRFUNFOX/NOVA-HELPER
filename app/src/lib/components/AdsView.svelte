@@ -215,7 +215,7 @@
           <span class="cl">Узор на карточках</span>
           <div class="pats" role="radiogroup" aria-label="Узор на карточках">{#each PATTERNS as x (x.id)}<button role="radio" aria-checked={pattern === x.id} class:on={pattern === x.id} onclick={() => (pattern = x.id)}><i><span style="background-image: {x.bg}; background-size: {x.sz}"></span></i><small>{x.n}</small></button>{/each}</div>
           <span class="cl">Цвет карточек</span>
-          <div class="seg3" role="radiogroup" aria-label="Цвет карточек">{#each [['mode', 'По типу лота', 'Продам жёлтым, куплю голубым…'], ['one', 'Одним цветом', 'Всё в цвете акцента'], ['plain', 'Спокойно', 'Без подсветки, только цена']] as const as [k, n, d] (k)}<button role="radio" aria-checked={tint === k} class:on={tint === k} onclick={() => (tint = k)}><b>{n}</b><small>{d}</small></button>{/each}</div>
+          <div class="seg3" role="radiogroup" aria-label="Цвет карточек">{#each [['mode', 'По типу лота', 'Продам жёлтым, куплю голубым…'], ['one', 'Одним цветом', 'Всё в цвете акцента'], ['plain', 'Спокойно', 'Белые надписи, цвет только у цены']] as const as [k, n, d] (k)}<button role="radio" aria-checked={tint === k} class:on={tint === k} onclick={() => (tint = k)}><b>{n}</b><small>{d}</small></button>{/each}</div>
           <span class="cl">Размер картинки</span>
           <div class="sizes" role="radiogroup" aria-label="Размер картинки">{#each [['1080', '1080p', 'Хватит для Discord'], ['1440', '1440p', 'Чётче на больших экранах'], ['4k', '4K', 'Максимум, файл тяжелее']] as const as [k, n, d] (k)}<button role="radio" aria-checked={size === k} class:on={size === k} onclick={() => (size = k)}><b>{n}</b><small>{d}</small></button>{/each}</div>
         {/if}
@@ -465,11 +465,11 @@
   .grid.n1 { grid-template-columns: minmax(0, 1fr); } .grid.n1 .bc.car { grid-column: auto; }
   .grid.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid.n2 .bc.car { grid-column: auto; }
   .grid.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .grid.n3 .bc.car { grid-column: auto; }
-  .bc { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; border-radius: 18px; background: linear-gradient(180deg, color-mix(in srgb, var(--m) 7%, #1a1a1d), #1a1a1d 55%); }
+  .bc { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; border-radius: 18px; background: #1a1a1d; }
   .bc::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--pat) right top / var(--ps) repeat; opacity: var(--po); mask-image: linear-gradient(225deg, #000 0%, rgb(0 0 0 / 0.4) 35%, transparent 70%); }
   .bc.sel { box-shadow: inset 0 0 0 1.5px rgb(255 195 0 / 0.55); }
   .bc { --m: var(--a); } .t-mode .bc.m-buy { --m: #5cb4ff; } .t-mode .bc.m-rent { --m: #2ee59d; } .t-mode .bc.m-swap { --m: #c4a0ff; }
-  .t-plain .bc { background: #1a1a1d; } .t-plain .im::before { display: none; } .t-plain .mode { color: #f2f1ee; }
+  .t-plain .mode { color: #f2f1ee; }
   .hd { display: flex; align-items: center; gap: 8px; padding: 14px 14px 0; }
   .mode { font-family: 'NovaWord', 'Montserrat W', sans-serif; font-style: italic; font-weight: 900; font-size: 22px; line-height: 1; text-transform: uppercase; color: var(--m); }
   .hg { margin-left: auto; padding: 4px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 700; background: rgb(46 229 157 / 0.14); color: #2ee59d; }
@@ -480,8 +480,6 @@
   .tn em svg.ok { width: 14px; height: 14px; fill: none; stroke: var(--a); stroke-width: 3.5; }
   .tn em.ft { justify-content: center; background: var(--a); color: #111; padding: 6px 8px; }
   .im { position: relative; isolation: isolate; flex: 1; display: grid; place-items: center; min-width: 0; min-height: 150px; }
-  .im::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: 78%; aspect-ratio: 1.6; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--m) 30%, transparent), color-mix(in srgb, var(--m) 8%, transparent) 60%, transparent); }
-  .im::after { content: ''; position: absolute; z-index: -1; left: 50%; bottom: 6%; width: 60%; height: 14%; translate: -50% 0; border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / 0.55), transparent); }
   .im > img { max-width: 100%; max-height: 170px; object-fit: contain; filter: drop-shadow(0 14px 16px rgb(0 0 0 / 0.55)); }
   .car .im > img { max-height: 190px; }
   .nm { padding: 8px 14px 0; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 16px; line-height: 1.2; }
