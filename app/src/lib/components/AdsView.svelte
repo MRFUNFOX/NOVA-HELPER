@@ -52,6 +52,11 @@
   let discord = $state('');
   let show = $state({ nick: true, phone: true, discord: false });
   let size = $state<'1080' | '1440' | '4k'>('1080');
+  let orient = $state<'v' | 'h'>('v');
+  // Баннер рисуется в своей ширине (как при сохранении) и уменьшается под окно
+  let stageW = $state(0);
+  const BW = $derived(orient === 'h' ? 1760 : 960);
+  const fit = $derived(stageW ? Math.min(1, (stageW - 40) / BW) : 1);
   // Оформление: рисунок в карточках (маска + свой цвет), фактура фона баннера, цвет надписей
   const svg = (w: number, h: number, body: string) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'>${body}</svg>`)}")`;
   const SW = ['#ffc300', '#ff8a3d', '#ff4d5e', '#2ee59d', '#3ea6ff', '#b07cff', '#e8e8ec'];
@@ -245,6 +250,8 @@
             {#if tint === 'mode'}<p class="hint sm"><i style="color:#ffc300">Продам</i> · <i style="color:#5cb4ff">Куплю</i> · <i style="color:#2ee59d">Сдам</i> · <i style="color:#c4a0ff">Обмен</i></p>
             {:else}<span class="sws">{#each SW as c (c)}<button class:on={accent === c} style="--c: {c}" aria-label="Цвет {c}" onclick={() => (accent = c)}></button>{/each}<label class="own" class:on={!SW.includes(accent)} title="Свой цвет"><input type="color" bind:value={accent} /></label></span>{/if}
           </div>
+          <span class="cl">Формат картинки</span>
+          <div class="orient" role="radiogroup" aria-label="Формат картинки">{#each [['v', 'Вертикальная', 'Для ленты и телефона'], ['h', 'Горизонтальная', 'Широкая, для каналов на ПК']] as const as [k, n, d] (k)}<button role="radio" aria-checked={orient === k} class:on={orient === k} onclick={() => (orient = k)}><i class="o-{k}"></i><b>{n}</b><small>{d}</small></button>{/each}</div>
           <span class="cl">Размер картинки</span>
           <div class="sizes" role="radiogroup" aria-label="Размер картинки">{#each [['1080', '1080p', 'Хватит для Discord'], ['1440', '1440p', 'Чётче на больших экранах'], ['4k', '4K', 'Максимум, файл тяжелее']] as const as [k, n, d] (k)}<button role="radio" aria-checked={size === k} class:on={size === k} onclick={() => (size = k)}><b>{n}</b><small>{d}</small></button>{/each}</div>
         {/if}
@@ -267,15 +274,15 @@
           <button onclick={() => go(2)}><small>Вид</small><b><i class="cdot" style="--c: {accent}"></i>{size === '4k' ? '4K' : size + 'p'}</b></button>
         </div>
       {/if}
-      <div class="stage">
-        <div class="banner t-{tint}" style="--a: {tint === 'one' ? accent : '#ffc300'}; --bc: {backColor}; --tex: {tex.bg}; --ts: {tex.sz}; --to: {tex.op}; --cc: {motifColor}; --mask: {MASK[motif] ?? 'none'}; --at: {motAt}">
+      <div class="stage" bind:clientWidth={stageW}>
+        <div class="banner t-{tint}" class:h={orient === 'h'} style="width: {BW}px; zoom: {fit}; --a: {tint === 'one' ? accent : '#ffc300'}; --bc: {backColor}; --tex: {tex.bg}; --ts: {tex.sz}; --to: {tex.op}; --cc: {motifColor}; --mask: {MASK[motif] ?? 'none'}; --at: {motAt}">
           <div class="bh">
             <span class="who"><small>Продавец</small><b>{show.nick && nick ? nick : 'Объявление'}</b></span>
             {#if (show.phone && phone) || (show.discord && discord)}<span class="sep"></span>
               {#if show.phone && phone}<span class="cc"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></svg><span><small>Телефон в игре</small>{phone}</span></span>{/if}
               {#if show.discord && discord}<span class="cc"><svg viewBox="0 0 24 24"><path d="M8 17c-3 0-5-1-5-1l1-9 3-1 1 2h8l1-2 3 1 1 9s-2 1-5 1l-1-2M9 12h.01M15 12h.01" /></svg><span><small>Discord</small>{discord}</span></span>{/if}{/if}
           </div>
-          <div class="grid n{Math.min(cells.length, 4)}">
+          <div class="grid n{Math.min(cells.length, orient === 'h' ? 6 : 4)}">
             {#each cells as c (c.id)}
               <div class="bc m-{c.mode}" class:car={isCar(c) || c.mode === 'swap'} class:sel={sel === c.id}>
                 {#if motif !== 'none'}<span class="mot mo-{motif}"></span>{/if}
@@ -477,6 +484,15 @@
 
   /* ── Предпросмотр ── */
   .view { position: sticky; top: 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .orient { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .orient button { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 8px; border-radius: 14px; background: var(--s2); text-align: center; transition: box-shadow 0.15s; }
+  .orient i { display: block; border-radius: 4px; border: 2px solid var(--mut); margin-bottom: 4px; }
+  .orient i.o-v { width: 22px; height: 30px; } .orient i.o-h { width: 38px; height: 22px; margin-top: 4px; margin-bottom: 8px; }
+  .orient b { font-size: 14px; font-weight: 700; } .orient small { font-size: 12px; color: var(--mut); }
+  .orient button.on { box-shadow: inset 0 0 0 2px var(--y); } .orient button.on i { border-color: var(--y); }
+  .banner.h .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .banner.h .grid.n1 { grid-template-columns: minmax(0, 1fr); } .banner.h .grid.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .banner.h .grid.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .banner.h .grid.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .banner.h .grid.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .stage { overflow: hidden; }
   .stage { border-radius: 24px; padding: 20px; background: #0b0b0b repeating-conic-gradient(#0f0f0f 0 25%, #0b0b0b 0 50%) 0 0 / 24px 24px; }
   .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .cta { all: unset; cursor: pointer; text-align: center; padding: 13px; border-radius: 14px; font-size: 14px; font-weight: 700; background: var(--y); color: #111; transition: filter 0.15s; }
@@ -520,7 +536,7 @@
   .im > img { max-width: 100%; max-height: 170px; object-fit: contain; filter: drop-shadow(0 14px 16px rgb(0 0 0 / 0.55)); }
   .car .im > img { max-height: 190px; }
   .nm { padding: 8px 14px 0; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 16px; line-height: 1.2; }
-  .pr { display: flex; align-items: baseline; gap: 6px; padding: 4px 14px 14px; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 24px; line-height: 1.1; color: var(--m); }
+  .pr { white-space: nowrap; display: flex; align-items: baseline; gap: 6px; padding: 4px 14px 14px; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 24px; line-height: 1.1; color: var(--m); }
   .pr small { font-family: 'Geologica', sans-serif; font-size: 13px; font-weight: 600; color: #a9a8ad; }
   .pr small.pre { color: var(--m); font-size: 15px; font-weight: 700; }
   .pr small.solo { font-size: 14px; color: #a9a8ad; }
