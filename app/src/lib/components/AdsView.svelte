@@ -1,6 +1,6 @@
 <script lang="ts">
   // Объявления: баннер для Discord (продажа, покупка, аренда, обмен) + готовая строка для объявления в игре.
-  // МАКЕТ v4 19.12.2026: слева конструктор (профиль + лоты карточками), справа живой предпросмотр — правка прямо на баннере: нажали на лот или шапку — справа его настройки.
+  // МАКЕТ v5 19.12.2026: мастер по шагам (Профиль → Лоты → Вид → Готово), к любому шагу можно вернуться — правка прямо на баннере: нажали на лот или шапку — справа его настройки.
   // Состояние пока не сохраняется и картинка не выгружается; сначала утверждаем вид.
   import '../../assets/fonts/wiki-fonts.css';
   import type { Thing } from '../catalogPick';
@@ -40,7 +40,11 @@
   let discord = $state('');
   let show = $state({ nick: true, phone: true, discord: false });
   let size = $state<'1080' | '1440' | '4k'>('1080');
-  let sel = $state<number | null>(1);
+  let sel = $state<number | null>(null);
+  let step = $state(0);
+  let seen = $state(0); // до какого шага уже дошли
+  const STEPS = ['Профиль', 'Лоты', 'Вид', 'Готово'];
+  function go(n: number) { step = n; seen = Math.max(seen, n); sel = null; }
   
 
   let pickFor = $state<{ id: number; slot: 'item' | 'give' | 'want' } | null>(null);
@@ -55,6 +59,7 @@
   const isCar = (c: Cell) => c.item?.group === 'vehicles';
   const tuned = (c: Cell) => c.ft || PARTS.some((p) => c.parts[p.k] > 0) || c.radar;
   function addCell() { const c = blank(seq++); cells.push(c); sel = c.id; }
+  const curLot = $derived(cells.find((c) => c.id === sel));
   function delCell(id: number) { const i = cells.findIndex((c) => c.id === id); cells.splice(i, 1); sel = null; }
   const MODE_TAB: Record<Mode, string> = { sell: 'Продажа', buy: 'Покупка', rent: 'Аренда', swap: 'Обмен' };
   const toggle = (id: number) => (sel = sel === id ? null : id);
@@ -81,132 +86,171 @@
 </script>
 
 <div class="ads">
-  <!-- ═════ Конструктор ═════ -->
-  <div class="build">
-    <section class="card prof">
-      <header class="ch"><span class="ci"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 8a7 7 0 0 1 14 0" /></svg></span><span><b>Профиль</b><small>Сервер и контакты на баннере</small></span></header>
-      <div class="srvs" role="radiogroup" aria-label="Сервер">{#each SERVERS as s (s)}<button role="radio" aria-checked={server === s} class:on={server === s} onclick={() => (server = s)}>{s}</button>{/each}</div>
-      {#each [{ k: 'nick', n: 'Ник в игре', ph: 'Имя Фамилия' }, { k: 'phone', n: 'Телефон', ph: '000-00-00' }, { k: 'discord', n: 'Discord', ph: 'ник' }] as const as f (f.k)}
-        <label class="crow" class:off={!show[f.k]}>
-          <span class="cl">{f.n}</span>
-          {#if f.k === 'nick'}<input bind:value={nick} placeholder={f.ph} />{:else if f.k === 'phone'}<input bind:value={phone} placeholder={f.ph} />{:else}<input bind:value={discord} placeholder={f.ph} />{/if}
-          <button class="tg" class:on={show[f.k]} role="switch" aria-checked={show[f.k]} aria-label="Показывать «{f.n}» на баннере" onclick={(e) => { e.preventDefault(); show[f.k] = !show[f.k]; }}><i></i></button>
-        </label>
-      {/each}
-    </section>
+  <!-- Шаги -->
+  <ol class="steps">
+    {#each STEPS as n, i (n)}
+      <li class:on={step === i} class:done={i < step || (i <= seen && i !== step)}>
+        <button disabled={i > seen} onclick={() => go(i)} aria-current={step === i ? 'step' : undefined}>
+          <span class="sn">{#if i < seen && step !== i}<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10" /></svg>{:else}{i + 1}{/if}</span>
+          <span class="st">{n}</span>
+        </button>
+      </li>
+    {/each}
+  </ol>
 
-    <section class="card">
-      <header class="ch"><span class="ci"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10" /></svg></span><span><b>Лоты</b><small>{cells.length} на баннере · нажмите, чтобы изменить</small></span></header>
-      <div class="lots-ed">
-        {#each cells as c, i (c.id)}
-          <div class="le" class:open={sel === c.id}>
-            <button class="lh" aria-expanded={sel === c.id} onclick={() => toggle(c.id)}>
-              <span class="th">{#if c.mode === 'swap'}<svg viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4" /></svg>{:else if c.item}<img src={c.item.img} alt="" />{:else}<i>+</i>{/if}</span>
-              <span class="lt"><b>{c.mode === 'swap' ? `${c.give[0]?.n ?? '…'} → ${c.want[0]?.n ?? '…'}` : (c.item?.n ?? 'Предмет не выбран')}</b><small><em class="mb m-{c.mode}">{MODE_TAB[c.mode]}</em>{#if c.mode !== 'swap' && c.price}{money(c.price)}{/if}{#if c.haggle && c.mode !== 'swap'} · торг{/if}</small></span>
-              <svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg>
+  <div class="body" class:final={step === 3}>
+    {#if step < 3}
+      <section class="pane">
+        {#if step === 0}
+          <h2>Кто продаёт</h2>
+          <p class="hint">Эти данные будут в шапке баннера. Ненужное можно скрыть.</p>
+          <span class="cl">Сервер</span>
+          <div class="srvs" role="radiogroup" aria-label="Сервер">{#each SERVERS as sv (sv)}<button role="radio" aria-checked={server === sv} class:on={server === sv} onclick={() => (server = sv)}>{sv}</button>{/each}</div>
+          {#each [{ k: 'nick', n: 'Ник в игре', ph: 'Имя Фамилия' }, { k: 'phone', n: 'Телефон в игре', ph: '000-00-00' }, { k: 'discord', n: 'Discord', ph: 'ваш ник' }] as const as f (f.k)}
+            <label class="big" class:off={!show[f.k]}>
+              <span class="bl2"><span class="cl">{f.n}</span>
+                {#if f.k === 'nick'}<input bind:value={nick} placeholder={f.ph} />{:else if f.k === 'phone'}<input bind:value={phone} placeholder={f.ph} />{:else}<input bind:value={discord} placeholder={f.ph} />{/if}
+              </span>
+              <button class="tg" class:on={show[f.k]} role="switch" aria-checked={show[f.k]} aria-label="Показывать «{f.n}» на баннере" onclick={(e) => { e.preventDefault(); show[f.k] = !show[f.k]; }}><i></i></button>
+            </label>
+          {/each}
+
+        {:else if step === 1 && !curLot}
+          <h2>Что в объявлении</h2>
+          <p class="hint">Добавьте вещи, которые продаёте, покупаете, сдаёте или меняете.</p>
+          <div class="list">
+            {#each cells as c (c.id)}
+              <div class="lrow">
+                <button class="lopen" onclick={() => (sel = c.id)}>
+                  <span class="th">{#if c.mode === 'swap'}<svg viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4" /></svg>{:else if c.item}<img src={c.item.img} alt="" />{:else}<i>?</i>{/if}</span>
+                  <span class="lt"><b>{c.mode === 'swap' ? `${c.give[0]?.n ?? '…'} → ${c.want[0]?.n ?? '…'}` : (c.item?.n ?? 'Предмет не выбран')}</b><small><em class="mb m-{c.mode}">{MODE_TAB[c.mode]}</em>{#if c.mode !== 'swap' && c.price}{money(c.price)}{/if}</small></span>
+                  <span class="ed">Изменить</span>
+                </button>
+                <button class="x" aria-label="Удалить лот" onclick={() => delCell(c.id)}><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+              </div>
+            {/each}
+            <button class="addlot" onclick={addCell}><span>+</span>Добавить лот</button>
+          </div>
+
+        {:else if step === 1 && curLot}
+          {@const c = curLot}
+          <button class="back" onclick={() => (sel = null)}><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg>Все лоты</button>
+          <h2>Лот {cells.indexOf(c) + 1}</h2>
+          <span class="cl">Что делаем</span>
+          <div class="modes" role="radiogroup" aria-label="Тип лота">
+            {#each ['sell', 'buy', 'rent', 'swap'] as const as m (m)}{#if m !== 'rent' || !c.item || isCar(c)}
+              <button role="radio" aria-checked={c.mode === m} class:on={c.mode === m} class="m-{m}" onclick={() => (c.mode = m)}><b>{MODE_TAB[m]}</b></button>
+            {/if}{/each}
+          </div>
+          {#if c.mode === 'swap'}
+            <div class="sw2">
+              {#each [['give', 'Отдаю'], ['want', 'Хочу взамен']] as const as [slot, n] (slot)}
+                <div class="sd"><span class="cl">{n}</span>
+                  {#each c[slot] as t, j (t.r + j)}<div class="mi"><img src={t.img} alt="" /><span>{t.n}</span><button class="x sm" aria-label="Убрать {t.n}" onclick={() => c[slot].splice(j, 1)}><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>{/each}
+                  <button class="addi" onclick={() => (pickFor = { id: c.id, slot })}>+ Из каталога</button>
+                </div>
+              {/each}
+            </div>
+            <span class="cl">Доплата</span>
+            <div class="seg" role="radiogroup" aria-label="Доплата">{#each [['none', 'Без доплаты'], ['mine', 'Доплачу я'], ['yours', 'Доплатите вы']] as const as [k, n] (k)}<button role="radio" aria-checked={c.extra === k} class:on={c.extra === k} onclick={() => (c.extra = k)}>{n}</button>{/each}</div>
+            {#if c.extra !== 'none'}<label class="big"><span class="bl2"><span class="cl">Сумма доплаты, $</span><input type="number" min="0" step="10000" bind:value={c.extraSum} /></span></label>{/if}
+          {:else}
+            <span class="cl">Предмет</span>
+            <button class="item" onclick={() => (pickFor = { id: c.id, slot: 'item' })}>
+              {#if c.item}<img src={c.item.img} alt="" /><span><b>{c.item.n}</b><small>{c.item.sub}</small></span><em>Сменить</em>
+              {:else}<i>+</i><span><b>Выбрать из каталога NOVA</b><small>Транспорт, предметы, одежда, тюнинг</small></span>{/if}
             </button>
-            {#if sel === c.id}
-              <div class="lb">
-                <div class="seg" role="radiogroup" aria-label="Тип лота">{#each ['sell', 'buy', 'rent', 'swap'] as const as m (m)}{#if m !== 'rent' || !c.item || isCar(c)}<button role="radio" aria-checked={c.mode === m} class:on={c.mode === m} onclick={() => (c.mode = m)}>{MODE_TAB[m]}</button>{/if}{/each}</div>
+            <div class="pr">
+              <label class="big"><span class="bl2"><span class="cl">{c.mode === 'buy' ? 'Бюджет, $' : c.mode === 'rent' ? 'Цена за сутки, $' : 'Цена, $'}</span><input type="number" min="0" step="10000" bind:value={c.price} /></span></label>
+              <button class="chk" class:on={c.haggle} role="switch" aria-checked={c.haggle} onclick={() => (c.haggle = !c.haggle)}><i></i>Торг</button>
+            </div>
+            {#if isCar(c)}
+              <details class="tune" open={tuned(c)}>
+                <summary><span>Тюнинг машины</span><small>{c.ft ? 'F/T' : PARTS.filter((p) => c.parts[p.k]).length ? `${PARTS.filter((p) => c.parts[p.k]).length} из 5 деталей` : 'Сток'}{c.radar ? ' · антирадар' : ''}</small><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg></summary>
+                <div class="tr"><button class="chk" class:on={c.ft} role="switch" aria-checked={c.ft} onclick={() => (c.ft = !c.ft)}><i></i>F/T — полный тюнинг</button><button class="chk" class:on={c.radar} role="switch" aria-checked={c.radar} onclick={() => (c.radar = !c.radar)}><i></i>Антирадар</button></div>
+                {#each PARTS as p (p.k)}
+                  <div class="pe" class:dim={c.ft}>
+                    <span>{p.n}</span>
+                    <span class="lv" role="radiogroup" aria-label={p.n}>{#each [0, 1, 2, 3, 4] as n (n)}<button role="radio" aria-checked={lvl(c, p.k) === n} class:fill={n > 0 && lvl(c, p.k) >= n} class:on={lvl(c, p.k) === n} disabled={c.ft} onclick={() => (c.parts[p.k] = n)}>{n === 0 ? 'Сток' : n}</button>{/each}</span>
+                  </div>
+                {/each}
+              </details>
+            {/if}
+          {/if}
+
+        {:else if step === 2}
+          <h2>Как выглядит</h2>
+          <p class="hint">Цвет акцента и размер картинки. Остальное мы уже оформили.</p>
+          <span class="cl">Цвет акцента</span>
+          <div class="accs" role="radiogroup" aria-label="Цвет акцента">{#each ACCENTS as a (a)}<button role="radio" aria-checked={accent === a} class:on={accent === a} style="--c: {a}" aria-label="Цвет {a}" onclick={() => (accent = a)}><i></i></button>{/each}</div>
+          <span class="cl">Размер картинки</span>
+          <div class="sizes" role="radiogroup" aria-label="Размер картинки">{#each [['1080', '1080p', 'Хватит для Discord'], ['1440', '1440p', 'Чётче на больших экранах'], ['4k', '4K', 'Максимум, файл тяжелее']] as const as [k, n, d] (k)}<button role="radio" aria-checked={size === k} class:on={size === k} onclick={() => (size = k)}><b>{n}</b><small>{d}</small></button>{/each}</div>
+        {/if}
+
+        <div class="nav">
+          {#if step > 0 && !(step === 1 && curLot)}<button class="ghost" onclick={() => go(step - 1)}>Назад</button>{/if}
+          <span class="grow"></span>
+          {#if step === 1 && curLot}<button class="next" onclick={() => (sel = null)}>Готово, к лотам</button>
+          {:else}<button class="next" onclick={() => go(step + 1)}>{step === 2 ? 'Показать баннер' : 'Далее'}</button>{/if}
+        </div>
+      </section>
+    {/if}
+
+    <!-- Баннер: справа на шагах 1–3, крупно на «Готово» -->
+    <div class="view">
+      {#if step === 3}
+        <div class="sum">
+          <button onclick={() => go(0)}><small>Профиль</small><b>{server} · {[show.nick && nick, show.phone && phone].filter(Boolean).join(' · ')}</b></button>
+          <button onclick={() => go(1)}><small>Лоты</small><b>{cells.length} шт.</b></button>
+          <button onclick={() => go(2)}><small>Вид</small><b><i class="cdot" style="--c: {accent}"></i>{size === '4k' ? '4K' : size + 'p'}</b></button>
+        </div>
+      {/if}
+      <div class="stage">
+        <div class="banner" style="--a: {accent}">
+          <div class="bh">
+            <span class="srv"><small>NOVA RP</small>{server}</span>
+            <span class="cts">
+              {#if show.nick && nick}<span class="ct"><small>Ник</small>{nick}</span>{/if}
+              {#if show.phone && phone}<span class="ct"><small>Телефон</small>{phone}</span>{/if}
+              {#if show.discord && discord}<span class="ct"><small>Discord</small>{discord}</span>{/if}
+            </span>
+          </div>
+          <div class="bl">
+            {#each cells as c (c.id)}
+              <div class="bc m-{c.mode}" class:wide={c.mode === 'swap' || cells.length === 1} class:sel={sel === c.id}>
                 {#if c.mode === 'swap'}
-                  <div class="sw2">
-                    {#each [['give', 'Отдаю'], ['want', 'Хочу']] as const as [slot, n] (slot)}
-                      <div class="sd"><span class="cl">{n}</span>
-                        {#each c[slot] as t, j (t.r + j)}<div class="mi"><img src={t.img} alt="" /><span>{t.n}</span><button class="x" aria-label="Убрать {t.n}" onclick={() => c[slot].splice(j, 1)}>×</button></div>{/each}
-                        <button class="addi" onclick={() => (pickFor = { id: c.id, slot })}>+ Из каталога</button>
-                      </div>
-                    {/each}
-                  </div>
-                  <div class="seg" role="radiogroup" aria-label="Доплата">{#each [['none', 'Без доплаты'], ['mine', 'Доплачу я'], ['yours', 'Доплатите вы']] as const as [k, n] (k)}<button role="radio" aria-checked={c.extra === k} class:on={c.extra === k} onclick={() => (c.extra = k)}>{n}</button>{/each}</div>
-                  {#if c.extra !== 'none'}<label class="fl"><span class="cl">Сумма доплаты, $</span><input type="number" min="0" step="10000" bind:value={c.extraSum} /></label>{/if}
+                  <span class="bm">{c.extra === 'mine' ? 'Обмен с моей доплатой' : c.extra === 'yours' ? 'Обмен с вашей доплатой' : 'Обмен'}</span>
+                  <span class="bsw">
+                    <span class="bs">{#each c.give.length ? c.give : [null] as t, j (j)}<span class="bi">{#if t}<img src={t.img} alt="" />{/if}</span><b>{t?.n ?? 'Что отдаю'}</b>{/each}</span>
+                    <span class="ba"><svg viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4" /></svg>{#if c.extra !== 'none' && c.extraSum}<b>+{money(c.extraSum)}</b>{/if}</span>
+                    <span class="bs">{#each c.want.length ? c.want : [null] as t, j (j)}<span class="bi">{#if t}<img src={t.img} alt="" />{/if}</span><b>{t?.n ?? 'Что хочу'}</b>{/each}</span>
+                  </span>
                 {:else}
-                  <button class="item" onclick={() => (pickFor = { id: c.id, slot: 'item' })}>
-                    {#if c.item}<img src={c.item.img} alt="" /><span><b>{c.item.n}</b><small>{c.item.sub}</small></span><em>Сменить</em>
-                    {:else}<i>+</i><span><b>Выбрать предмет</b><small>Каталог NOVA: транспорт, предметы, одежда</small></span>{/if}
-                  </button>
-                  <div class="pr">
-                    <label class="fl"><span class="cl">{c.mode === 'buy' ? 'Бюджет, $' : c.mode === 'rent' ? 'За сутки, $' : 'Цена, $'}</span><input type="number" min="0" step="10000" bind:value={c.price} /></label>
-                    <button class="chk" class:on={c.haggle} role="switch" aria-checked={c.haggle} onclick={() => (c.haggle = !c.haggle)}><i></i>Торг</button>
-                  </div>
-                  {#if isCar(c)}
-                    <div class="tune-ed">
-                      <div class="tr"><span class="cl">Тюнинг</span><button class="chk" class:on={c.ft} role="switch" aria-checked={c.ft} onclick={() => (c.ft = !c.ft)}><i></i>F/T</button><button class="chk" class:on={c.radar} role="switch" aria-checked={c.radar} onclick={() => (c.radar = !c.radar)}><i></i>Антирадар</button></div>
-                      {#each PARTS as p (p.k)}
-                        <div class="pe" class:dim={c.ft}>
-                          <span>{p.n}</span>
-                          <span class="lv" role="radiogroup" aria-label={p.n}>
-                            {#each [0, 1, 2, 3, 4] as n (n)}<button role="radio" aria-checked={lvl(c, p.k) === n} class:fill={n > 0 && lvl(c, p.k) >= n} class:on={lvl(c, p.k) === n} disabled={c.ft} onclick={() => (c.parts[p.k] = n)}>{n === 0 ? 'Сток' : n}</button>{/each}
-                          </span>
-                        </div>
-                      {/each}
-                    </div>
+                  <span class="bi big">{#if c.item}<img src={c.item.img} alt="" />{/if}</span>
+                  <span class="bt">
+                    <span class="bm">{MODE[c.mode]}{#if c.haggle}<em>торг</em>{/if}</span>
+                    <b class="bn">{c.item?.n ?? 'Название предмета'}</b>
+                    {#if c.price}<span class="bp">{money(c.price)}{#if c.mode === 'rent'}<small>/ сутки</small>{/if}</span>{/if}
+                  </span>
+                  {#if isCar(c) && tuned(c)}
+                    <span class="btn2">{#each PARTS as p (p.k)}<span class="bpt" class:z={lvl(c, p.k) === 0}><small>{p.s}</small><span class="pp">{#each [1, 2, 3, 4] as n (n)}<i class:f={lvl(c, p.k) >= n}></i>{/each}</span></span>{/each}</span>
+                    {#if c.ft || c.radar}<span class="bx">{#if c.ft}<em class="hot">F/T</em>{/if}{#if c.radar}<em>Антирадар</em>{/if}</span>{/if}
                   {/if}
                 {/if}
-                <button class="rm" onclick={() => delCell(c.id)}>Удалить лот</button>
               </div>
-            {/if}
+            {/each}
           </div>
-        {/each}
-        <button class="addlot" onclick={addCell}><span>+</span>Добавить лот</button>
-      </div>
-    </section>
-  </div>
-
-  <!-- ═════ Предпросмотр ═════ -->
-  <div class="view">
-    <div class="vbar">
-      <span class="vt"><b>Предпросмотр</b><small>Так баннер увидят в Discord</small></span>
-      <span class="grow"></span>
-      <div class="acc" role="radiogroup" aria-label="Цвет акцента">{#each ACCENTS as a (a)}<button class="dot" role="radio" aria-checked={accent === a} class:on={accent === a} style="--c: {a}" aria-label="Цвет акцента" onclick={() => (accent = a)}></button>{/each}</div>
-      <div class="seg sm" role="radiogroup" aria-label="Размер картинки">{#each [['1080', '1080p'], ['1440', '1440p'], ['4k', '4K']] as const as [k, n] (k)}<button role="radio" aria-checked={size === k} class:on={size === k} onclick={() => (size = k)}>{n}</button>{/each}</div>
-    </div>
-
-    <div class="stage">
-      <div class="banner" style="--a: {accent}">
-        <div class="bh">
-          <span class="srv"><small>NOVA RP</small>{server}</span>
-          <span class="cts">
-            {#if show.nick && nick}<span class="ct"><small>Ник</small>{nick}</span>{/if}
-            {#if show.phone && phone}<span class="ct"><small>Телефон</small>{phone}</span>{/if}
-            {#if show.discord && discord}<span class="ct"><small>Discord</small>{discord}</span>{/if}
-          </span>
+          <span class="bf">Сделано в NOVA HELPER</span>
         </div>
-        <div class="bl">
-          {#each cells as c (c.id)}
-            <button class="bc m-{c.mode}" class:wide={c.mode === 'swap' || cells.length === 1} class:sel={sel === c.id} onclick={() => (sel = c.id)}>
-              {#if c.mode === 'swap'}
-                <span class="bm">{c.extra === 'mine' ? 'Обмен с моей доплатой' : c.extra === 'yours' ? 'Обмен с вашей доплатой' : 'Обмен'}</span>
-                <span class="bsw">
-                  <span class="bs">{#each c.give.length ? c.give : [null] as t, j (j)}<span class="bi">{#if t}<img src={t.img} alt="" />{/if}</span><b>{t?.n ?? 'Что отдаю'}</b>{/each}</span>
-                  <span class="ba"><svg viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4" /></svg>{#if c.extra !== 'none' && c.extraSum}<b>+{money(c.extraSum)}</b>{/if}</span>
-                  <span class="bs">{#each c.want.length ? c.want : [null] as t, j (j)}<span class="bi">{#if t}<img src={t.img} alt="" />{/if}</span><b>{t?.n ?? 'Что хочу'}</b>{/each}</span>
-                </span>
-              {:else}
-                <span class="bi big">{#if c.item}<img src={c.item.img} alt="" />{/if}</span>
-                <span class="bt">
-                  <span class="bm">{MODE[c.mode]}{#if c.haggle}<em>торг</em>{/if}</span>
-                  <b class="bn">{c.item?.n ?? 'Название предмета'}</b>
-                  {#if c.price}<span class="bp">{money(c.price)}{#if c.mode === 'rent'}<small>/ сутки</small>{/if}</span>{/if}
-                </span>
-                {#if isCar(c) && tuned(c)}
-                  <span class="btn2">
-                    {#each PARTS as p (p.k)}<span class="bpt" class:z={lvl(c, p.k) === 0}><small>{p.s}</small><span class="pp">{#each [1, 2, 3, 4] as n (n)}<i class:f={lvl(c, p.k) >= n}></i>{/each}</span></span>{/each}
-                  </span>
-                  {#if c.ft || c.radar}<span class="bx">{#if c.ft}<em class="hot">F/T</em>{/if}{#if c.radar}<em>Антирадар</em>{/if}</span>{/if}
-                {/if}
-              {/if}
-            </button>
-          {/each}
-        </div>
-        <span class="bf">Сделано в NOVA HELPER</span>
       </div>
+      {#if step === 3}
+        <div class="acts">
+          <button class="cta">Скопировать картинку</button>
+          <button class="cta ghost" onclick={copyText}>{copied ? 'Текст скопирован' : 'Скопировать текст для игры'}</button>
+        </div>
+        <div class="line"><span class="cl">Текст для объявления в игре</span><p>{cells.map(lineOf).join('\n')}</p></div>
+      {/if}
     </div>
-
-    <div class="acts">
-      <button class="cta">Скопировать картинку</button>
-      <button class="cta ghost" onclick={copyText}>{copied ? 'Текст скопирован' : 'Скопировать текст для игры'}</button>
-    </div>
-    <div class="line"><span class="cl">Текст для объявления в игре</span><p>{cells.map(lineOf).join('\n')}</p></div>
   </div>
 </div>
 
@@ -215,7 +259,7 @@
 <style>
   .ads { --y: #ffc300; --ink: #f2f2f2; --mut: #8f8f8f; --s1: var(--k1, #1a1a1a); --s2: var(--k2, #232323); --s3: #2c2c2c;
     font-family: 'Geologica', var(--font, sans-serif); flex: 1; min-height: 0; overflow-y: auto; width: 100%; max-width: 1400px; margin: 0 auto; padding: 0 16px 28px; box-sizing: border-box;
-    display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 20px; align-items: start; }
+    display: flex; flex-direction: column; gap: 16px; }
   button { font: inherit; color: inherit; }
   svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
   .grow { flex: 1; }
@@ -223,29 +267,14 @@
   :is(button, input):focus-visible { outline: 2px solid var(--y); outline-offset: 2px; }
 
   /* ── Конструктор ── */
-  .build { display: flex; flex-direction: column; gap: 14px; }
-  .card { position: relative; isolation: isolate; overflow: hidden; border-radius: 24px; background: var(--s1); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
-  .card::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url('../../assets/wiki-tri.svg') right top / 30px 26px repeat; opacity: 0.06; mask-image: linear-gradient(225deg, #000 0%, transparent 35%); }
-  .ch { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
-  .ci { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgb(255 195 0 / 0.12); color: var(--y); }
-  .ch > span:last-child { display: flex; flex-direction: column; }
-  .ch b { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 16px; }
-  .ch small { font-size: 12.5px; color: var(--mut); }
   .srvs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .srvs button { all: unset; cursor: pointer; text-align: center; padding: 10px 0; border-radius: 12px; background: var(--s2); font-size: 13.5px; font-weight: 600; color: #cfcfcf; transition: background 0.15s, color 0.15s; }
   .srvs button:hover { background: var(--s3); }
   .srvs button.on { background: var(--y); color: #111; }
-  .crow { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 0 12px; height: 46px; border-radius: 12px; background: var(--s2); cursor: text; }
-  .crow input { all: unset; min-width: 0; font-size: 14px; font-weight: 600; color: var(--ink); }
-  .crow.off input { color: #6b6b6b; text-decoration: line-through; }
   .tg { all: unset; cursor: pointer; width: 34px; height: 20px; border-radius: 99px; background: #444; position: relative; transition: background 0.15s; }
   .tg i { position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #ddd; transition: transform 0.15s; }
   .tg.on { background: var(--y); } .tg.on i { transform: translateX(14px); background: #111; }
 
-  .lots-ed { display: flex; flex-direction: column; gap: 8px; }
-  .le { border-radius: 16px; background: var(--s2); transition: box-shadow 0.15s; }
-  .le.open { box-shadow: inset 0 0 0 1.5px var(--y); }
-  .lh { all: unset; cursor: pointer; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
   .th { width: 56px; height: 42px; border-radius: 10px; background: rgb(0 0 0 / 0.25); display: grid; place-items: center; color: var(--y); flex-shrink: 0; }
   .th img { max-width: 52px; max-height: 38px; object-fit: contain; }
   .th i { font-style: normal; font-size: 20px; }
@@ -256,15 +285,10 @@
   .mb.m-buy { background: rgb(62 166 255 / 0.14); color: #5cb4ff; }
   .mb.m-swap { background: rgb(176 124 255 / 0.16); color: #c4a0ff; }
   .mb.m-rent { background: rgb(46 229 157 / 0.14); color: #2ee59d; }
-  .chev { color: var(--mut); transition: transform 0.2s; }
-  .le.open .chev { transform: rotate(180deg); color: var(--y); }
-  .lb { display: flex; flex-direction: column; gap: 10px; padding: 2px 12px 12px; }
   .seg { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: rgb(0 0 0 / 0.28); }
   .seg button { all: unset; cursor: pointer; flex: 1; text-align: center; padding: 8px 6px; border-radius: 9px; font-size: 13px; font-weight: 600; color: #bdbdbd; white-space: nowrap; transition: background 0.15s, color 0.15s; }
   .seg button:hover { color: #fff; }
   .seg button.on { background: var(--ink); color: #111; }
-  .seg.sm { background: var(--s1); }
-  .seg.sm button { padding: 6px 12px; flex: none; }
   .item { all: unset; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: rgb(0 0 0 / 0.28); transition: box-shadow 0.15s; }
   .item:hover { box-shadow: inset 0 0 0 1px rgb(255 195 0 / 0.6); }
   .item img { width: 64px; height: 46px; object-fit: contain; }
@@ -274,15 +298,12 @@
   .item small { font-size: 12px; color: var(--mut); }
   .item em { font-style: normal; font-size: 12px; font-weight: 600; color: var(--y); }
   .pr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-  .fl { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 8px 12px; border-radius: 12px; background: rgb(0 0 0 / 0.28); }
-  .fl input { all: unset; font-family: 'Montserrat W', sans-serif; font-size: 17px; font-weight: 800; color: var(--ink); }
   .chk { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; min-height: 36px; border-radius: 12px; background: rgb(0 0 0 / 0.28); font-size: 13px; font-weight: 600; color: #cfcfcf; }
   .chk i { width: 16px; height: 16px; border-radius: 5px; box-shadow: inset 0 0 0 2px #5a5a5a; transition: background 0.15s; }
   .chk.on { color: #fff; }
   .chk.on i { background: var(--y) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center / 12px no-repeat; box-shadow: none; }
   .tune-ed { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 14px; background: rgb(0 0 0 / 0.28); }
   .tr { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
-  .tr .cl { flex: 1; }
   .tr .chk { min-height: 30px; padding: 0 10px; background: var(--s3); }
   .pe { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 500; }
   .pe.dim { opacity: 0.45; }
@@ -300,20 +321,82 @@
   .x { all: unset; cursor: pointer; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: var(--mut); font-size: 16px; }
   .x:hover { background: var(--s3); color: #fff; }
   .addi { all: unset; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--y); padding: 4px 0; }
-  .rm { all: unset; cursor: pointer; align-self: flex-start; font-size: 12.5px; font-weight: 600; color: #ff7a7a; padding: 4px 0; }
   .addlot { all: unset; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 10px; height: 52px; border-radius: 16px; border: 1.5px dashed rgb(255 255 255 / 0.14); font-size: 14px; font-weight: 600; color: #cfcfcf; transition: border-color 0.15s, color 0.15s; }
   .addlot span { color: var(--y); font-size: 20px; }
   .addlot:hover { border-color: var(--y); color: #fff; }
 
+
+  /* Шаги */
+  .steps { list-style: none; margin: 0; padding: 6px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; border-radius: 20px; background: var(--s1); }
+  .steps button { all: unset; cursor: pointer; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; transition: background 0.15s; }
+  .steps button:disabled { cursor: default; opacity: 0.4; }
+  .steps button:not(:disabled):hover { background: var(--s2); }
+  .sn { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; background: var(--s3); color: #cfcfcf; flex-shrink: 0; }
+  .sn svg { width: 15px; height: 15px; stroke-width: 3; }
+  .st { font-size: 14px; font-weight: 600; }
+  .steps li.done .sn { background: rgb(255 195 0 / 0.16); color: var(--y); }
+  .steps li.on button { background: var(--s2); }
+  .steps li.on .sn { background: var(--y); color: #111; }
+
+  .body { display: grid; grid-template-columns: minmax(360px, 440px) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .body.final { grid-template-columns: minmax(0, 1fr); max-width: 1000px; margin: 0 auto; width: 100%; }
+  .pane { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 10px; padding: 22px; border-radius: 24px; background: var(--s1); min-height: 420px; }
+  .pane::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url('../../assets/wiki-tri.svg') right top / 30px 26px repeat; opacity: 0.06; mask-image: linear-gradient(225deg, #000 0%, transparent 35%); }
+  h2 { margin: 0; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 22px; }
+  .hint { margin: -4px 0 8px; font-size: 13.5px; color: var(--mut); line-height: 1.45; }
+  .pane > .cl { margin-top: 6px; }
+  .big { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--s2); cursor: text; }
+  .bl2 { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .big input { all: unset; font-size: 16px; font-weight: 600; color: var(--ink); }
+  .big.off input { color: #666; text-decoration: line-through; }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .lrow { display: flex; align-items: center; gap: 6px; }
+  .lopen { all: unset; cursor: pointer; box-sizing: border-box; flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: var(--s2); transition: box-shadow 0.15s; }
+  .lopen:hover { box-shadow: inset 0 0 0 1px rgb(255 195 0 / 0.5); }
+  .ed { font-size: 12.5px; font-weight: 600; color: var(--y); }
+  .x svg { width: 16px; height: 16px; }
+  .x { width: 36px; height: 36px; border-radius: 10px; }
+  .x.sm { width: 26px; height: 26px; }
+  .back { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; font-size: 13px; font-weight: 600; color: var(--mut); }
+  .back:hover { color: #fff; }
+  .modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 6px; }
+  .modes button { all: unset; cursor: pointer; text-align: center; padding: 12px 0; border-radius: 12px; background: var(--s2); font-size: 14px; color: #cfcfcf; transition: background 0.15s, color 0.15s; }
+  .modes button.on { background: var(--y); color: #111; }
+  .modes button.m-buy.on { background: #5cb4ff; } .modes button.m-rent.on { background: #2ee59d; } .modes button.m-swap.on { background: #c4a0ff; }
+  .tune { border-radius: 14px; background: var(--s2); padding: 0 14px; }
+  .tune summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 13px 0; font-size: 14px; font-weight: 600; }
+  .tune summary::-webkit-details-marker { display: none; }
+  .tune summary span { flex: 1; }
+  .tune summary small { font-size: 12.5px; color: var(--y); font-weight: 600; }
+  .tune summary svg { color: var(--mut); transition: transform 0.2s; }
+  .tune[open] summary svg { transform: rotate(180deg); }
+  .tune .tr { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tune .pe { padding: 4px 0; }
+  .tune .pe:last-child { padding-bottom: 14px; }
+  .accs { display: flex; gap: 10px; }
+  .accs button { all: unset; cursor: pointer; width: 48px; height: 48px; border-radius: 14px; background: var(--s2); display: grid; place-items: center; transition: box-shadow 0.15s; }
+  .accs i { width: 24px; height: 24px; border-radius: 50%; background: var(--c); }
+  .accs button.on { box-shadow: inset 0 0 0 2px var(--c); }
+  .sizes { display: flex; flex-direction: column; gap: 6px; }
+  .sizes button { all: unset; cursor: pointer; display: flex; align-items: baseline; gap: 12px; padding: 13px 14px; border-radius: 14px; background: var(--s2); transition: box-shadow 0.15s; }
+  .sizes b { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 16px; min-width: 56px; }
+  .sizes small { font-size: 13px; color: var(--mut); }
+  .sizes button.on { box-shadow: inset 0 0 0 2px var(--y); }
+  .nav { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 14px; }
+  .nav button { all: unset; cursor: pointer; padding: 12px 22px; border-radius: 14px; font-size: 14px; font-weight: 700; }
+  .nav .next { background: var(--y); color: #111; }
+  .nav .ghost { background: var(--s2); color: var(--ink); }
+  .sum { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 8px; }
+  .sum button { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; border-radius: 16px; background: var(--s1); transition: box-shadow 0.15s; min-width: 0; }
+  .sum button:hover { box-shadow: inset 0 0 0 1px var(--y); }
+  .sum small { font-size: 12px; color: var(--mut); }
+  .sum small::after { content: ' · изменить'; color: var(--y); }
+  .sum b { display: flex; align-items: center; gap: 8px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cdot { width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+  .bc { cursor: default; }
+
   /* ── Предпросмотр ── */
   .view { position: sticky; top: 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  .vbar { display: flex; align-items: center; gap: 12px; }
-  .vt { display: flex; flex-direction: column; }
-  .vt b { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 16px; }
-  .vt small { font-size: 12.5px; color: var(--mut); }
-  .acc { display: flex; gap: 6px; padding: 7px 10px; border-radius: 99px; background: var(--s1); }
-  .dot { all: unset; cursor: pointer; width: 18px; height: 18px; border-radius: 50%; background: var(--c); }
-  .dot.on { box-shadow: 0 0 0 2px var(--s1), 0 0 0 4px var(--c); }
   .stage { border-radius: 24px; padding: 20px; background: #0b0b0b repeating-conic-gradient(#0f0f0f 0 25%, #0b0b0b 0 50%) 0 0 / 24px 24px; }
   .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .cta { all: unset; cursor: pointer; text-align: center; padding: 13px; border-radius: 14px; font-size: 14px; font-weight: 700; background: var(--y); color: #111; transition: filter 0.15s; }
@@ -368,6 +451,6 @@
   .ba b { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 18px; }
   .bf { display: block; margin-top: 12px; text-align: right; font-size: 10.5px; font-weight: 600; color: #4f4f4f; }
 
-  @media (max-width: 1180px) { .ads { grid-template-columns: 1fr; } .view { position: static; } }
+  @media (max-width: 1100px) { .body { grid-template-columns: 1fr; } .view { position: static; } .steps .st { font-size: 13px; } }
   @media (prefers-reduced-motion: reduce) { .ads * { transition: none !important; } }
 </style>
