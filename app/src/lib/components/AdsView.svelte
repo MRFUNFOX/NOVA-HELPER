@@ -210,6 +210,8 @@
   let outFile = $state<{ path: string; copied: boolean } | null>(null);
   let saveErr = $state('');
   const dataUrls = new Map<string, string>();
+  // Если какая-то картинка не загрузится — прозрачная точка вместо неё, а не ошибка всей сборки
+  const BLANK = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
   // Журнал сохранения: что делали и что сломалось — кнопкой копируется для автора
   let logLines: string[] = [];
   let logCopied = $state(false);
@@ -235,7 +237,7 @@
     // Картинки CDN подменяем на data:URL — иначе браузер не даст собрать из них PNG
     await Promise.all([...root.querySelectorAll('img')].map(async (im) => {
       const src = im.dataset.src ?? im.getAttribute('src') ?? '';
-      if (!src.startsWith(CDN)) return;
+      if (!src.startsWith(CDN)) { if (!src.startsWith('data:')) log(`картинка не с CDN: «${src.slice(0, 60)}»`); return; }
       const need = Math.ceil(im.getBoundingClientRect().width * k);
       const key = `${src}|${need}`;
       let d = dataUrls.get(key);
@@ -274,13 +276,13 @@
   // После сбоя: снимок как SVG — сколько весит и открывается ли он вообще; затем проба в маленьком размере
   async function diagnose(node: HTMLElement) {
     try {
-      const svg = await toSvg(node, { cacheBust: false });
+      const svg = await toSvg(node, { cacheBust: false, imagePlaceholder: BLANK });
       log(`SVG-снимок: ${kb(svg.length)}`);
       const ok = await new Promise<string>((res) => { const im = new Image(); im.onload = () => res(`открывается (${im.naturalWidth}×${im.naturalHeight})`); im.onerror = (ev) => res(`НЕ открывается: ${why(ev)}`); im.src = svg; });
       log(`SVG-снимок ${ok}`);
     } catch (e) { log(`SVG-снимок не собрался: ${why(e)}`); }
     try {
-      const small = await toPng(node, { pixelRatio: 1, cacheBust: false, skipAutoScale: true });
+      const small = await toPng(node, { pixelRatio: 1, cacheBust: false, skipAutoScale: true, imagePlaceholder: BLANK });
       log(`проба 1:1 — получилось, ${kb(small.length)}`);
     } catch (e) { log(`проба 1:1 — тоже не вышло: ${why(e)}`); }
     try {
@@ -307,7 +309,7 @@
       stage = 'сборка картинки';
       let png: string;
       try {
-        png = await toPng(bannerEl, { pixelRatio: 1, canvasWidth: w, canvasHeight: h, cacheBust: false, skipAutoScale: true });
+        png = await toPng(bannerEl, { pixelRatio: 1, canvasWidth: w, canvasHeight: h, cacheBust: false, skipAutoScale: true, imagePlaceholder: BLANK });
         log(`PNG собран: ${kb(png.length)}`);
       } catch (e1) {
         log(`toPng не смог: ${why(e1)}`);
@@ -508,11 +510,11 @@
                   <span class="im">
                     {#if c.mode === 'swap'}
                       <span class="swr">
-                        <span class="sv">{#if c.give[0]}<img src={c.give[0].img} alt="" />{/if}</span>
+                        <span class="sv">{#if c.give[0]?.img}<img src={c.give[0].img} alt="" />{:else if c.give[0]}<svg class="noimg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10" /></svg>{/if}</span>
                         <span class="ar"><svg viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4" /></svg></span>
-                        <span class="sv">{#if c.want[0]}<img src={c.want[0].img} alt="" />{/if}</span>
+                        <span class="sv">{#if c.want[0]?.img}<img src={c.want[0].img} alt="" />{:else if c.want[0]}<svg class="noimg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10" /></svg>{/if}</span>
                       </span>
-                    {:else if c.item}<img src={c.item.img} alt="" />{/if}
+                    {:else if c.item?.img}<img src={c.item.img} alt="" />{:else if c.item}<svg class="noimg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10" /></svg>{/if}
                   </span>
                 </span>
                 <b class="nm">{#if c.mode === 'swap'}{c.give.map((t) => t.n).join(', ') || 'Что отдаю'} → {c.want.map((t) => t.n).join(', ') || 'что хочу'}{:else}{c.item?.n ?? 'Название'}{/if}</b>
@@ -793,6 +795,7 @@
   .pr small.solo { font-size: 14px; color: #a9a8ad; }
   .swr { width: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
   .sv { display: grid; place-items: center; }
+  .noimg { width: 110px; height: 110px; fill: none; stroke: #4a4a52; stroke-width: 1.2; stroke-linejoin: round; }
   .sv img { max-width: 100%; max-height: 140px; object-fit: contain; filter: drop-shadow(0 12px 14px rgb(0 0 0 / 0.5)); }
   .ar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--a); color: #111; }
   .ar svg { width: 18px; height: 18px; stroke-width: 2.5; }
