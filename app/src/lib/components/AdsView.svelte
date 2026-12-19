@@ -58,7 +58,8 @@
   }
   const isCar = (c: Cell) => c.item?.group === 'vehicles';
   const tuned = (c: Cell) => c.ft || PARTS.some((p) => c.parts[p.k] > 0) || c.radar;
-  function addCell() { const c = blank(seq++); cells.push(c); sel = c.id; }
+  const MAX = 8;
+  function addCell() { if (cells.length >= MAX) return; const c = blank(seq++); cells.push(c); sel = c.id; }
   const smallCount = $derived(cells.filter((c, i) => i > 0 && c.mode !== 'swap').length);
   const curLot = $derived(cells.find((c) => c.id === sel));
   function delCell(id: number) { const i = cells.findIndex((c) => c.id === id); cells.splice(i, 1); sel = null; }
@@ -130,7 +131,7 @@
                 <button class="x" aria-label="Удалить лот" onclick={() => delCell(c.id)}><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
               </div>
             {/each}
-            <button class="addlot" onclick={addCell}><span>+</span>Добавить лот</button>
+            {#if cells.length < MAX}<button class="addlot" onclick={addCell}><span>+</span>Добавить лот <small>{cells.length} из {MAX}</small></button>{:else}<p class="hint">Максимум {MAX} лотов на одном баннере.</p>{/if}
           </div>
 
         {:else if step === 1 && curLot}
@@ -209,42 +210,36 @@
       <div class="stage">
         <div class="banner" style="--a: {accent}">
           <div class="bh">
-            <span class="who"><b>{show.nick && nick ? nick : 'Объявление'}</b><small>{server} · NOVA RP</small></span>
+            <span class="srv"><small>Сервер</small>{server}</span>
+            <span class="who"><b>{show.nick && nick ? nick : 'Объявление'}</b><small>{cells.length} {cells.length === 1 ? 'лот' : cells.length < 5 ? 'лота' : 'лотов'} · NOVA RP</small></span>
             <span class="cts">
               {#if show.phone && phone}<span class="ct"><small>Телефон</small>{phone}</span>{/if}
               {#if show.discord && discord}<span class="ct"><small>Discord</small>{discord}</span>{/if}
             </span>
           </div>
-          <div class="bl" class:solo={cells.length === 1}>
-            {#each cells as c, i (c.id)}
-              {@const hero = i === 0}
-              <div class="bc m-{c.mode}" class:hero class:swapc={c.mode === 'swap'} class:lone={!hero && c.mode !== 'swap' && smallCount === 1} class:sel={sel === c.id}>
+          <div class="grid n{Math.min(cells.length, 4)}">
+            {#each cells as c (c.id)}
+              <div class="bc m-{c.mode}" class:sw={c.mode === 'swap'} class:sel={sel === c.id}>
+                <span class="top"><span class="pill">{c.mode === 'swap' ? 'Обмен' : MODE[c.mode]}</span>{#if c.haggle && c.mode !== 'swap'}<span class="pill hg">Торг</span>{/if}</span>
                 {#if c.mode === 'swap'}
-                  <span class="lbl">Обмен{#if c.extra !== 'none' && c.extraSum} · {c.extra === 'mine' ? 'с моей доплатой' : 'с вашей доплатой'}{/if}</span>
-                  <span class="bsw">
-                    <span class="bs">{#each c.give.length ? c.give : [null] as t, j (j)}<span class="stagei">{#if t}<img src={t.img} alt="" />{/if}</span><b>{t?.n ?? 'Что отдаю'}</b>{/each}<small>Отдаю</small></span>
-                    <span class="ba"><svg viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4" /></svg>{#if c.extra !== 'none' && c.extraSum}<b>{money(c.extraSum)}</b>{/if}</span>
-                    <span class="bs">{#each c.want.length ? c.want : [null] as t, j (j)}<span class="stagei">{#if t}<img src={t.img} alt="" />{/if}</span><b>{t?.n ?? 'Что хочу'}</b>{/each}<small>Хочу</small></span>
+                  <span class="swr">
+                    <span class="sv"><span class="im">{#if c.give[0]}<img src={c.give[0].img} alt="" />{/if}</span><b>{c.give.map((t) => t.n).join(', ') || 'Что отдаю'}</b></span>
+                    <span class="ar"><svg viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4" /></svg></span>
+                    <span class="sv"><span class="im">{#if c.want[0]}<img src={c.want[0].img} alt="" />{/if}</span><b>{c.want.map((t) => t.n).join(', ') || 'Что хочу'}</b></span>
                   </span>
+                  {#if c.extra !== 'none' && c.extraSum}<span class="pr"><small>{c.extra === 'mine' ? 'Доплачу' : 'Ваша доплата'}</small>{money(c.extraSum)}</span>{/if}
                 {:else}
-                  <span class="stagei">{#if c.item}<img src={c.item.img} alt="" />{/if}</span>
-                  <span class="info">
-                    <span class="lbl">{MODE[c.mode]}{#if c.haggle} · торг уместен{/if}</span>
-                    <b class="bn">{c.item?.n ?? 'Название предмета'}</b>
-                    {#if c.price}<span class="bp"><small>{c.mode === 'buy' ? 'Бюджет' : c.mode === 'rent' ? 'В сутки' : 'Цена'}</small>{money(c.price)}</span>{/if}
-                    {#if isCar(c) && tuned(c)}
-                      <span class="spec">
-                        {#if c.ft}<span class="row"><i>Тюнинг</i><b>Полный, F/T</b></span>
-                        {:else}{#each PARTS.filter((p) => c.parts[p.k] > 0) as p (p.k)}<span class="row"><i>{p.n}</i><b>{c.parts[p.k]} уровень</b></span>{/each}{/if}
-                        {#if c.radar}<span class="row"><i>Антирадар</i><b>Установлен</b></span>{/if}
-                      </span>
-                    {/if}
-                  </span>
+                  <span class="im">{#if c.item}<img src={c.item.img} alt="" />{/if}</span>
+                  <b class="nm">{c.item?.n ?? 'Название'}</b>
+                  {#if isCar(c) && tuned(c)}
+                    <span class="tn">{#if c.ft}<em class="ft">F/T</em>{:else}{#each PARTS.filter((p) => c.parts[p.k] > 0) as p (p.k)}<em>{p.s} {c.parts[p.k]}</em>{/each}{/if}{#if c.radar}<em>Антирадар</em>{/if}</span>
+                  {/if}
+                  {#if c.price}<span class="pr"><small>{c.mode === 'buy' ? 'Бюджет' : c.mode === 'rent' ? 'В сутки' : 'Цена'}</small>{money(c.price)}</span>{/if}
                 {/if}
               </div>
             {/each}
           </div>
-          <div class="bf"><span>NOVA HELPER</span></div>
+          <div class="bf"><span class="wm">NOVA <i>HELPER</i></span></div>
         </div>
       </div>
       {#if step === 3}
@@ -327,6 +322,7 @@
   .addi { all: unset; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--y); padding: 4px 0; }
   .addlot { all: unset; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 10px; height: 52px; border-radius: 16px; border: 1.5px dashed rgb(255 255 255 / 0.14); font-size: 14px; font-weight: 600; color: #cfcfcf; transition: border-color 0.15s, color 0.15s; }
   .addlot span { color: var(--y); font-size: 20px; }
+  .addlot small { font-size: 12px; color: var(--mut); font-weight: 500; }
   .addlot:hover { border-color: var(--y); color: #fff; }
 
 
@@ -409,55 +405,52 @@
   .line { border-radius: 16px; background: var(--s1); padding: 12px 16px; }
   .line p { margin: 6px 0 0; font-size: 13px; line-height: 1.6; color: #d6d6d6; white-space: pre-wrap; }
 
-  /* ── Баннер: витрина — тёмный зал, свет сверху, отражение, тонкие линии, один акцент ── */
-  .banner { --a: #ffc300; position: relative; isolation: isolate; overflow: hidden; border-radius: 18px; padding: 28px 30px 20px; color: #ecebe6;
-    background: radial-gradient(90% 60% at 50% -10%, #2a2a2e 0%, #111113 55%, #0b0b0c 100%); font-family: 'Geologica', sans-serif; }
-  .bh { display: flex; align-items: flex-end; gap: 20px; padding-bottom: 18px; margin-bottom: 22px; border-bottom: 1px solid rgb(255 255 255 / 0.08); }
-  .who { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .who b { font-family: 'Montserrat W', sans-serif; font-weight: 700; font-size: 26px; letter-spacing: -0.01em; line-height: 1.1; }
-  .who small { font-size: 12.5px; font-weight: 400; color: #8a8985; letter-spacing: 0.02em; }
-  .cts { display: flex; gap: 28px; margin-left: auto; }
-  .ct { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font-family: 'Montserrat W', sans-serif; font-weight: 600; font-size: 17px; letter-spacing: 0.01em; }
-  .ct small { font-family: 'Geologica', sans-serif; font-size: 11px; font-weight: 400; color: #8a8985; }
-  .bl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
-  .bc { position: relative; display: flex; flex-direction: column; min-height: 250px; padding: 0 0 4px; }
-  .bc.sel::after { content: ''; position: absolute; inset: -8px; border-radius: 14px; box-shadow: 0 0 0 1px rgb(255 195 0 / 0.45); pointer-events: none; }
-  .bc.hero, .bc.swapc, .bl.solo .bc { grid-column: 1 / -1; display: grid; grid-template-columns: 1.25fr 1fr; align-items: center; gap: 24px; min-height: 300px; padding-bottom: 22px; margin-bottom: 8px; border-bottom: 1px solid rgb(255 255 255 / 0.08); }
-  .bc.swapc { display: flex; flex-direction: column; align-items: stretch; }
-  .bc:not(.hero):not(.swapc) { padding: 16px; border-radius: 14px; background: rgb(255 255 255 / 0.025); }
-  .bc.lone { grid-column: 1 / -1; display: grid; grid-template-columns: 220px 1fr; align-items: center; gap: 24px; min-height: 0; }
-  .bc.lone .info { margin-top: 0; }
-  .stagei { position: relative; display: grid; place-items: center; height: 150px; }
-  .stagei::before { content: ''; position: absolute; left: 12%; right: 12%; bottom: 14px; height: 18px; border-radius: 50%; background: rgb(0 0 0 / 0.65); filter: blur(10px); }
-  .stagei img { position: relative; max-width: 90%; max-height: 130px; object-fit: contain; }
-  .hero .stagei { height: 250px; }
-  .hero .stagei::after { content: ''; position: absolute; inset: -20px 0 0; z-index: -1; background: radial-gradient(50% 55% at 50% 40%, rgb(255 255 255 / 0.07), transparent 70%); }
-  .hero .stagei img { max-height: 210px; max-width: 100%; }
-  .info { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin-top: 10px; }
-  .lbl { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #8a8985; }
-  .lbl::before { content: ''; width: 18px; height: 2px; background: var(--a); }
-  .m-buy .lbl::before { background: #5aa7e8; }
-  .bn { font-family: 'Montserrat W', sans-serif; font-weight: 700; font-size: 18px; line-height: 1.2; letter-spacing: -0.005em; }
-  .hero .bn { font-size: 34px; letter-spacing: -0.02em; }
-  .bp { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; font-family: 'Montserrat W', sans-serif; font-weight: 600; font-size: 24px; line-height: 1.1; color: var(--a); font-variant-numeric: tabular-nums; }
-  .m-buy .bp { color: #8cc4f2; }
-  .hero .bp { font-size: 38px; margin-top: 14px; }
-  .bp small { font-family: 'Geologica', sans-serif; font-size: 11px; font-weight: 400; color: #8a8985; letter-spacing: 0.04em; }
-  .spec { display: flex; flex-direction: column; margin-top: 16px; }
-  .spec .row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid rgb(255 255 255 / 0.07); font-size: 13px; }
-  .spec .row:last-child { border-bottom: 1px solid rgb(255 255 255 / 0.07); }
-  .spec i { font-style: normal; color: #8a8985; }
-  .spec b { font-weight: 500; color: #ecebe6; }
-  .bc:not(.hero) .spec { margin-top: 10px; }
-  .bsw { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 20px; margin-top: 14px; }
-  .bs { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
-  .bs .stagei { width: 100%; height: 170px; }
-  .bs b { font-family: 'Montserrat W', sans-serif; font-weight: 700; font-size: 18px; }
-  .bs small { font-size: 11px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: #6c6b68; }
-  .ba { display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--a); }
-  .ba svg { width: 30px; height: 30px; stroke-width: 1.5; }
-  .ba b { font-family: 'Montserrat W', sans-serif; font-weight: 600; font-size: 18px; color: #ecebe6; }
-  .bf { display: flex; justify-content: flex-end; margin-top: 18px; font-size: 10.5px; font-weight: 500; letter-spacing: 0.2em; color: #4f4e4b; }
+  /* ── Баннер: каталог как на вики NOVA — тёмные карточки, жёлтый, узор треугольников из угла ── */
+  .banner { --a: #ffc300; position: relative; isolation: isolate; overflow: hidden; border-radius: 22px; padding: 22px; color: #f2f1ee; background: #101012; font-family: 'Geologica', sans-serif; }
+  .banner::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url('../../assets/wiki-tri.svg') right top / 34px 30px repeat; opacity: 0.08; mask-image: linear-gradient(225deg, #000 0%, rgb(0 0 0 / 0.5) 20%, transparent 50%); }
+  .bh { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+  .srv { display: flex; flex-direction: column; justify-content: center; height: 54px; padding: 0 16px; border-radius: 14px; background: var(--a); color: #111; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 18px; line-height: 1.1; }
+  .srv small { font-family: 'Geologica', sans-serif; font-size: 10.5px; font-weight: 600; opacity: 0.65; }
+  .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .who b { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 22px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .who small { font-size: 12.5px; color: #8e8d93; }
+  .cts { display: flex; gap: 8px; margin-left: auto; }
+  .ct { display: flex; flex-direction: column; justify-content: center; height: 54px; padding: 0 16px; border-radius: 14px; background: #1b1b1e; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 16px; line-height: 1.15; }
+  .ct small { font-family: 'Geologica', sans-serif; font-size: 10.5px; font-weight: 500; color: #8e8d93; }
+  .grid { display: grid; gap: 10px; }
+  .grid.n1 { grid-template-columns: minmax(0, 1fr); } .grid.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .grid.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .bc { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; border-radius: 18px; background: #1a1a1d; min-height: 230px; }
+  .bc::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url('../../assets/wiki-tri.svg') right top / 22px 19px repeat; opacity: 0.05; mask-image: linear-gradient(225deg, #000 0%, transparent 45%); }
+  .bc.sel { box-shadow: inset 0 0 0 1.5px rgb(255 195 0 / 0.55); }
+  .top { display: flex; gap: 6px; }
+  .pill { padding: 4px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 700; background: color-mix(in srgb, var(--a) 16%, transparent); color: var(--a); }
+  .m-buy .pill:first-child { background: rgb(92 180 255 / 0.15); color: #6cbcff; }
+  .m-rent .pill:first-child { background: rgb(46 229 157 / 0.14); color: #2ee59d; }
+  .m-swap .pill:first-child { background: rgb(196 160 255 / 0.15); color: #c9a6ff; }
+  .pill.hg { background: rgb(255 255 255 / 0.07); color: #cfcfd3; }
+  .im { flex: 1; display: grid; place-items: center; min-height: 96px; margin: 2px 0; border-radius: 12px; background: radial-gradient(60% 60% at 50% 55%, rgb(255 255 255 / 0.05), transparent 70%); }
+  .im img { max-width: 92%; max-height: 110px; object-fit: contain; filter: drop-shadow(0 10px 14px rgb(0 0 0 / 0.5)); }
+  .grid.n1 .im img, .grid.n2 .im img { max-height: 150px; }
+  .nm { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 15px; line-height: 1.2; }
+  .tn { display: flex; flex-wrap: wrap; gap: 4px; }
+  .tn em { font-style: normal; padding: 2px 7px; border-radius: 6px; background: rgb(255 255 255 / 0.06); font-size: 10.5px; font-weight: 600; color: #c9c8cd; }
+  .tn em.ft { background: var(--a); color: #111; font-weight: 800; }
+  .pr { display: flex; flex-direction: column; margin-top: auto; padding-top: 6px; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 20px; line-height: 1.1; color: var(--a); }
+  .m-buy .pr { color: #6cbcff; }
+  .pr small { font-family: 'Geologica', sans-serif; font-size: 10.5px; font-weight: 500; color: #8e8d93; }
+  .swr { flex: 1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px; }
+  .swr .im { min-height: 70px; }
+  .swr .im img { max-height: 64px; }
+  .sv { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; min-width: 0; }
+  .sv .im { width: 100%; }
+  .sv b { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 12.5px; line-height: 1.2; }
+  .ar { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--a) 16%, transparent); color: var(--a); }
+  .ar svg { width: 18px; height: 18px; }
+  .bf { display: flex; justify-content: flex-end; margin-top: 12px; }
+  .wm { font-family: 'NovaWord', 'Montserrat W', sans-serif; font-style: italic; font-weight: 900; font-size: 12px; color: #6d6c72; }
+  .wm i { color: var(--a); }
+  @font-face { font-family: 'NovaWord'; src: url('../../assets/fonts/montserrat-latin-900-italic.woff2') format('woff2'); font-weight: 900; font-style: italic; }
 
   @media (max-width: 1100px) { .body { grid-template-columns: 1fr; } .view { position: static; } .steps .st { font-size: 13px; } }
   @media (prefers-reduced-motion: reduce) { .ads * { transition: none !important; } }
