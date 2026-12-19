@@ -1,3 +1,4 @@
+mod ads;
 mod ai;
 mod ask;
 mod game;
@@ -269,6 +270,9 @@ pub fn run() {
             pins::pins_sync,
             game::game_state,
             save_exam_report,
+            ads::ads_image,
+            ads::ads_save,
+            ads::ads_reveal,
             gamemenu::game_menu_layout,
             gamemenu::game_menu_save,
             gamemenu::game_menu_hide,

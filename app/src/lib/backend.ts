@@ -139,6 +139,11 @@ export const backend = {
     invoke<void>('notice_show', { text, badge: opts.badge ?? null, icon: opts.icon ?? null, secs: opts.secs ?? null }),
   /** Отчёт экзамена помощника — файлом на рабочий стол; возвращает путь */
   saveExamReport: (name: string, text: string) => invoke<string>('save_exam_report', { name, text }),
+  /** Объявления: картинка с CDN NOVA как data:URL (для сборки PNG) */
+  adsImage: (url: string) => invoke<string>('ads_image', { url }),
+  /** Объявления: сохранить PNG в «Загрузки», вернуть путь */
+  adsSave: (name: string, png: string) => invoke<string>('ads_save', { name, png }),
+  adsReveal: (path: string) => invoke<void>('ads_reveal', { path }),
   /** Меню поверх игры: раскладка (меню, окна, прозрачность) и «спрятать» */
   gameMenuLayout: () => invoke<unknown>('game_menu_layout'),
   gameMenuSave: (layout: unknown) => invoke<void>('game_menu_save', { layout }),
@@ -685,6 +690,16 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
     case 'game_menu_layout': { try { return JSON.parse(localStorage.getItem('mock.gamemenu') ?? 'null'); } catch { return null; } }
     case 'game_menu_save': { try { localStorage.setItem('mock.gamemenu', JSON.stringify(args?.layout)); } catch { /* браузер без хранилища */ } return; }
     case 'game_menu_hide': return;
+    case 'ads_image': {
+      const r = await fetch(String(args?.url));
+      const b = await r.blob();
+      return await new Promise<string>((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result)); f.onerror = no; f.readAsDataURL(b); });
+    }
+    case 'ads_save': {
+      const a = document.createElement('a'); a.href = String(args?.png); a.download = `${args?.name}.png`; a.click();
+      return `Загрузки\\${args?.name}.png`;
+    }
+    case 'ads_reveal': return;
     case 'game_state':
       return { inGame: params.has('ingame'), fullscreen: params.has('fullscreen'), running: params.has('ingame') || params.has('running') || params.has('fullscreen') };
     case 'hotkey_status':

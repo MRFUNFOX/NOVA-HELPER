@@ -7,6 +7,10 @@
   import CatalogModal from './CatalogModal.svelte';
   import Logo from './Logo.svelte';
   import triUrl from '../../assets/wiki-tri.svg';
+  import { tick, untrack } from 'svelte';
+  import { toPng } from 'html-to-image';
+  import { backend } from '../backend';
+  import { CDN } from '../catalog.svelte';
 
   type Mode = 'sell' | 'buy' | 'rent' | 'swap';
   type Extra = 'mine' | 'yours' | 'none';
@@ -54,7 +58,8 @@
   // Баннер рисуется в своей ширине (как при сохранении) и уменьшается под окно
   let stageW = $state(0);
   const BW = $derived(orient === 'h' ? 1760 : 960);
-  const fit = $derived(stageW ? Math.min(1, (stageW - 40) / BW) : 1);
+  let capturing = $state(false);
+  const fit = $derived(capturing || !stageW ? 1 : Math.min(1, (stageW - 40) / BW));
   // Оформление: рисунок в карточках (маска + свой цвет), фактура фона баннера, цвет надписей
   const svg = (w: number, h: number, body: string) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'>${body}</svg>`)}")`;
   const SW = ['#ffc300', '#ff8a3d', '#ff4d5e', '#2ee59d', '#3ea6ff', '#b07cff', '#e8e8ec'];
@@ -169,10 +174,13 @@
   // Любое изменение — в текущий профиль и на диск
   $effect(() => {
     const d = snap();
-    const p = profiles.find((x) => x.id === active);
-    if (!p) return;
-    p.d = d;
-    try { localStorage.setItem(KEY, JSON.stringify({ active, profiles: $state.snapshot(profiles) })); } catch { /* место кончилось — останется до перезапуска */ }
+    const id = active;
+    untrack(() => {
+      const p = profiles.find((x) => x.id === id);
+      if (!p) return;
+      p.d = d;
+      try { localStorage.setItem(KEY, JSON.stringify({ active: id, profiles: $state.snapshot(profiles) })); } catch { /* место кончилось — останется до перезапуска */ }
+    });
   });
   function useProf(id: string) { if (id === active) return; active = id; apply(profiles.find((p) => p.id === id)!.d); sel = null; }
   function addProf() {
@@ -192,6 +200,50 @@
     profiles.splice(i, 1);
     if (active === id) { active = profiles[Math.max(0, i - 1)]!.id; apply(profiles.find((p) => p.id === active)!.d); }
   }
+  // ── Картинка: PNG в «Загрузки» и в буфер обмена ──
+  const OUT_W = { v: { '1080': 1080, '1440': 1440, '4k': 2160 }, h: { '1080': 1920, '1440': 2560, '4k': 3840 } } as const;
+  let bannerEl = $state<HTMLDivElement>();
+  let saving = $state(false);
+  let outFile = $state<{ path: string; copied: boolean } | null>(null);
+  let saveErr = $state('');
+  const dataUrls = new Map<string, string>();
+  async function inlineImages(root: HTMLElement) {
+    // Картинки CDN подменяем на data:URL — иначе браузер не даст собрать из них PNG
+    await Promise.all([...root.querySelectorAll('img')].map(async (im) => {
+      const src = im.getAttribute('src') ?? '';
+      if (!src.startsWith(CDN)) return;
+      let d = dataUrls.get(src);
+      if (!d) { d = await backend.adsImage(src); dataUrls.set(src, d); }
+      im.src = d;
+      await im.decode().catch(() => {});
+    }));
+  }
+  async function saveImage() {
+    if (!bannerEl || saving) return;
+    saving = true; saveErr = ''; outFile = null; sel = null;
+    try {
+      capturing = true;
+      await tick();
+      await inlineImages(bannerEl);
+      await document.fonts.ready;
+      const png = await toPng(bannerEl, { pixelRatio: OUT_W[orient][size] / BW, cacheBust: false, skipAutoScale: true });
+      capturing = false;
+      const name = `NOVA объявление ${profiles.find((p) => p.id === active)?.name ?? ''}`.trim();
+      const path = await backend.adsSave(name, png);
+      let copiedImg = false;
+      try {
+        const blob = await (await fetch(png)).blob();
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        copiedImg = true;
+      } catch { /* буфер недоступен — файл всё равно сохранён */ }
+      outFile = { path, copied: copiedImg };
+    } catch (e) {
+      saveErr = `Не получилось сохранить картинку: ${e instanceof Error ? e.message : String(e)}`;
+    } finally {
+      capturing = false; saving = false;
+    }
+  }
+  const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 </script>
 
 <div class="ads">
@@ -346,7 +398,7 @@
         </div>
       {/if}
       <div class="stage" bind:clientWidth={stageW}>
-        <div class="banner t-{tint}" class:h={orient === 'h'} style="width: {BW}px; zoom: {fit}; --a: {tint === 'one' ? accent : '#ffc300'}; --bc: {backColor}; --tex: {tex.bg}; --ts: {tex.sz}; --to: {tex.op}; --cc: {motifColor}; --mask: {MASK[motif] ?? 'none'}; --at: {motAt}">
+        <div bind:this={bannerEl} class="banner t-{tint}" class:h={orient === 'h'} style="width: {BW}px; zoom: {fit}; --a: {tint === 'one' ? accent : '#ffc300'}; --bc: {backColor}; --tex: {tex.bg}; --ts: {tex.sz}; --to: {tex.op}; --cc: {motifColor}; --mask: {MASK[motif] ?? 'none'}; --at: {motAt}">
           <div class="bh">
             <span class="who"><b>{show.nick && nick ? nick : 'Объявление'}</b></span>
             {#if orient === 'v'}<span class="grow"></span>{/if}
@@ -387,9 +439,17 @@
       </div>
       {#if step === 3}
         <div class="acts">
-          <button class="cta">Скопировать картинку</button>
+          <button class="cta" disabled={saving} onclick={saveImage}>{saving ? 'Сохраняю…' : 'Сохранить картинку'}</button>
           <button class="cta ghost" onclick={copyText}>{copied ? 'Текст скопирован' : 'Скопировать текст для игры'}</button>
         </div>
+        {#if outFile}
+          <div class="done" role="status">
+            <svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10" /></svg>
+            <span><b>Сохранено в «Загрузки»</b><small>{fileName(outFile.path)}{outFile.copied ? ' · картинка скопирована, можно сразу вставить в Discord (Ctrl+V)' : ''}</small></span>
+            {#if backend.isTauri}<button onclick={() => outFile && backend.adsReveal(outFile.path)}>Показать в папке</button>{/if}
+          </div>
+        {/if}
+        {#if saveErr}<p class="err" role="alert">{saveErr}</p>{/if}
         <div class="line"><span class="cl">Текст для объявления в игре</span><p>{cells.map(lineOf).join('\n')}</p></div>
       {/if}
     </div>
@@ -575,7 +635,13 @@
   .stage { border-radius: 24px; padding: 20px; background: #0b0b0b repeating-conic-gradient(#0f0f0f 0 25%, #0b0b0b 0 50%) 0 0 / 24px 24px; }
   .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .cta { all: unset; cursor: pointer; text-align: center; padding: 13px; border-radius: 14px; font-size: 14px; font-weight: 700; background: var(--y); color: #111; transition: filter 0.15s; }
-  .cta:hover { filter: brightness(1.08); }
+  .cta:hover { filter: brightness(1.08); } .cta:disabled { opacity: 0.6; cursor: default; }
+  .done { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: rgb(46 229 157 / 0.1); }
+  .done > svg { width: 22px; height: 22px; flex-shrink: 0; stroke: #2ee59d; stroke-width: 3; fill: none; }
+  .done > span { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+  .done b { font-size: 14px; } .done small { font-size: 12.5px; color: var(--mut); overflow: hidden; text-overflow: ellipsis; }
+  .done button { all: unset; cursor: pointer; padding: 8px 12px; border-radius: 10px; background: var(--s2); font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .err { margin: 0; padding: 10px 14px; border-radius: 12px; background: rgb(255 77 94 / 0.1); color: #ff8a95; font-size: 13px; }
   .cta.ghost { background: var(--s1); color: var(--ink); }
   .line { border-radius: 16px; background: var(--s1); padding: 12px 16px; }
   .line p { margin: 6px 0 0; font-size: 13px; line-height: 1.6; color: #d6d6d6; white-space: pre-wrap; }
