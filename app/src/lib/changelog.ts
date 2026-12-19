@@ -17,7 +17,17 @@ export function withKey(text: string, hotkey: string | undefined): string {
   return hotkey ? text.replace(/Alt\+Q/g, hotkey) : text;
 }
 
-export const APP_CHANGELOG: AppRelease[] = [
+export const APP_CHANGELOG: AppRelease[
+  {
+    version: '0.9.49',
+    test: true,
+    date: '2026-12-19',
+    items: [
+      'Прокрутка в Центре, настройках, «Объявлениях» и панели записи стала плавнее',
+      'Программа меньше подвисает при нажатиях: тяжёлые действия идут в фоне',
+      'Убраны устаревшие «Премиум-эффекты» и «Праздничная гирлянда»',
+    ],
+  },] = [
   {
     version: '0.9.48',
     date: '2026-12-19',
