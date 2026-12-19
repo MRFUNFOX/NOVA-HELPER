@@ -36,7 +36,7 @@
     <div class="c-seg" role="tablist" aria-label="Что показывать">
       <button role="tab" aria-selected={earn === 'buyers'} class:on={earn === 'buyers'} onclick={() => (app.view = { kind: 'buyers' })}>Скупщики</button>
       <button role="tab" aria-selected={earn === 'calc'} class:on={earn === 'calc'} onclick={() => (app.view = { kind: 'calc' })}>Учёт{#if isNew('calc')}<i class="new">NEW</i>{/if}</button>
-      <button role="tab" aria-selected={earn === 'ads'} class:on={earn === 'ads'} onclick={() => (app.view = { kind: 'ads' })}>Объявления<i class="new">NEW</i></button>
+      <button role="tab" aria-selected={earn === 'ads'} class:on={earn === 'ads'} onclick={() => (app.view = { kind: 'ads' })}>Объявления{#if isNew('ads')}<i class="new">NEW</i>{/if}</button>
     </div>
   {:else if kind === 'ai' && ai.ready}
     <div class="c-seg">

@@ -9,6 +9,7 @@
   import GamePins from './lib/components/game/GamePins.svelte';
   import BuyersView from './lib/components/BuyersView.svelte';
   import CalcView from './lib/components/CalcView.svelte';
+  import AdsView from './lib/components/AdsView.svelte';
   import CalcQuick from './lib/components/game/CalcQuick.svelte';
   import { CALC_W, PIN_W } from './lib/pins';
   import AiPanel from './lib/components/AiPanel.svelte';
@@ -80,6 +81,7 @@
     const earn: Kid[] = [];
     if (app.buyersEnabled) earn.push({ id: 'buyers', label: 'Скупщики', sub: 'Цены скупщиков за час', icon: 'chartline' });
     if (app.calcEnabled) earn.push({ id: 'calc', label: 'Учёт', sub: 'Деньги и склад', icon: 'calc' });
+    earn.push({ id: 'ads', label: 'Объявления', sub: 'Баннер для Discord', icon: 'megaphone' });
     out.push({ group: 'earn', label: 'Заработок', icon: 'coin', kids: earn });
     out.push({ group: 'guide', label: 'Гид', icon: 'compass', kids: [
       { id: SOON, label: 'Гайды', sub: 'С чего начать и что дальше', icon: 'route', soon: true },
@@ -99,12 +101,13 @@
     if (app.hasLaws) out.push({ id: 'laws', label: 'Законы', icon: 'scale' });
     out.push({ id: 'wiki', label: 'Вики', icon: 'book' });
     // «Заработок»: скупщики и калькулятор под одной кнопкой (пока калькулятор — только в режиме разработчика)
-    if (app.calcEnabled) {
+    {
       const kids: Kid[] = [];
       if (app.buyersEnabled) kids.push({ id: 'buyers', label: 'Скупщики', sub: 'Цены скупщиков за час', icon: 'chartline' });
-      kids.push({ id: 'calc', label: 'Учёт', sub: 'Деньги и склад', icon: 'calc' });
+      if (app.calcEnabled) kids.push({ id: 'calc', label: 'Учёт', sub: 'Деньги и склад', icon: 'calc' });
+      kids.push({ id: 'ads', label: 'Объявления', sub: 'Баннер для Discord', icon: 'megaphone' });
       out.push({ sep: true }, { group: 'earn', label: 'Заработок', icon: 'coin', kids });
-    } else if (app.buyersEnabled) out.push({ sep: true }, { id: 'buyers', label: 'Скупщики', icon: 'chartline' });
+    }
     if (app.aiEnabled) out.push({ sep: true }, { id: 'ai', label: 'ИИ-помощник', icon: 'chat', iconOnly: true });
     out.push({ sep: true });
     if (app.pinsEnabled) out.push({ id: 'pins', label: 'Мои окна поверх игры', icon: 'layers', badge: app.pins.length || undefined, iconOnly: true });
@@ -237,6 +240,9 @@
     {/if}
     {#if isOpen('calc') && app.calcEnabled}
       <GameWindow id="calc" title="Учёт" icon="calc"><CalcView /></GameWindow>
+    {/if}
+    {#if isOpen('ads')}
+      <GameWindow id="ads" title="Объявления" icon="megaphone"><AdsView /></GameWindow>
     {/if}
     {#if isOpen('ai')}
       <GameWindow id="ai" title="ИИ-помощник" icon="spark">

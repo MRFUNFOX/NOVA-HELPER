@@ -11,6 +11,8 @@
   import { toPng } from 'html-to-image';
   import { backend } from '../backend';
   import { CDN } from '../catalog.svelte';
+  import { markSeen } from '../newmark.svelte';
+  markSeen('ads');
 
   type Mode = 'sell' | 'buy' | 'rent' | 'swap';
   type Extra = 'mine' | 'yours' | 'none';

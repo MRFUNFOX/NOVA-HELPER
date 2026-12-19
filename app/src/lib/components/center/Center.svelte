@@ -29,11 +29,11 @@
       : v.kind === 'wiki' ? 'wiki' : 'home',
   );
   /** Последний открытый раздел «Заработка» — туда и возвращаемся */
-  let lastEarn: 'buyers' | 'calc' = 'buyers';
-  $effect(() => { if (v.kind === 'buyers' || v.kind === 'calc') lastEarn = v.kind; });
+  let lastEarn: 'buyers' | 'calc' | 'ads' = 'buyers';
+  $effect(() => { if (v.kind === 'buyers' || v.kind === 'calc' || v.kind === 'ads') lastEarn = v.kind; });
   function go(kind: Tab) {
     if (kind === 'rules' || kind === 'laws') { const s = kind === 'laws' ? 'laws' : 'project'; app.section = s; app.open(app.mainDocId(s)); return; }
-    if (kind === 'earn') { app.view = { kind: app.buyersEnabled && (lastEarn === 'buyers' || !app.calcEnabled) ? 'buyers' : 'calc' }; return; }
+    if (kind === 'earn') { app.view = { kind: lastEarn === 'ads' ? 'ads' : app.buyersEnabled && (lastEarn === 'buyers' || !app.calcEnabled) ? 'buyers' : 'calc' }; return; }
     app.view = { kind } as typeof app.view;
   }
   const tool = $derived(tab === 'rules' || tab === 'laws' || tab === 'earn' || tab === 'ai' || tab === 'wiki');
@@ -48,7 +48,7 @@
     { id: 'wiki' as ToolId, name: 'Вики', text: 'Гайды: работы, бизнес, транспорт', icon: 'book' as const },
     ...(app.buyersEnabled ? [{ id: 'buyers' as ToolId, name: 'Скупщики', text: 'Цены, цели и сигнал', icon: 'chartline' as const }] : []),
     ...(app.calcEnabled ? [{ id: 'calc' as ToolId, name: 'Учёт', text: 'Деньги и склад', icon: 'calc' as const }] : []),
-    { id: 'ads' as ToolId, name: 'Объявления', text: 'Баннер для Discord', icon: 'squares' as const },
+    { id: 'ads' as ToolId, name: 'Объявления', text: 'Баннер для Discord', icon: 'megaphone' as const },
     ...(app.aiEnabled ? [{ id: 'ai' as ToolId, name: 'ИИ-помощник', text: 'Вопрос своими словами', icon: 'spark' as const }] : []),
   ]);
   let ddOpen = $state(false);

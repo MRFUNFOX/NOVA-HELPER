@@ -19,6 +19,15 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.44',
+    test: true,
+    date: '2026-12-19',
+    items: [
+      'Тестовая версия: новый раздел «Объявления» в «Заработке» — баннер для Discord с вашими лотами (продам, куплю, сдам, обмен), выбор оформления, вертикальная и горизонтальная картинка.',
+      'Картинка сохраняется в «Загрузки» и сразу копируется — можно вставить в Discord. Есть и в меню в игре.',
+    ],
+  },
+  {
     version: '0.9.43',
     test: true,
     date: '2026-12-18',
