@@ -227,22 +227,28 @@
           </div>
           <div class="grid n{Math.min(cells.length, 4)}">
             {#each cells as c (c.id)}
-              <div class="bc m-{c.mode}" class:sw={c.mode === 'swap'} class:sel={sel === c.id}>
-                <span class="top"><span class="pill">{c.mode === 'swap' ? 'Обмен' : MODE[c.mode]}</span>{#if c.haggle && c.mode !== 'swap'}<span class="pill hg">Торг</span>{/if}</span>
-                {#if c.mode === 'swap'}
-                  <span class="swr">
-                    <span class="sv"><span class="im">{#if c.give[0]}<img src={c.give[0].img} alt="" />{/if}</span><b>{c.give.map((t) => t.n).join(', ') || 'Что отдаю'}</b></span>
-                    <span class="ar"><svg viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4" /></svg></span>
-                    <span class="sv"><span class="im">{#if c.want[0]}<img src={c.want[0].img} alt="" />{/if}</span><b>{c.want.map((t) => t.n).join(', ') || 'Что хочу'}</b></span>
-                  </span>
-                  {#if c.extra !== 'none' && c.extraSum}<span class="pr"><small>{c.extra === 'mine' ? 'Доплачу' : 'Ваша доплата'}</small>{money(c.extraSum)}</span>{/if}
-                {:else}
-                  <span class="im">{#if c.item}<img src={c.item.img} alt="" />{/if}</span>
-                  <b class="nm">{c.item?.n ?? 'Название'}</b>
-                  {#if isCar(c) && tuned(c)}
-                    <span class="tn">{#if c.ft}<em class="ft">F/T</em>{:else}{#each PARTS.filter((p) => c.parts[p.k] > 0) as p (p.k)}<em title={p.n}><svg viewBox="0 0 24 24"><path d={ICON[p.k]} /></svg>{c.parts[p.k]}</em>{/each}{/if}{#if c.radar}<em title="Антирадар"><svg viewBox="0 0 24 24"><path d={ICON.radar} /></svg>✓</em>{/if}</span>
+              <div class="bc m-{c.mode}" class:sel={sel === c.id}>
+                {#if c.haggle && c.mode !== 'swap'}<span class="hg">Торг</span>{/if}
+                <span class="mid">
+                  {#if c.mode !== 'swap' && isCar(c) && tuned(c)}
+                    <span class="tn">{#if c.ft}<em class="ft">F/T</em>{:else}{#each PARTS.filter((p) => c.parts[p.k] > 0) as p (p.k)}<em title={p.n}><svg viewBox="0 0 24 24"><path d={ICON[p.k]} /></svg>{c.parts[p.k]}</em>{/each}{/if}{#if c.radar}<em title="Антирадар"><svg viewBox="0 0 24 24"><path d={ICON.radar} /></svg><svg class="ok" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10" /></svg></em>{/if}</span>
                   {/if}
-                  {#if c.price}<span class="pr"><small>{c.mode === 'buy' ? 'Бюджет' : c.mode === 'rent' ? 'В сутки' : 'Цена'}</small>{money(c.price)}</span>{/if}
+                  <span class="im">
+                    <span class="wmode">{c.mode === 'swap' ? 'Обмен' : MODE[c.mode]}</span>
+                    {#if c.mode === 'swap'}
+                      <span class="swr">
+                        <span class="sv">{#if c.give[0]}<img src={c.give[0].img} alt="" />{/if}</span>
+                        <span class="ar"><svg viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4" /></svg></span>
+                        <span class="sv">{#if c.want[0]}<img src={c.want[0].img} alt="" />{/if}</span>
+                      </span>
+                    {:else if c.item}<img src={c.item.img} alt="" />{/if}
+                  </span>
+                </span>
+                <b class="nm">{#if c.mode === 'swap'}{c.give.map((t) => t.n).join(', ') || 'Что отдаю'} → {c.want.map((t) => t.n).join(', ') || 'что хочу'}{:else}{c.item?.n ?? 'Название'}{/if}</b>
+                {#if c.mode === 'swap'}
+                  <span class="pr"><small>{c.extra === 'mine' ? 'Доплачу' : c.extra === 'yours' ? 'Ваша доплата' : 'Без доплаты'}</small>{#if c.extra !== 'none' && c.extraSum}{money(c.extraSum)}{/if}</span>
+                {:else}
+                  <span class="pr"><small>{c.mode === 'buy' ? 'Бюджет' : c.mode === 'rent' ? 'В сутки' : 'Цена'}</small>{c.price ? money(c.price) : 'Договорная'}</span>
                 {/if}
               </div>
             {/each}
@@ -437,27 +443,29 @@
   .grid { display: grid; gap: 10px; margin-top: 18px; }
   .grid.n1 { grid-template-columns: minmax(0, 1fr); } .grid.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .grid.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .bc { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; border-radius: 18px; background: #1a1a1d; min-height: 230px; }
+  .bc { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; border-radius: 18px; background: #1a1a1d; min-height: 250px; }
   .bc::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url('../../assets/wiki-tri.svg') right top / 22px 19px repeat; opacity: 0.05; mask-image: linear-gradient(225deg, #000 0%, transparent 45%); }
   .bc.sel { box-shadow: inset 0 0 0 1.5px rgb(255 195 0 / 0.55); }
-  .top { display: flex; gap: 6px; }
-  .pill { padding: 4px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 700; background: color-mix(in srgb, var(--a) 16%, transparent); color: var(--a); }
-  .m-buy .pill:first-child { background: rgb(92 180 255 / 0.15); color: #6cbcff; }
-  .m-rent .pill:first-child { background: rgb(46 229 157 / 0.14); color: #2ee59d; }
-  .m-swap .pill:first-child { background: rgb(196 160 255 / 0.15); color: #c9a6ff; }
-  .pill.hg { background: rgb(255 255 255 / 0.07); color: #cfcfd3; }
-  .im { flex: 1; display: grid; place-items: center; min-height: 96px; margin: 2px 0; border-radius: 12px; background: radial-gradient(60% 60% at 50% 55%, rgb(255 255 255 / 0.05), transparent 70%); }
-  .im img { max-width: 92%; max-height: 110px; object-fit: contain; filter: drop-shadow(0 10px 14px rgb(0 0 0 / 0.5)); }
-  .grid.n1 .im img, .grid.n2 .im img { max-height: 150px; }
-  .nm { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 15px; line-height: 1.2; }
-  .tn { display: flex; flex-wrap: wrap; gap: 4px; }
-  .tn { gap: 5px; }
-  .tn em { font-style: normal; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 6px; border-radius: 8px; background: #121214; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--a) 35%, transparent); font-family: 'Montserrat W', sans-serif; font-size: 14px; font-weight: 800; color: var(--a); }
-  .tn em svg { width: 18px; height: 18px; fill: #f2f1ee; stroke: none; fill-rule: evenodd; }
-  .tn em.ft { background: var(--a); color: #111; font-weight: 800; }
-  .pr { display: flex; flex-direction: column; margin-top: auto; padding-top: 6px; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 20px; line-height: 1.1; color: var(--a); }
-  .m-buy .pr { color: #6cbcff; }
-  .pr small { font-family: 'Geologica', sans-serif; font-size: 10.5px; font-weight: 500; color: #8e8d93; }
+  .bc { --m: var(--a); } .bc.m-buy { --m: #5cb4ff; } .bc.m-rent { --m: #2ee59d; } .bc.m-swap { --m: #c4a0ff; }
+  .hg { position: absolute; top: 12px; right: 12px; z-index: 3; padding: 4px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 700; background: rgb(46 229 157 / 0.14); color: #2ee59d; }
+  .mid { flex: 1; display: flex; align-items: stretch; gap: 6px; padding: 12px 12px 0; min-height: 150px; }
+  .tn { display: flex; flex-direction: column; justify-content: center; gap: 4px; position: relative; z-index: 2; }
+  .tn em { font-style: normal; display: flex; align-items: center; gap: 5px; padding: 3px 6px; border-radius: 8px; background: rgb(0 0 0 / 0.35); font-family: 'Montserrat W', sans-serif; font-size: 14px; font-weight: 800; color: var(--a); line-height: 1; }
+  .tn em svg { width: 17px; height: 17px; fill: #f2f1ee; stroke: none; fill-rule: evenodd; }
+  .tn em svg.ok { width: 14px; height: 14px; fill: none; stroke: var(--a); stroke-width: 3.5; }
+  .tn em.ft { justify-content: center; background: var(--a); color: #111; padding: 6px 8px; }
+  .im { position: relative; flex: 1; display: grid; place-items: center; min-width: 0; container-type: inline-size; }
+  .wmode { position: absolute; inset: 0; display: grid; place-items: center; z-index: 0; font-family: 'NovaWord', 'Montserrat W', sans-serif; font-style: italic; font-weight: 900; font-size: 19cqw; line-height: 1; text-transform: uppercase; letter-spacing: -0.01em; color: var(--m); opacity: 0.2; white-space: nowrap; pointer-events: none; }
+  .im > img { position: relative; z-index: 1; max-width: 100%; max-height: 120px; object-fit: contain; filter: drop-shadow(0 12px 14px rgb(0 0 0 / 0.55)); }
+  .grid.n1 .im > img, .grid.n2 .im > img { max-height: 170px; }
+  .nm { padding: 10px 14px 0; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 15px; line-height: 1.2; }
+  .pr { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 12px; padding: 10px 14px; background: color-mix(in srgb, var(--m) 14%, transparent); font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 20px; line-height: 1.1; color: var(--m); }
+  .pr small { font-family: 'Geologica', sans-serif; font-size: 11.5px; font-weight: 500; color: #a9a8ad; }
+  .swr { position: relative; z-index: 1; width: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px; }
+  .sv { display: grid; place-items: center; }
+  .sv img { max-width: 100%; max-height: 80px; object-fit: contain; filter: drop-shadow(0 10px 12px rgb(0 0 0 / 0.5)); }
+  .ar { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--a); color: #111; }
+  .ar svg { width: 16px; height: 16px; stroke-width: 2.5; }
   .bf { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 12px; border-radius: 16px; background: #18181b; }
   .cl2 { padding: 0 6px; font-size: 12px; font-weight: 600; color: #8e8d93; }
   .cc { display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 8px; border-radius: 12px; background: #222226; }
@@ -465,13 +473,10 @@
   .cc > span { display: flex; flex-direction: column; font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 16px; line-height: 1.15; }
   .cc small { font-family: 'Geologica', sans-serif; font-size: 10.5px; font-weight: 500; color: #8e8d93; }
   .swr { flex: 1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px; }
-  .swr .im { min-height: 70px; }
-  .swr .im img { max-height: 64px; }
   .sv { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; min-width: 0; }
-  .sv .im { width: 100%; }
-  .sv b { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 12.5px; line-height: 1.2; }
   .ar { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--a) 16%, transparent); color: var(--a); }
   .ar svg { width: 18px; height: 18px; }
+
 
   @media (max-width: 1100px) { .body { grid-template-columns: 1fr; } .view { position: static; } .steps .st { font-size: 13px; } }
   @media (prefers-reduced-motion: reduce) { .ads * { transition: none !important; } }
