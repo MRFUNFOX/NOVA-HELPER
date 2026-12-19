@@ -37,7 +37,6 @@
   const MODE: Record<Mode, string> = { sell: 'Продам', buy: 'Куплю', rent: 'Сдам', swap: 'Обмен' };
   const MODE_LINE: Record<Mode, string> = { sell: 'Продам', buy: 'Куплю', rent: 'Сдам в аренду', swap: 'Обменяю' };
   const SERVERS = ['Horizon', 'Mirage', 'New Era'];
-  const ACCENTS = ['#ffc300', '#ff4d5e', '#2ee59d', '#3ea6ff', '#b07cff'];
 
   const noParts = (): Record<PartKey, number> => ({ engine: 0, brakes: 0, susp: 0, trans: 0, tires: 0 });
   const blank = (id: number): Cell => ({ id, mode: 'sell', price: 0, haggle: false, item: null, ft: false, parts: noParts(), radar: false, give: [], want: [], extra: 'none', extraSum: 0 });
@@ -46,27 +45,45 @@
     { ...blank(1), price: 6500000, haggle: true, parts: { engine: 4, brakes: 3, susp: 2, trans: 3, tires: 1 }, radar: true },
     { ...blank(2), mode: 'buy', price: 150000 },
   ]);
-  let accent = $state(ACCENTS[0]);
+  let accent = $state<string>('#ffc300');
   let server = $state('Horizon');
   let nick = $state('Alastor Warren');
   let phone = $state('333-00-33');
   let discord = $state('');
   let show = $state({ nick: true, phone: true, discord: false });
   let size = $state<'1080' | '1440' | '4k'>('1080');
-  // Узоры фона карточек: белый рисунок, прозрачность задаёт CSS
-  const svg = (w: number, h: number, body: string) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'>${body}</svg>`)}")`;
-  const PATTERNS = [
-    { id: 'tri', n: 'Треугольники', bg: `url(${triUrl})`, sz: '22px 19px', op: 0.06 },
-    { id: 'hex', n: 'Соты', bg: svg(28, 48, "<path d='M14 0l14 8v16L14 32 0 24V8zM14 32v16' fill='none' stroke='#fff' stroke-width='1.4'/>"), sz: '28px 48px', op: 0.07 },
-    { id: 'diag', n: 'Полосы', bg: svg(14, 14, "<path d='M-2 16L16 -2M-2 2L2 -2M12 16l4-4' stroke='#fff' stroke-width='2.2'/>"), sz: '14px 14px', op: 0.05 },
-    { id: 'dots', n: 'Точки', bg: svg(14, 14, "<circle cx='7' cy='7' r='1.7' fill='#fff'/>"), sz: '14px 14px', op: 0.1 },
-    { id: 'carbon', n: 'Карбон', bg: svg(12, 12, "<rect width='6' height='6' fill='#fff' opacity='.7'/><rect x='6' y='6' width='6' height='6' fill='#fff' opacity='.7'/><rect x='6' width='6' height='6' fill='#fff' opacity='.25'/><rect y='6' width='6' height='6' fill='#fff' opacity='.25'/>"), sz: '8px 8px', op: 0.06 },
-    { id: 'none', n: 'Без узора', bg: 'none', sz: 'auto', op: 0 },
+  // Оформление: рисунок в карточках (маска + свой цвет), фактура фона баннера, цвет надписей
+  const svg = (w: number, h: number, body: string) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'>${body}</svg>`)}")`;
+  const SW = ['#ffc300', '#ff8a3d', '#ff4d5e', '#2ee59d', '#3ea6ff', '#b07cff', '#e8e8ec'];
+  const MOTIFS = [
+    { id: 'tri', n: 'Треугольники' },
+    { id: 'waves', n: 'Волны' },
+    { id: 'rings', n: 'Кольца' },
+    { id: 'bands', n: 'Полосы' },
+    { id: 'glow', n: 'Свет' },
+    { id: 'none', n: 'Без рисунка' },
   ] as const;
-  let pattern = $state<(typeof PATTERNS)[number]['id']>('tri');
-  const pat = $derived(PATTERNS.find((x) => x.id === pattern)!);
-  // Раскраска карточек: по типу лота или одним цветом акцента
-  let tint = $state<'mode' | 'one' | 'plain'>('mode');
+  const MASK: Record<string, string> = {
+    tri: `url(${triUrl})`,
+    waves: svg(400, 300, [150, 172, 194, 216, 238, 260].map((y, i) => `<path d='M-10 ${y} C 90 ${y - 50 - i * 6}, 180 ${y + 40}, 280 ${y - 10} S 380 ${y - 40}, 420 ${y - 20}' fill='none' stroke='#000' stroke-width='${7 - i}'/>`).join('')),
+    rings: svg(400, 300, [60, 110, 160, 210, 260, 310].map((r, i) => `<circle cx='0' cy='300' r='${r}' fill='none' stroke='#000' stroke-width='${10 - i * 1.4}'/>`).join('')),
+    bands: svg(400, 300, "<path d='M250 -20l60 0-180 340-60 0zM330 -20l26 0-180 340-26 0zM380 -20l12 0-180 340-12 0z' fill='#000'/>"),
+  };
+  const TEXTURES = [
+    { id: 'tri', n: 'Треугольники', bg: `url(${triUrl})`, sz: '34px 30px', op: 0.08 },
+    { id: 'hex', n: 'Соты', bg: svg(28, 48, "<path d='M14 0l14 8v16L14 32 0 24V8zM14 32v16' fill='none' stroke='#fff' stroke-width='1.2'/>"), sz: '28px 48px', op: 0.06 },
+    { id: 'carbon', n: 'Карбон', bg: svg(12, 12, "<rect width='6' height='6' fill='#fff'/><rect x='6' y='6' width='6' height='6' fill='#fff'/>"), sz: '8px 8px', op: 0.035 },
+    { id: 'dots', n: 'Точки', bg: svg(16, 16, "<circle cx='8' cy='8' r='1.5' fill='#fff'/>"), sz: '16px 16px', op: 0.09 },
+    { id: 'diag', n: 'Диагональ', bg: svg(14, 14, "<path d='M-2 16L16 -2M-2 2L2 -2M12 16l4-4' stroke='#fff' stroke-width='1.6'/>"), sz: '14px 14px', op: 0.045 },
+    { id: 'plain', n: 'Ровный', bg: 'none', sz: 'auto', op: 0 },
+  ] as const;
+  let motif = $state<(typeof MOTIFS)[number]['id']>('tri');
+  let motifColor = $state('#ffc300');
+  let texture = $state<(typeof TEXTURES)[number]['id']>('tri');
+  let backColor = $state('#ffc300');
+  const tex = $derived(TEXTURES.find((x) => x.id === texture)!);
+  // Надписи: по типу лота (продам жёлтым, куплю голубым…) или одним цветом акцента
+  let tint = $state<'mode' | 'one'>('mode');
   let sel = $state<number | null>(null);
   let step = $state(0);
   let seen = $state(0); // до какого шага уже дошли
@@ -210,12 +227,20 @@
         {:else if step === 2}
           <h2>Как выглядит</h2>
           <p class="hint">Выбери оформление под себя. Баннер справа меняется сразу.</p>
-          <span class="cl">Цвет акцента</span>
-          <div class="accs" role="radiogroup" aria-label="Цвет акцента">{#each ACCENTS as a (a)}<button role="radio" aria-checked={accent === a} class:on={accent === a} style="--c: {a}" aria-label="Цвет {a}" onclick={() => (accent = a)}><i></i></button>{/each}</div>
-          <span class="cl">Узор на карточках</span>
-          <div class="pats" role="radiogroup" aria-label="Узор на карточках">{#each PATTERNS as x (x.id)}<button role="radio" aria-checked={pattern === x.id} class:on={pattern === x.id} onclick={() => (pattern = x.id)}><i><span style="background-image: {x.bg}; background-size: {x.sz}"></span></i><small>{x.n}</small></button>{/each}</div>
-          <span class="cl">Цвет карточек</span>
-          <div class="seg3" role="radiogroup" aria-label="Цвет карточек">{#each [['mode', 'По типу лота', 'Продам жёлтым, куплю голубым…'], ['one', 'Одним цветом', 'Всё в цвете акцента'], ['plain', 'Спокойно', 'Белые надписи, цвет только у цены']] as const as [k, n, d] (k)}<button role="radio" aria-checked={tint === k} class:on={tint === k} onclick={() => (tint = k)}><b>{n}</b><small>{d}</small></button>{/each}</div>
+          <div class="dz">
+            <div class="dh"><b>Рисунок в карточках</b><span class="sws">{#each SW as c (c)}<button class:on={motifColor === c} style="--c: {c}" aria-label="Цвет {c}" onclick={() => (motifColor = c)}></button>{/each}<label class="own" class:on={!SW.includes(motifColor)} title="Свой цвет"><input type="color" bind:value={motifColor} /></label></span></div>
+            <div class="tiles" role="radiogroup" aria-label="Рисунок в карточках">{#each MOTIFS as x (x.id)}<button role="radio" aria-checked={motif === x.id} class:on={motif === x.id} onclick={() => (motif = x.id)}><i style="--cc: {motifColor}"><span class="mot mo-{x.id}" style="--mask: {MASK[x.id] ?? 'none'}"></span></i><small>{x.n}</small></button>{/each}</div>
+          </div>
+          <div class="dz">
+            <div class="dh"><b>Фон баннера</b><span class="sws">{#each SW as c (c)}<button class:on={backColor === c} style="--c: {c}" aria-label="Цвет {c}" onclick={() => (backColor = c)}></button>{/each}<label class="own" class:on={!SW.includes(backColor)} title="Свой цвет"><input type="color" bind:value={backColor} /></label></span></div>
+            <div class="tiles" role="radiogroup" aria-label="Фон баннера">{#each TEXTURES as x (x.id)}<button role="radio" aria-checked={texture === x.id} class:on={texture === x.id} onclick={() => (texture = x.id)}><i class="tx" style="--bc: {backColor}; --tex: {x.bg}; --ts: {x.sz}; --to: {Math.min(x.op * 3, 0.3)}"></i><small>{x.n}</small></button>{/each}</div>
+          </div>
+          <div class="dz">
+            <div class="dh"><b>Цвет надписей</b></div>
+            <div class="seg2" role="radiogroup" aria-label="Цвет надписей">{#each [['mode', 'По типу лота'], ['one', 'Один цвет']] as const as [k, n] (k)}<button role="radio" aria-checked={tint === k} class:on={tint === k} onclick={() => (tint = k)}>{n}</button>{/each}</div>
+            {#if tint === 'mode'}<p class="hint sm"><i style="color:#ffc300">Продам</i> · <i style="color:#5cb4ff">Куплю</i> · <i style="color:#2ee59d">Сдам</i> · <i style="color:#c4a0ff">Обмен</i></p>
+            {:else}<span class="sws">{#each SW as c (c)}<button class:on={accent === c} style="--c: {c}" aria-label="Цвет {c}" onclick={() => (accent = c)}></button>{/each}<label class="own" class:on={!SW.includes(accent)} title="Свой цвет"><input type="color" bind:value={accent} /></label></span>{/if}
+          </div>
           <span class="cl">Размер картинки</span>
           <div class="sizes" role="radiogroup" aria-label="Размер картинки">{#each [['1080', '1080p', 'Хватит для Discord'], ['1440', '1440p', 'Чётче на больших экранах'], ['4k', '4K', 'Максимум, файл тяжелее']] as const as [k, n, d] (k)}<button role="radio" aria-checked={size === k} class:on={size === k} onclick={() => (size = k)}><b>{n}</b><small>{d}</small></button>{/each}</div>
         {/if}
@@ -239,7 +264,7 @@
         </div>
       {/if}
       <div class="stage">
-        <div class="banner t-{tint}" style="--a: {accent}; --pat: {pat.bg}; --ps: {pat.sz}; --po: {pat.op}">
+        <div class="banner t-{tint}" style="--a: {tint === 'one' ? accent : '#ffc300'}; --bc: {backColor}; --tex: {tex.bg}; --ts: {tex.sz}; --to: {tex.op}; --cc: {motifColor}; --mask: {MASK[motif] ?? 'none'}">
           <div class="bh">
             <span class="who"><small>Продавец</small><b>{show.nick && nick ? nick : 'Объявление'}</b></span>
             {#if (show.phone && phone) || (show.discord && discord)}<span class="sep"></span>
@@ -249,6 +274,7 @@
           <div class="grid n{Math.min(cells.length, 4)}">
             {#each cells as c (c.id)}
               <div class="bc m-{c.mode}" class:car={isCar(c) || c.mode === 'swap'} class:sel={sel === c.id}>
+                <span class="mot mo-{motif}"></span>
                 <span class="hd"><b class="mode">{c.mode === 'swap' ? 'Обмен' : MODE[c.mode]}</b>{#if c.haggle && c.mode !== 'swap'}<span class="hg">Торг</span>{/if}</span>
                 <span class="mid">
                   {#if c.mode !== 'swap' && isCar(c) && tuned(c)}
@@ -408,20 +434,25 @@
   .tune .tr { display: flex; gap: 6px; margin-bottom: 10px; }
   .tune .pe { padding: 4px 0; }
   .tune .pe:last-child { padding-bottom: 14px; }
-  .accs { display: flex; gap: 10px; }
-  .accs button { all: unset; cursor: pointer; width: 48px; height: 48px; border-radius: 14px; background: var(--s2); display: grid; place-items: center; transition: box-shadow 0.15s; }
-  .accs i { width: 24px; height: 24px; border-radius: 50%; background: var(--c); }
-  .accs button.on { box-shadow: inset 0 0 0 2px var(--c); }
-  .pats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .pats button { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 14px; background: var(--s2); transition: box-shadow 0.15s; }
-  .pats i { position: relative; height: 44px; border-radius: 9px; background-color: #1a1a1d; overflow: hidden; }
-  .pats i span { position: absolute; inset: 0; background-repeat: repeat; opacity: 0.3; }
-  .pats small { font-size: 12.5px; text-align: center; color: var(--mut); }
-  .pats button.on { box-shadow: inset 0 0 0 2px var(--y); } .pats button.on small { color: #f2f1ee; }
-  .seg3 { display: flex; flex-direction: column; gap: 6px; }
-  .seg3 button { all: unset; cursor: pointer; display: flex; align-items: baseline; gap: 12px; padding: 11px 14px; border-radius: 14px; background: var(--s2); transition: box-shadow 0.15s; }
-  .seg3 b { font-weight: 700; font-size: 14px; min-width: 118px; } .seg3 small { font-size: 12.5px; color: var(--mut); }
-  .seg3 button.on { box-shadow: inset 0 0 0 2px var(--y); }
+  .dz { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; background: var(--s2); }
+  .dh { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .dh b { font-size: 14px; font-weight: 700; margin-right: auto; }
+  .sws { display: flex; align-items: center; gap: 6px; }
+  .sws button, .own { all: unset; cursor: pointer; width: 20px; height: 20px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--s2); transition: box-shadow 0.15s; }
+  .sws button.on, .own.on { box-shadow: 0 0 0 2px var(--s2), 0 0 0 4px #f2f1ee; }
+  .own { position: relative; background: conic-gradient(#ff4d5e, #ffc300, #2ee59d, #3ea6ff, #b07cff, #ff4d5e); }
+  .own input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .tiles button { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 5px; padding: 5px; border-radius: 12px; background: #1d1d21; transition: box-shadow 0.15s; }
+  .tiles i { position: relative; isolation: isolate; height: 46px; border-radius: 8px; overflow: hidden; background: #1a1a1d; }
+  .tiles i.tx { background: color-mix(in srgb, var(--bc) 7%, #0f0f11); }
+  .tiles i.tx::before { content: ''; position: absolute; inset: 0; background: var(--tex) center / var(--ts) repeat; opacity: var(--to); }
+  .tiles .mot { opacity: 0.45; } .tiles .mot.mo-tri { opacity: 0.5; } .tiles .mot.mo-glow { opacity: 1; }
+  .tiles small { font-size: 12px; text-align: center; color: var(--mut); }
+  .tiles button.on { box-shadow: inset 0 0 0 2px var(--y); } .tiles button.on small { color: #f2f1ee; }
+  .seg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .seg2 button { all: unset; cursor: pointer; text-align: center; padding: 9px; border-radius: 10px; background: #1d1d21; font-size: 13px; font-weight: 600; transition: box-shadow 0.15s; }
+  .seg2 button.on { box-shadow: inset 0 0 0 2px var(--y); }
+  .hint.sm { margin: 0; font-size: 12.5px; } .hint.sm i { font-style: normal; font-weight: 700; }
   .sizes { display: flex; flex-direction: column; gap: 6px; }
   .sizes button { all: unset; cursor: pointer; display: flex; align-items: baseline; gap: 12px; padding: 13px 14px; border-radius: 14px; background: var(--s2); transition: box-shadow 0.15s; }
   .sizes b { font-family: 'Montserrat W', sans-serif; font-weight: 800; font-size: 16px; min-width: 56px; }
@@ -452,7 +483,8 @@
 
   /* ── Баннер: каталог как на вики NOVA — тёмные карточки, жёлтый, узор треугольников из угла ── */
   .banner { --a: #ffc300; position: relative; isolation: isolate; overflow: hidden; border-radius: 22px; padding: 22px; color: #f2f1ee; background: #101012; font-family: 'Geologica', sans-serif; }
-  .banner::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url('../../assets/wiki-tri.svg') right top / 34px 30px repeat; opacity: 0.08; mask-image: linear-gradient(225deg, #000 0%, rgb(0 0 0 / 0.5) 20%, transparent 50%); }
+  .banner { background: color-mix(in srgb, var(--bc) 5%, #0f0f11); }
+  .banner::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--tex) right top / var(--ts) repeat; opacity: var(--to); }
   .bh { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px 14px 12px 18px; border-radius: 18px; background: #18181b; }
   .sep { width: 1px; align-self: stretch; margin: 4px 6px; background: #2c2c31; }
   .who { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -466,10 +498,18 @@
   .grid.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid.n2 .bc.car { grid-column: auto; }
   .grid.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .grid.n3 .bc.car { grid-column: auto; }
   .bc { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; border-radius: 18px; background: #1a1a1d; }
-  .bc::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--pat) right top / var(--ps) repeat; opacity: var(--po); mask-image: linear-gradient(225deg, #000 0%, rgb(0 0 0 / 0.4) 35%, transparent 70%); }
+  .mot { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--cc); opacity: 0.22; -webkit-mask: var(--mask) center / cover no-repeat; mask: var(--mask) center / cover no-repeat; }
+  .mot.mo-tri { opacity: 0.12; -webkit-mask: none; mask: none; background: none; }
+  .mot.mo-tri::before { content: ''; position: absolute; inset: 0; background: var(--cc); -webkit-mask: var(--mask) right top / 22px 19px repeat; mask: var(--mask) right top / 22px 19px repeat; }
+  .mot.mo-tri { -webkit-mask: linear-gradient(225deg, #000, transparent 60%); mask: linear-gradient(225deg, #000, transparent 60%); }
+  .mot.mo-waves { opacity: 0.13; -webkit-mask-position: center bottom; mask-position: center bottom; }
+  .mot.mo-rings { opacity: 0.14; -webkit-mask-position: left bottom; mask-position: left bottom; }
+  .mot.mo-bands { opacity: 0.1; -webkit-mask-position: right center; mask-position: right center; }
+  .mot.mo-glow { -webkit-mask: none; mask: none; opacity: 1; background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--cc) 26%, transparent), transparent 60%); }
+  .mot.mo-none { display: none; }
   .bc.sel { box-shadow: inset 0 0 0 1.5px rgb(255 195 0 / 0.55); }
   .bc { --m: var(--a); } .t-mode .bc.m-buy { --m: #5cb4ff; } .t-mode .bc.m-rent { --m: #2ee59d; } .t-mode .bc.m-swap { --m: #c4a0ff; }
-  .t-plain .mode { color: #f2f1ee; }
+  
   .hd { display: flex; align-items: center; gap: 8px; padding: 14px 14px 0; }
   .mode { font-family: 'NovaWord', 'Montserrat W', sans-serif; font-style: italic; font-weight: 900; font-size: 22px; line-height: 1; text-transform: uppercase; color: var(--m); }
   .hg { margin-left: auto; padding: 4px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 700; background: rgb(46 229 157 / 0.14); color: #2ee59d; }
