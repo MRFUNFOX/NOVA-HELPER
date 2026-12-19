@@ -8,7 +8,8 @@
   import Logo from './Logo.svelte';
   import triUrl from '../../assets/wiki-tri.svg';
   import { tick, untrack } from 'svelte';
-  import { toPng } from 'html-to-image';
+  import { toPng, toSvg } from 'html-to-image';
+  import { APP_CHANGELOG } from '../changelog';
   import { backend } from '../backend';
   import { CDN } from '../catalog.svelte';
   import { markSeen } from '../newmark.svelte';
@@ -209,6 +210,15 @@
   let outFile = $state<{ path: string; copied: boolean } | null>(null);
   let saveErr = $state('');
   const dataUrls = new Map<string, string>();
+  // Журнал сохранения: что делали и что сломалось — кнопкой копируется для автора
+  let logLines: string[] = [];
+  let logCopied = $state(false);
+  const t0 = { v: 0 };
+  const kb = (n: number) => `${Math.round(n / 1024)} КБ`;
+  function log(m: string) { logLines.push(`${String(Math.round(performance.now() - t0.v)).padStart(6)} мс  ${m}`); }
+  async function copyLog() {
+    try { await navigator.clipboard.writeText(logLines.join('\n')); logCopied = true; setTimeout(() => (logCopied = false), 1500); } catch { /* буфер недоступен */ }
+  }
   // Картинку с CDN уменьшаем до нужного размера и пережимаем в WebP — так снимок баннера весит в разы меньше
   async function shrink(d: string, maxW: number): Promise<string> {
     const im = new Image();
@@ -229,7 +239,12 @@
       const need = Math.ceil(im.getBoundingClientRect().width * k);
       const key = `${src}|${need}`;
       let d = dataUrls.get(key);
-      if (!d) { d = await shrink(await backend.adsImage(src), need); dataUrls.set(key, d); }
+      if (!d) {
+        const raw = await backend.adsImage(src).catch((e) => { log(`картинка ${src.slice(CDN.length)}: не скачалась — ${why(e)}`); throw e; });
+        d = await shrink(raw, need);
+        log(`картинка ${src.slice(CDN.length)}: ${raw.slice(5, raw.indexOf(';'))} ${kb(raw.length)} → ${kb(d.length)} (ширина ${need})`);
+        dataUrls.set(key, d);
+      }
       im.dataset.src = src;
       im.src = d;
       await im.decode().catch(() => {});
@@ -256,10 +271,30 @@
     }
     return e instanceof Error ? e.message : String(e);
   }
+  // После сбоя: снимок как SVG — сколько весит и открывается ли он вообще; затем проба в маленьком размере
+  async function diagnose(node: HTMLElement) {
+    try {
+      const svg = await toSvg(node, { cacheBust: false });
+      log(`SVG-снимок: ${kb(svg.length)}`);
+      const ok = await new Promise<string>((res) => { const im = new Image(); im.onload = () => res(`открывается (${im.naturalWidth}×${im.naturalHeight})`); im.onerror = (ev) => res(`НЕ открывается: ${why(ev)}`); im.src = svg; });
+      log(`SVG-снимок ${ok}`);
+    } catch (e) { log(`SVG-снимок не собрался: ${why(e)}`); }
+    try {
+      const small = await toPng(node, { pixelRatio: 1, cacheBust: false, skipAutoScale: true });
+      log(`проба 1:1 — получилось, ${kb(small.length)}`);
+    } catch (e) { log(`проба 1:1 — тоже не вышло: ${why(e)}`); }
+    try {
+      const bare = await toPng(node, { pixelRatio: 1, cacheBust: false, skipAutoScale: true, skipFonts: true, filter: (n) => !(n instanceof HTMLImageElement) });
+      log(`проба без шрифтов и картинок — получилось, ${kb(bare.length)}`);
+    } catch (e) { log(`проба без шрифтов и картинок — тоже не вышло: ${why(e)}`); }
+  }
   let stage = '';
   async function saveImage() {
     if (!bannerEl || saving) return;
     saving = true; saveErr = ''; outFile = null; sel = null;
+    logLines = []; t0.v = performance.now();
+    log(`NOVA HELPER ${APP_CHANGELOG[0]?.version ?? '?'} · ${navigator.userAgent}`);
+    log(`формат ${orient === 'h' ? 'горизонтальный' : 'вертикальный'}, размер ${size}, лотов ${cells.length}, рисунок ${motif}, фон ${texture}`);
     try {
       capturing = true;
       await tick();
@@ -268,13 +303,22 @@
       await inlineImages(bannerEl, k);
       await document.fonts.ready;
       const w = Math.round(BW * k), h = Math.round(bannerEl.offsetHeight * k);
+      log(`шрифты: ${document.fonts.status}, холст ${w}×${h}, баннер ${BW}×${bannerEl.offsetHeight}`);
       stage = 'сборка картинки';
       let png: string;
-      png = await toPng(bannerEl, { pixelRatio: 1, canvasWidth: w, canvasHeight: h, cacheBust: false, skipAutoScale: true });
+      try {
+        png = await toPng(bannerEl, { pixelRatio: 1, canvasWidth: w, canvasHeight: h, cacheBust: false, skipAutoScale: true });
+        log(`PNG собран: ${kb(png.length)}`);
+      } catch (e1) {
+        log(`toPng не смог: ${why(e1)}`);
+        await diagnose(bannerEl);
+        throw e1;
+      }
       capturing = false;
       stage = 'запись в «Загрузки»';
       const name = `NOVA объявление ${profiles.find((p) => p.id === active)?.name ?? ''}`.trim();
       const path = await backend.adsSave(name, png);
+      log(`записан: ${path}`);
       let copiedImg = false;
       try {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': dataToBlob(png) })]);
@@ -283,6 +327,7 @@
       outFile = { path, copied: copiedImg };
     } catch (e) {
       saveErr = `Не получилось сохранить картинку (${stage}): ${why(e)}`;
+      log(`ОШИБКА на шаге «${stage}»: ${why(e)}${e instanceof Error && e.stack ? `\n${e.stack}` : ''}`);
     } finally {
       capturing = false; saving = false;
     }
@@ -405,11 +450,11 @@
           <p class="hint">Выбери оформление под себя. Баннер справа меняется сразу.</p>
           <div class="dz">
             <div class="dh"><b>Рисунок в карточках</b><span class="sws">{#each SW as c (c)}<button class:on={motifColor === c} style="--c: {c}" aria-label="Цвет {c}" onclick={() => (motifColor = c)}></button>{/each}<label class="own" class:on={!SW.includes(motifColor)} title="Свой цвет"><input type="color" bind:value={motifColor} /></label></span></div>
-            <div class="tiles" role="radiogroup" aria-label="Рисунок в карточках">{#each MOTIFS as x (x.id)}<button role="radio" aria-checked={motif === x.id} class:on={motif === x.id} onclick={() => (motif = x.id)}><i style="--cc: {motifColor}; --mask: {MASK[x.id] ?? 'none'}; --at: {x.at}">{#if x.id !== 'none'}<span class="mot mo-{x.id}"></span>{/if}</i><small>{x.n}</small></button>{/each}</div>
+            <div class="tiles" role="radiogroup" aria-label="Рисунок в карточках">{#each MOTIFS as x (x.id)}<button role="radio" aria-checked={motif === x.id} class:on={motif === x.id} onclick={() => (motif = x.id)}><i style="--cc: {motifColor}; --at: {x.at}">{#if x.id !== 'none'}<span class="mot mo-{x.id}" style="mask-image: {MASK[x.id] ?? 'none'}"></span>{/if}</i><small>{x.n}</small></button>{/each}</div>
           </div>
           <div class="dz">
             <div class="dh"><b>Фон баннера</b><span class="sws">{#each SW as c (c)}<button class:on={backColor === c} style="--c: {c}" aria-label="Цвет {c}" onclick={() => (backColor = c)}></button>{/each}<label class="own" class:on={!SW.includes(backColor)} title="Свой цвет"><input type="color" bind:value={backColor} /></label></span></div>
-            <div class="tiles" role="radiogroup" aria-label="Фон баннера">{#each TEXTURES as x (x.id)}<button role="radio" aria-checked={texture === x.id} class:on={texture === x.id} onclick={() => (texture = x.id)}><i class="tx" style="--bc: {backColor}; --tex: {x.bg}; --ts: {x.sz}; --to: {Math.min(x.op * 3, 0.3)}"></i><small>{x.n}</small></button>{/each}</div>
+            <div class="tiles" role="radiogroup" aria-label="Фон баннера">{#each TEXTURES as x (x.id)}<button role="radio" aria-checked={texture === x.id} class:on={texture === x.id} onclick={() => (texture = x.id)}><i class="tx" style="--bc: {backColor}"><span style="background-image: {x.bg}; background-size: {x.sz}; opacity: {Math.min(x.op * 3, 0.3)}"></span></i><small>{x.n}</small></button>{/each}</div>
           </div>
           <div class="dz">
             <div class="dh"><b>Цвет надписей</b></div>
@@ -442,7 +487,8 @@
         </div>
       {/if}
       <div class="stage" bind:clientWidth={stageW}>
-        <div bind:this={bannerEl} class="banner t-{tint}" class:h={orient === 'h'} style="width: {BW}px; zoom: {fit}; --a: {tint === 'one' ? accent : '#ffc300'}; --bc: {backColor}; --tex: {tex.bg}; --ts: {tex.sz}; --to: {tex.op}; --cc: {motifColor}; --mask: {MASK[motif] ?? 'none'}; --at: {motAt}">
+        <div bind:this={bannerEl} class="banner t-{tint}" class:h={orient === 'h'} style="width: {BW}px; zoom: {fit}; --a: {tint === 'one' ? accent : '#ffc300'}; --bc: {backColor}; --cc: {motifColor}; --at: {motAt}">
+          <span class="btex" style="background-image: {tex.bg}; background-size: {tex.sz}; opacity: {tex.op}"></span>
           <div class="bh">
             <span class="who"><b>{show.nick && nick ? nick : 'Объявление'}</b></span>
             {#if orient === 'v'}<span class="grow"></span>{/if}
@@ -453,7 +499,7 @@
           <div class="grid n{Math.min(cells.length, orient === 'h' ? 6 : 4)}">
             {#each cells as c (c.id)}
               <div class="bc m-{c.mode}" class:car={isCar(c) || c.mode === 'swap'} class:sel={sel === c.id}>
-                {#if motif !== 'none'}<span class="mot mo-{motif}"></span>{/if}
+                {#if motif !== 'none'}<span class="mot mo-{motif}" style="mask-image: {MASK[motif] ?? 'none'}"></span>{/if}
                 <span class="hd"><b class="mode">{c.mode === 'swap' ? 'Обмен' : MODE[c.mode]}</b>{#if c.haggle && c.mode !== 'swap'}<span class="hg">Торг</span>{/if}</span>
                 <span class="mid">
                   {#if c.mode !== 'swap' && isCar(c) && tuned(c)}
@@ -491,9 +537,10 @@
             <svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10" /></svg>
             <span><b>Сохранено в «Загрузки»</b><small>{fileName(outFile.path)}{outFile.copied ? ' · картинка скопирована, можно сразу вставить в Discord (Ctrl+V)' : ''}</small></span>
             {#if backend.isTauri}<button onclick={() => outFile && backend.adsReveal(outFile.path)}>Показать в папке</button>{/if}
+            <button class="lg" onclick={copyLog}>{logCopied ? 'Скопировано' : 'Лог'}</button>
           </div>
         {/if}
-        {#if saveErr}<p class="err" role="alert">{saveErr}</p>{/if}
+        {#if saveErr}<div class="err" role="alert"><span>{saveErr}</span><button onclick={copyLog}>{logCopied ? 'Скопировано' : 'Скопировать лог для автора'}</button></div>{/if}
         <div class="line"><span class="cl">Текст для объявления в игре</span><p>{cells.map(lineOf).join('\n')}</p></div>
       {/if}
     </div>
@@ -629,7 +676,7 @@
   .tiles i { position: relative; isolation: isolate; height: 46px; border-radius: 8px; overflow: hidden; background: #1a1a1d; }
   .tiles .mot { opacity: 0.5; } .tiles .mot.mo-corner { opacity: 1; }
   .tiles i.tx { background: color-mix(in srgb, var(--bc) 7%, #0f0f11); }
-  .tiles i.tx::before { content: ''; position: absolute; inset: 0; background: var(--tex) center / var(--ts) repeat; opacity: var(--to); }
+  .tiles i.tx > span { position: absolute; inset: 0; background-position: center; background-repeat: repeat; }
   .tiles small { font-size: 12px; text-align: center; color: var(--mut); }
   .tiles button.on { box-shadow: inset 0 0 0 2px var(--y); } .tiles button.on small { color: #f2f1ee; }
   .seg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -685,7 +732,10 @@
   .done > span { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
   .done b { font-size: 14px; } .done small { font-size: 12.5px; color: var(--mut); overflow: hidden; text-overflow: ellipsis; }
   .done button { all: unset; cursor: pointer; padding: 8px 12px; border-radius: 10px; background: var(--s2); font-size: 13px; font-weight: 600; white-space: nowrap; }
-  .err { margin: 0; padding: 10px 14px; border-radius: 12px; background: rgb(255 77 94 / 0.1); color: #ff8a95; font-size: 13px; }
+  .err { display: flex; align-items: center; gap: 12px; margin: 0; padding: 10px 14px; border-radius: 12px; background: rgb(255 77 94 / 0.1); color: #ff8a95; font-size: 13px; }
+  .done button.lg { background: none; color: var(--mut); padding: 8px 6px; }
+  .err span { flex: 1; min-width: 0; }
+  .err button { all: unset; cursor: pointer; padding: 8px 12px; border-radius: 10px; background: var(--s2); color: #f2f1ee; font-size: 13px; font-weight: 600; white-space: nowrap; }
   .cta.ghost { background: var(--s1); color: var(--ink); }
   .line { border-radius: 16px; background: var(--s1); padding: 12px 16px; }
   .line p { margin: 6px 0 0; font-size: 13px; line-height: 1.6; color: #d6d6d6; white-space: pre-wrap; }
@@ -693,7 +743,7 @@
   /* ── Баннер: каталог как на вики NOVA — тёмные карточки, жёлтый, узор треугольников из угла ── */
   .banner { --a: #ffc300; position: relative; isolation: isolate; overflow: hidden; border-radius: 22px; padding: 22px; color: #f2f1ee; background: #101012; font-family: 'Geologica', sans-serif; }
   .banner { background: color-mix(in srgb, var(--bc) 5%, #0f0f11); }
-  .banner::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--tex) right top / var(--ts) repeat; opacity: var(--to); mask-image: linear-gradient(215deg, #000, rgb(0 0 0 / 0.45) 45%, rgb(0 0 0 / 0.15) 100%); }
+  .btex { position: absolute; inset: 0; z-index: -1; pointer-events: none; background-position: right top; background-repeat: repeat; mask-image: linear-gradient(215deg, #000, rgb(0 0 0 / 0.45) 45%, rgb(0 0 0 / 0.15) 100%); }
   .bf b { font-family: 'NovaWord', 'Montserrat W', sans-serif; font-style: italic; font-weight: 900; font-size: 18px; line-height: 1; }
   .bf b i { color: var(--a); }
   .bh { position: relative; display: flex; align-items: center; gap: 22px; }
@@ -731,7 +781,7 @@
   .tn em svg { width: 17px; height: 17px; fill: #f2f1ee; stroke: none; fill-rule: evenodd; }
   .tn em svg.ok { width: 14px; height: 14px; fill: none; stroke: var(--a); stroke-width: 3.5; }
   .tn em.ft { justify-content: center; background: var(--a); color: #111; padding: 6px 8px; }
-  .mot { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--cc); opacity: 0.3; mask: var(--mask) var(--at) / cover no-repeat; }
+  .mot { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--cc); opacity: 0.3; mask-position: var(--at); mask-size: cover; mask-repeat: no-repeat; }
   .mot.mo-corner { mask: none; opacity: 1; background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--cc) 28%, transparent), color-mix(in srgb, var(--cc) 8%, transparent) 40%, transparent 65%); }
   .im { position: relative; isolation: isolate; flex: 1; display: grid; place-items: center; min-width: 0; min-height: 150px; }
   .im > img { max-width: 100%; max-height: 170px; object-fit: contain; filter: drop-shadow(0 14px 16px rgb(0 0 0 / 0.55)); }
