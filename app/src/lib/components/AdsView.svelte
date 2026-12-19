@@ -60,7 +60,16 @@
   const I_PHONE = 'M6.62,10.79C8.06,13.62 10.38,15.94 13.21,17.38L15.41,15.18C15.69,14.9 16.08,14.82 16.43,14.93C17.55,15.3 18.75,15.5 20,15.5A1,1 0 0,1 21,16.5V20A1,1 0 0,1 20,21A17,17 0 0,1 3,4A1,1 0 0,1 4,3H7.5A1,1 0 0,1 8.5,4C8.5,5.25 8.7,6.45 9.07,7.57C9.18,7.92 9.1,8.31 8.82,8.59L6.62,10.79Z';
   // Баннер рисуется в своей ширине (как при сохранении) и уменьшается под окно
   let stageW = $state(0);
-  const BW = $derived(orient === 'h' ? 1760 : 960);
+  // Ширина баннера — по лотам: машина и обмен занимают 2 колонки, остальное 1. Мало лотов — баннер уже, без пустых полей
+  const FULL_W = $derived(orient === 'h' ? 1760 : 960);
+  const COLS = $derived(orient === 'h' ? 6 : 4);
+  const units = $derived(cells.reduce((n, c) => n + (isCar(c) || c.mode === 'swap' ? 2 : 1), 0));
+  const perRow = $derived(Math.max(1, Math.min(COLS, units)));
+  const COL_W = $derived((FULL_W - 44 - (COLS - 1) * 10) / COLS);
+  const BW = $derived(Math.round(Math.max(orient === 'h' ? 700 : 520, Math.min(FULL_W, 44 + perRow * COL_W + (perRow - 1) * 10))));
+  // Узкий баннер: контакты под ником; знак NOVA HELPER сверху только у широкого горизонтального
+  const narrow = $derived(BW < (orient === 'h' ? 1100 : 760));
+  const brandTop = $derived(orient === 'h' && !narrow);
   let capturing = $state(false);
   const fit = $derived(capturing || !stageW ? 1 : Math.min(1, (stageW - 40) / BW));
   // Оформление: рисунок в карточках (маска + свой цвет), фактура фона баннера, цвет надписей
@@ -303,7 +312,7 @@
     try {
       capturing = true;
       await tick();
-      const k = OUT_W[orient][size] / BW;
+      const k = OUT_W[orient][size] / FULL_W;
       stage = 'картинки лотов';
       await inlineImages(bannerEl, k);
       await document.fonts.ready;
@@ -494,14 +503,18 @@
       <div class="stage" bind:clientWidth={stageW}>
         <div bind:this={bannerEl} class="banner t-{tint}" class:h={orient === 'h'} style="width: {BW}px; zoom: {fit}; --a: {tint === 'one' ? accent : '#ffc300'}; --bc: {backColor}; --cc: {motifColor}; --at: {motAt}">
           <span class="btex" style="background-image: {tex.bg}; background-size: {tex.sz}; opacity: {tex.op}"></span>
-          <div class="bh">
+          <div class="bh" class:narrow>
             <span class="who"><b>{show.nick && nick ? nick : 'Объявление'}</b></span>
-            {#if orient === 'v'}<span class="grow"></span>{/if}
-            {#if show.phone && phone}<span class="ct"><svg class="fi" viewBox="0 0 24 24"><path d={I_PHONE} /></svg><span><small>Телефон в игре</small>{phone}</span></span>{/if}
-            {#if show.discord && discord}<span class="ct"><svg class="fi" viewBox="0 0 24 24"><path d={I_DISCORD} /></svg><span><small>Discord</small>{discord}</span></span>{/if}
-            {#if orient === 'h'}<span class="grow"></span><span class="bf top"><Logo size={34} /><b>NOVA <i>HELPER</i></b></span>{/if}
+            {#if !narrow}<span class="grow"></span>{/if}
+            {#if (show.phone && phone) || (show.discord && discord)}
+              <span class="cts">
+                {#if show.phone && phone}<span class="ct"><svg class="fi" viewBox="0 0 24 24"><path d={I_PHONE} /></svg><span><small>Телефон в игре</small>{phone}</span></span>{/if}
+                {#if show.discord && discord}<span class="ct"><svg class="fi" viewBox="0 0 24 24"><path d={I_DISCORD} /></svg><span><small>Discord</small>{discord}</span></span>{/if}
+              </span>
+            {/if}
+            {#if brandTop}<span class="grow"></span><span class="bf top"><Logo size={34} /><b>NOVA <i>HELPER</i></b></span>{/if}
           </div>
-          <div class="grid n{Math.min(cells.length, orient === 'h' ? 6 : 4)}">
+          <div class="grid" class:one={perRow < 2} class:few={perRow <= 2} style="grid-template-columns: repeat({perRow}, minmax(0, 1fr))">
             {#each cells as c (c.id)}
               <div class="bc m-{c.mode}" class:car={isCar(c) || c.mode === 'swap'} class:sel={sel === c.id}>
                 {#if motif !== 'none'}<span class="mot mo-{motif}" style="mask-image: {MASK[motif] ?? 'none'}"></span>{/if}
@@ -529,7 +542,7 @@
               </div>
             {/each}
           </div>
-          {#if orient === 'v'}<div class="bf"><Logo size={30} /><b>NOVA <i>HELPER</i></b></div>{/if}
+          {#if !brandTop}<div class="bf"><Logo size={30} /><b>NOVA <i>HELPER</i></b></div>{/if}
         </div>
       </div>
       {#if step === 3}
@@ -725,8 +738,6 @@
   .orient i.o-v { width: 22px; height: 30px; } .orient i.o-h { width: 38px; height: 22px; margin-top: 4px; margin-bottom: 8px; }
   .orient b { font-size: 14px; font-weight: 700; } .orient small { font-size: 12px; color: var(--mut); }
   .orient button.on { box-shadow: inset 0 0 0 2px var(--y); } .orient button.on i { border-color: var(--y); }
-  .banner.h .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .banner.h .grid.n1 { grid-template-columns: minmax(0, 1fr); } .banner.h .grid.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .banner.h .grid.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .banner.h .grid.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .banner.h .grid.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .stage { overflow: hidden; }
   .stage { border-radius: 24px; padding: 20px; background: #0b0b0b repeating-conic-gradient(#0f0f0f 0 25%, #0b0b0b 0 50%) 0 0 / 24px 24px; }
   .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -751,7 +762,9 @@
   .btex { position: absolute; inset: 0; z-index: -1; pointer-events: none; background-position: right top; background-repeat: repeat; mask-image: linear-gradient(215deg, #000, rgb(0 0 0 / 0.45) 45%, rgb(0 0 0 / 0.15) 100%); }
   .bf b { font-family: 'NovaWord', 'Montserrat W', sans-serif; font-style: italic; font-weight: 900; font-size: 18px; line-height: 1; }
   .bf b i { color: var(--a); }
-  .bh { position: relative; display: flex; align-items: center; gap: 22px; }
+  .bh { position: relative; display: flex; align-items: center; gap: 14px 22px; }
+  .bh.narrow { flex-direction: column; align-items: flex-start; }
+  .cts { display: flex; align-items: center; gap: 22px; }
   .bh .grow { flex: 1; }
   .bf.top { margin: 0; padding: 0; } .bf.top b { font-size: 22px; }
   .banner.h .bh { gap: 28px; }
@@ -764,15 +777,14 @@
   .ct small { font-family: 'Geologica', sans-serif; font-size: 11.5px; font-weight: 500; color: #8e8d93; }
   .ct + .ct { padding-left: 22px; border-left: 1px solid #2c2c31; }
   .bh { padding: 6px 4px 18px 22px; }
-  .bh::before { content: ''; position: absolute; left: 0; top: 4px; bottom: 20px; width: 8px; background: var(--a); transform: skewX(-12deg); border-radius: 2px; }
+  .who { position: relative; }
+  .who::before { content: ''; position: absolute; left: -22px; top: -2px; bottom: -2px; width: 8px; background: var(--a); transform: skewX(-12deg); border-radius: 2px; }
   .bh::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, var(--a), color-mix(in srgb, var(--a) 25%, transparent) 40%, transparent); }
   .bh .who b { font-size: 40px; }
   .bh .ct > span { font-size: 22px; }
-  .grid { display: grid; gap: 10px; margin-top: 18px; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: row dense; }
-  .grid .bc.car { grid-column: span 2; }
-  .grid.n1 { grid-template-columns: minmax(0, 1fr); } .grid.n1 .bc.car { grid-column: auto; }
-  .grid.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid.n2 .bc.car { grid-column: auto; }
-  .grid.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .grid.n3 .bc.car { grid-column: auto; }
+  .grid { display: grid; gap: 10px; margin-top: 18px; grid-auto-flow: row dense; }
+  .grid.few .im > img { max-height: 210px; } .grid.few .im { min-height: 190px; }
+  .grid .bc.car { grid-column: span 2; } .grid.one .bc.car { grid-column: auto; }
   .bc { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; border-radius: 18px; background: #1a1a1d; }
   .bc.sel { box-shadow: inset 0 0 0 1.5px rgb(255 195 0 / 0.55); }
   .bc { --m: var(--a); } .t-mode .bc.m-buy { --m: #5cb4ff; } .t-mode .bc.m-rent { --m: #2ee59d; } .t-mode .bc.m-swap { --m: #c4a0ff; }
