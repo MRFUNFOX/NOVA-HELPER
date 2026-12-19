@@ -262,6 +262,16 @@ async function newestTest(): Promise<{ version: string } | null> {
   } catch { return null; }
 }
 
+/** Последний обычный выпуск по данным GitHub (запасной путь, если проверка плагина не прошла) */
+async function newestLatest(): Promise<{ version: string; notes: string | null } | null> {
+  try {
+    const r = await fetch(`https://api.github.com/repos/${APP_REPO}/releases/latest`, { cache: 'no-store' });
+    if (!r.ok) return null;
+    const j = (await r.json()) as { tag_name: string; body?: string | null };
+    return /^v?\d+\.\d+\.\d+$/.test(j.tag_name) ? { version: j.tag_name.replace(/^v/, ''), notes: j.body ?? null } : null;
+  } catch { return null; }
+}
+
 /** Есть ли новая версия. Всем — последний выпуск; команде (staff) — ещё и тестовые сборки. */
 export async function checkAppUpdate(staff = false): Promise<AppUpdate | null> {
   if (!isTauri) {
@@ -274,12 +284,16 @@ export async function checkAppUpdate(staff = false): Promise<AppUpdate | null> {
     };
   }
   const { check } = await import('@tauri-apps/plugin-updater');
+  let checkFailed = false;
   const [latest, test, current] = await Promise.all([
-    check().catch(() => null),
+    check().catch(() => { checkFailed = true; return null; }),
     staff ? newestTest() : Promise.resolve(null),
     backend.version(),
   ]);
-  const t = pickTarget(current, latest && { version: latest.version, notes: latest.body }, test);
+  // Проверка плагина не прошла (бывает в окне игры) — узнаём последний выпуск у GitHub и ставим с его адреса
+  const fallback = checkFailed ? await newestLatest() : null;
+  if (checkFailed && !fallback && !test) throw new Error('Не удалось проверить обновления');
+  const t = pickTarget(current, latest ? { version: latest.version, notes: latest.body } : fallback, test);
   if (!t) return null;
   if (t.source === 'latest' && latest) {
     return {
@@ -296,12 +310,12 @@ export async function checkAppUpdate(staff = false): Promise<AppUpdate | null> {
       },
     };
   }
-  // Тестовая — ставится со своего адреса
+  // Тестовая (или обычная, если плагин не смог проверить) — ставится со своего адреса
   const url = updateUrl(t.version);
   const found = await invoke<{ version: string; notes: string | null } | null>('update_check', { url });
   if (!found) return null;
   return {
-    version: found.version, notes: found.notes ?? undefined, mandatory: t.mandatory, test: t.source === 'test',
+    version: found.version, notes: found.notes ?? undefined, mandatory: t.mandatory, test: t.source === 'test' && !(fallback && fallback.version === t.version),
     async install(onProgress) {
       const off = await backend.on('update-progress', (p) => onProgress(Number(p) || 0));
       try { await invoke('update_install', { url }); } finally { off(); }

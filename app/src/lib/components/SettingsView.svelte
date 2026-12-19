@@ -105,7 +105,8 @@
   async function checkProgram() {
     appCheck = 'checking';
     try {
-      const u = await checkAppUpdate(learn.staff);
+      // staffHere, как в Центре: в окне игры вход команды подхватывается не сразу, и без этого тестовые версии там не находились
+      const u = await checkAppUpdate(learn.staffHere);
       if (u) { app.appUpdate = u; app.appUpdateDialog = true; appCheck = 'idle'; }
       else appCheck = 'latest';
     } catch { appCheck = 'error'; }
