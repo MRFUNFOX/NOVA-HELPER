@@ -6,10 +6,8 @@
   import Icon, { type IconName } from './Icon.svelte';
   import { NEWS_ID } from '../updateNews';
   let { onClose, onGo, inGame = false }: { onClose: () => void; onGo: () => void; inGame?: boolean } = $props();
-  // Картинки — с вики NOVA (разрешено): инвентарь и пара предметов из каталога
-  const CDN = 'https://cdn.nova-gamecloud.com/images/';
-  const arts = [`${CDN}allveh/newera_720pp.png`, `${CDN}other_items/100.png`, `${CDN}other_items/105.png`];
-  let broken = $state<Record<string, boolean>>({});
+  // Пример готового баннера (собран самой программой; картинки предметов — с вики NOVA, разрешено)
+  import banner from '../../assets/news-ads.webp';
   const more: { icon: IconName; title: string; text: string }[] = [
     { icon: 'contrast', title: 'Оформление на выбор', text: 'Рисунок карточек, фон, цвета, вертикальная или горизонтальная картинка. До 5 профилей.' },
     { icon: 'download', title: 'Сразу в Discord', text: 'Картинка сохраняется в «Загрузки» и копируется — вставьте в Discord через Ctrl+V.' },
@@ -44,9 +42,8 @@
         </div>
       </div>
       <div class="art" aria-hidden="true">
-        {#each arts as a, i (a)}
-          {#if !broken[a]}<img class="a{i}" src={a} alt="" onerror={() => (broken[a] = true)} />{/if}
-        {/each}
+        <img class="bn" src={banner} alt="" />
+        <span class="chip"><Icon name="check" size={13} />Сохранено · Ctrl+V в Discord</span>
       </div>
     </section>
 
@@ -90,10 +87,10 @@
   .go { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 20px; border: 0; border-radius: 999px; background: #ffc300; color: #1c1917; font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; }
   .go:hover { background: #ffd23f; }
   .art { position: relative; min-height: 170px; }
-  .art img { position: absolute; object-fit: contain; filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.55)); }
-  .a0 { width: 92%; right: -6%; top: 2%; }
-  .a1 { width: 26%; left: 2%; bottom: 4%; }
-  .a2 { width: 22%; right: 2%; bottom: -2%; }
+  .art { perspective: 900px; }
+  .art::before { content: ''; position: absolute; inset: 10% 0 0 10%; background: radial-gradient(closest-side, rgba(255, 195, 0, 0.28), transparent); filter: blur(10px); }
+  .bn { position: absolute; width: 104%; right: -14%; top: -4%; border-radius: 10px; transform: rotateY(-18deg) rotateX(6deg) rotateZ(2deg); transform-origin: right center; box-shadow: 0 24px 48px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 195, 0, 0.25); }
+  .chip { position: absolute; left: -10%; bottom: -2%; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: #1d3a2c; color: #2ee59d; font-size: 12px; font-weight: 700; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5); white-space: nowrap; }
 
   .more { list-style: none; margin: 12px 0 2px; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .more li { display: flex; gap: 12px; padding: 12px 14px; border-radius: 16px; background: #18181b; border: 1px solid rgba(255, 255, 255, 0.05); }
