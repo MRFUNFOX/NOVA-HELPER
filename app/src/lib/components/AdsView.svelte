@@ -209,39 +209,80 @@
   let outFile = $state<{ path: string; copied: boolean } | null>(null);
   let saveErr = $state('');
   const dataUrls = new Map<string, string>();
-  async function inlineImages(root: HTMLElement) {
+  // Картинку с CDN уменьшаем до нужного размера и пережимаем в WebP — так снимок баннера весит в разы меньше
+  async function shrink(d: string, maxW: number): Promise<string> {
+    const im = new Image();
+    im.src = d;
+    await im.decode();
+    const r = Math.min(1, maxW / im.naturalWidth);
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(im.naturalWidth * r)); cv.height = Math.max(1, Math.round(im.naturalHeight * r));
+    cv.getContext('2d')!.drawImage(im, 0, 0, cv.width, cv.height);
+    const out = cv.toDataURL('image/webp', 0.92);
+    return out.startsWith('data:image/webp') ? out : cv.toDataURL('image/png');
+  }
+  async function inlineImages(root: HTMLElement, k: number) {
     // Картинки CDN подменяем на data:URL — иначе браузер не даст собрать из них PNG
     await Promise.all([...root.querySelectorAll('img')].map(async (im) => {
-      const src = im.getAttribute('src') ?? '';
+      const src = im.dataset.src ?? im.getAttribute('src') ?? '';
       if (!src.startsWith(CDN)) return;
-      let d = dataUrls.get(src);
-      if (!d) { d = await backend.adsImage(src); dataUrls.set(src, d); }
+      const need = Math.ceil(im.getBoundingClientRect().width * k);
+      const key = `${src}|${need}`;
+      let d = dataUrls.get(key);
+      if (!d) { d = await shrink(await backend.adsImage(src), need); dataUrls.set(key, d); }
+      im.dataset.src = src;
       im.src = d;
       await im.decode().catch(() => {});
     }));
   }
+  // data:URL → Blob без fetch (fetch к data: запрещён правилами безопасности программы)
+  function dataToBlob(url: string): Blob {
+    const i = url.indexOf(',');
+    const head = url.slice(5, i);
+    const type = head.split(';')[0] || 'application/octet-stream';
+    if (head.includes(';base64')) {
+      const bin = atob(url.slice(i + 1));
+      const a = new Uint8Array(bin.length);
+      for (let k = 0; k < bin.length; k++) a[k] = bin.charCodeAt(k);
+      return new Blob([a], { type });
+    }
+    return new Blob([decodeURIComponent(url.slice(i + 1))], { type });
+  }
+  function why(e: unknown): string {
+    if (e instanceof Event) {
+      const t = e.target as HTMLImageElement | null;
+      const src = t?.src ?? '';
+      return `${e.type} у ${t?.tagName ?? '?'} (${src.slice(0, 32)}… ${src.length} симв.)`;
+    }
+    return e instanceof Error ? e.message : String(e);
+  }
+  let stage = '';
   async function saveImage() {
     if (!bannerEl || saving) return;
     saving = true; saveErr = ''; outFile = null; sel = null;
     try {
       capturing = true;
       await tick();
-      await inlineImages(bannerEl);
-      await document.fonts.ready;
       const k = OUT_W[orient][size] / BW;
-      const png = await toPng(bannerEl, { pixelRatio: 1, canvasWidth: Math.round(BW * k), canvasHeight: Math.round(bannerEl.offsetHeight * k), cacheBust: false, skipAutoScale: true });
+      stage = 'картинки лотов';
+      await inlineImages(bannerEl, k);
+      await document.fonts.ready;
+      const w = Math.round(BW * k), h = Math.round(bannerEl.offsetHeight * k);
+      stage = 'сборка картинки';
+      let png: string;
+      png = await toPng(bannerEl, { pixelRatio: 1, canvasWidth: w, canvasHeight: h, cacheBust: false, skipAutoScale: true });
       capturing = false;
+      stage = 'запись в «Загрузки»';
       const name = `NOVA объявление ${profiles.find((p) => p.id === active)?.name ?? ''}`.trim();
       const path = await backend.adsSave(name, png);
       let copiedImg = false;
       try {
-        const blob = await (await fetch(png)).blob();
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': dataToBlob(png) })]);
         copiedImg = true;
       } catch { /* буфер недоступен — файл всё равно сохранён */ }
       outFile = { path, copied: copiedImg };
     } catch (e) {
-      saveErr = `Не получилось сохранить картинку: ${e instanceof Error ? e.message : String(e)}`;
+      saveErr = `Не получилось сохранить картинку (${stage}): ${why(e)}`;
     } finally {
       capturing = false; saving = false;
     }
