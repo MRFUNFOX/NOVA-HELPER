@@ -226,7 +226,8 @@
       await tick();
       await inlineImages(bannerEl);
       await document.fonts.ready;
-      const png = await toPng(bannerEl, { pixelRatio: OUT_W[orient][size] / BW, cacheBust: false, skipAutoScale: true });
+      const k = OUT_W[orient][size] / BW;
+      const png = await toPng(bannerEl, { pixelRatio: 1, canvasWidth: Math.round(BW * k), canvasHeight: Math.round(bannerEl.offsetHeight * k), cacheBust: false, skipAutoScale: true });
       capturing = false;
       const name = `NOVA объявление ${profiles.find((p) => p.id === active)?.name ?? ''}`.trim();
       const path = await backend.adsSave(name, png);
