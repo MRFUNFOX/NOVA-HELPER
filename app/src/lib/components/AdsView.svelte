@@ -61,6 +61,7 @@
     { id: 'topo', n: 'Рельеф', at: 'right bottom' },
     { id: 'speed', n: 'Скорость', at: 'right center' },
     { id: 'dots', n: 'Растр', at: 'right top' },
+    { id: 'corner', n: 'Свет из угла', at: '' },
     { id: 'none', n: 'Без рисунка', at: '' },
   ] as const;
   // Рисунок карточки: непрозрачное в SVG = видимая часть, цвет даёт CSS
@@ -232,7 +233,7 @@
           <p class="hint">Выбери оформление под себя. Баннер справа меняется сразу.</p>
           <div class="dz">
             <div class="dh"><b>Рисунок в карточках</b><span class="sws">{#each SW as c (c)}<button class:on={motifColor === c} style="--c: {c}" aria-label="Цвет {c}" onclick={() => (motifColor = c)}></button>{/each}<label class="own" class:on={!SW.includes(motifColor)} title="Свой цвет"><input type="color" bind:value={motifColor} /></label></span></div>
-            <div class="tiles" role="radiogroup" aria-label="Рисунок в карточках">{#each MOTIFS as x (x.id)}<button role="radio" aria-checked={motif === x.id} class:on={motif === x.id} onclick={() => (motif = x.id)}><i style="--cc: {motifColor}; --mask: {MASK[x.id] ?? 'none'}; --at: {x.at}">{#if x.id !== 'none'}<span class="mot"></span>{/if}</i><small>{x.n}</small></button>{/each}</div>
+            <div class="tiles" role="radiogroup" aria-label="Рисунок в карточках">{#each MOTIFS as x (x.id)}<button role="radio" aria-checked={motif === x.id} class:on={motif === x.id} onclick={() => (motif = x.id)}><i style="--cc: {motifColor}; --mask: {MASK[x.id] ?? 'none'}; --at: {x.at}">{#if x.id !== 'none'}<span class="mot mo-{x.id}"></span>{/if}</i><small>{x.n}</small></button>{/each}</div>
           </div>
           <div class="dz">
             <div class="dh"><b>Фон баннера</b><span class="sws">{#each SW as c (c)}<button class:on={backColor === c} style="--c: {c}" aria-label="Цвет {c}" onclick={() => (backColor = c)}></button>{/each}<label class="own" class:on={!SW.includes(backColor)} title="Свой цвет"><input type="color" bind:value={backColor} /></label></span></div>
@@ -277,7 +278,7 @@
           <div class="grid n{Math.min(cells.length, 4)}">
             {#each cells as c (c.id)}
               <div class="bc m-{c.mode}" class:car={isCar(c) || c.mode === 'swap'} class:sel={sel === c.id}>
-                {#if motif !== 'none'}<span class="mot"></span>{/if}
+                {#if motif !== 'none'}<span class="mot mo-{motif}"></span>{/if}
                 <span class="hd"><b class="mode">{c.mode === 'swap' ? 'Обмен' : MODE[c.mode]}</b>{#if c.haggle && c.mode !== 'swap'}<span class="hg">Торг</span>{/if}</span>
                 <span class="mid">
                   {#if c.mode !== 'swap' && isCar(c) && tuned(c)}
@@ -447,7 +448,7 @@
   .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .tiles button { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 5px; padding: 5px; border-radius: 12px; background: #1d1d21; transition: box-shadow 0.15s; }
   .tiles i { position: relative; isolation: isolate; height: 46px; border-radius: 8px; overflow: hidden; background: #1a1a1d; }
-  .tiles .mot { opacity: 0.5; }
+  .tiles .mot { opacity: 0.5; } .tiles .mot.mo-corner { opacity: 1; }
   .tiles i.tx { background: color-mix(in srgb, var(--bc) 7%, #0f0f11); }
   .tiles i.tx::before { content: ''; position: absolute; inset: 0; background: var(--tex) center / var(--ts) repeat; opacity: var(--to); }
   .tiles small { font-size: 12px; text-align: center; color: var(--mut); }
@@ -514,6 +515,7 @@
   .tn em svg.ok { width: 14px; height: 14px; fill: none; stroke: var(--a); stroke-width: 3.5; }
   .tn em.ft { justify-content: center; background: var(--a); color: #111; padding: 6px 8px; }
   .mot { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--cc); opacity: 0.3; mask: var(--mask) var(--at) / cover no-repeat; }
+  .mot.mo-corner { mask: none; opacity: 1; background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--cc) 28%, transparent), color-mix(in srgb, var(--cc) 8%, transparent) 40%, transparent 65%); }
   .im { position: relative; isolation: isolate; flex: 1; display: grid; place-items: center; min-width: 0; min-height: 150px; }
   .im > img { max-width: 100%; max-height: 170px; object-fit: contain; filter: drop-shadow(0 14px 16px rgb(0 0 0 / 0.55)); }
   .car .im > img { max-height: 190px; }
