@@ -1171,12 +1171,12 @@ async fn install(app: &AppHandle) -> Result<(), String> {
 
 /// Микрофоны и устройства вывода — для выбора в настройках
 #[tauri::command]
-pub fn rec_devices() -> (Vec<String>, Vec<String>) {
+pub async fn rec_devices() -> (Vec<String>, Vec<String>) {
     crate::rec_audio::devices()
 }
 
 #[tauri::command]
-pub fn rec_state(app: AppHandle) -> RecState {
+pub async fn rec_state(app: AppHandle) -> RecState {
     state(&app)
 }
 
@@ -1261,7 +1261,7 @@ pub fn rec_remove(app: AppHandle) -> Result<RecState, String> {
 }
 
 #[tauri::command]
-pub fn rec_save_settings(app: AppHandle, settings: RecSettings) -> Result<RecState, String> {
+pub async fn rec_save_settings(app: AppHandle, settings: RecSettings) -> Result<RecState, String> {
     let old = load(&app);
     // Клавиши меняются только через rec_set_key (с проверкой)
     let mut new = RecSettings { replay_on: old.replay_on, keys: old.keys.clone(), ..settings }.sanitized();
@@ -1349,7 +1349,7 @@ pub fn rec_action(app: AppHandle, action: String) -> RecState {
 }
 
 #[tauri::command]
-pub fn rec_open(app: AppHandle, clip: Option<String>) -> Result<(), String> {
+pub async fn rec_open(app: AppHandle, clip: Option<String>) -> Result<(), String> {
     let folder = clips_dir(&app, &load(&app));
     let _ = fs::create_dir_all(&folder);
     match clip {
@@ -1364,7 +1364,7 @@ pub fn rec_open(app: AppHandle, clip: Option<String>) -> Result<(), String> {
 
 /// Превью ролика: маленькая картинка как data:URL
 #[tauri::command]
-pub fn rec_thumb(app: AppHandle, clip: String) -> Option<String> {
+pub async fn rec_thumb(app: AppHandle, clip: String) -> Option<String> {
     use base64::Engine;
     if clip.contains(['/', '\\']) {
         return None;

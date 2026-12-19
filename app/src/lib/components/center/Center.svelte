@@ -167,8 +167,8 @@
   .ctr :global(.btn:not(.primary):not(.ghost)) { background: var(--c-card2); border-color: rgba(255, 255, 255, 0.06); }
   .ctr :global(.panel .doc h1), .ctr :global(.panel .cat h1) { font-family: 'NovaWord', var(--font); font-style: italic; font-weight: 900; letter-spacing: -0.005em; }
   .ctr :global(.panel input[type='search']), .ctr :global(.panel .find) { border-radius: 999px; }
-  .bar { position: absolute; inset: 0 0 auto; z-index: 20; height: 60px; display: flex; align-items: center; padding-left: 24px; transition: background 0.2s var(--ease); }
-  .bar.scrolled { background: rgba(10, 10, 12, 0.88); backdrop-filter: blur(12px); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05); }
+  .bar { position: absolute; inset: 0 0 auto; z-index: 20; height: 60px; display: flex; align-items: center; padding-left: 24px; transition: background 0.2s var(--ease); will-change: transform; }
+  .bar.scrolled { background: rgb(12 12 14 / 0.97); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05); }
   .brand { display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
   .brand .wordmark { font-size: 14.5px; }
   .brand:focus-visible { outline: none; background: rgba(255, 255, 255, 0.06); border-radius: 8px; }
@@ -206,7 +206,7 @@
   .wc.x:hover { background: #e81123; color: #fff; }
 
   .page { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; }
-  .hero { position: absolute; inset: 0 0 auto; height: 190px; overflow: hidden; pointer-events: none; }
+  .hero { position: absolute; inset: 0 0 auto; height: 190px; overflow: hidden; pointer-events: none; contain: strict; will-change: transform; }
   .tall .hero { height: max(500px, calc(100% - 236px)); }
   .glow { position: absolute; inset: 0; background: radial-gradient(ellipse 1000px 700px at 60px 300px, rgba(255, 190, 0, 0.22) 0%, rgba(255, 150, 0, 0.08) 35%, rgba(10, 10, 12, 0) 70%); }
   .pat { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; opacity: 0.15;

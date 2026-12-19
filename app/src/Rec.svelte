@@ -70,7 +70,7 @@
   }
 
   $effect(() => {
-    const fit = () => (zoom = Math.max(0.6, window.innerWidth / 507));
+    const fit = () => (zoom = Math.max(0.6, Math.round((window.innerWidth / 507) * 20) / 20));
     fit();
     window.addEventListener('resize', fit);
     void backend.recState().then(set);
@@ -485,13 +485,14 @@
     background: #2b2b2b; border: 1px solid #ffc300; color: #f2f2f2; font-size: 13px; white-space: nowrap; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); pointer-events: none; }
   .cap { margin: 10px 16px 2px; font-size: 13px; font-weight: 600; color: #9a9a9a; }
   .sel i.dev { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :global(.is-scrolling > *) { pointer-events: none; }
   :global(html), :global(body) { margin: 0; background: #151515; overflow: hidden; user-select: none; }
   svg { flex: none; }
   .p { width: 507px; background: #151515; display: flex; flex-direction: column; font-family: 'Manrope Variable', Manrope, 'Segoe UI', sans-serif; color: #eee; overflow: hidden; }
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
   button:disabled { cursor: default; }
   button:focus-visible { outline: 2px solid #ffc300; outline-offset: -2px; }
-  .body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; scrollbar-width: thin; scrollbar-color: #4a4a4a transparent; }
+  .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; will-change: scroll-position; display: flex; flex-direction: column; scrollbar-width: thin; scrollbar-color: #4a4a4a transparent; }
   .body::-webkit-scrollbar { width: 6px; }
   .body::-webkit-scrollbar-thumb { background: #4a4a4a; border-radius: 3px; }
   .hd { height: 56px; flex: none; background: #3a3a3a; display: flex; align-items: center; padding: 0 16px; font-size: 18px; font-weight: 600; }

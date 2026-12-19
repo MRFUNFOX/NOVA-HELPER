@@ -723,7 +723,7 @@
   .bc { cursor: default; }
 
   /* ── Предпросмотр ── */
-  .view { position: sticky; top: 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .view { position: sticky; top: 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; will-change: transform; }
   .profs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .pr0 { display: flex; align-items: center; border-radius: 12px; background: var(--s1); }
   .pr0 > button { all: unset; cursor: pointer; padding: 9px 14px; font-size: 13.5px; font-weight: 600; color: var(--mut); }

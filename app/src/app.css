@@ -170,3 +170,6 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* Пока идёт прокрутка — без наведения (lib/scrollCalm.ts): иначе подсветка под курсором перерисовывается на каждом кадре */
+.is-scrolling > * { pointer-events: none; }

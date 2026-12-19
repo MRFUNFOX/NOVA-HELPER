@@ -55,7 +55,7 @@ fn local(dir: &std::path::Path) -> Option<WikiManifest> {
 
 /// Статьи с диска (JSON как есть). Пусто, если вики ещё не скачана или файл испорчен.
 #[tauri::command]
-pub fn wiki_load(app: AppHandle) -> Result<Option<String>, String> {
+pub async fn wiki_load(app: AppHandle) -> Result<Option<String>, String> {
     let d = dir(&app)?;
     let Some(m) = local(&d) else { return Ok(None) };
     let Ok(bytes) = fs::read(d.join("wiki.json")) else { return Ok(None) };
@@ -110,7 +110,7 @@ async fn save(d: &std::path::Path, name: &str, path: &str, want: &str, mirror: u
 
 /// Справочник с диска (JSON как есть). Пусто, если ещё не скачан или файл испорчен.
 #[tauri::command]
-pub fn wiki_catalog_load(app: AppHandle) -> Result<Option<String>, String> {
+pub async fn wiki_catalog_load(app: AppHandle) -> Result<Option<String>, String> {
     let d = dir(&app)?;
     let Some(c) = local(&d).and_then(|m| m.catalog) else { return Ok(None) };
     let Ok(bytes) = fs::read(d.join("catalog.json")) else { return Ok(None) };

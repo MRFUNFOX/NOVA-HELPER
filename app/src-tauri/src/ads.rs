@@ -55,7 +55,7 @@ fn clean(name: &str) -> String {
 
 /// PNG (base64) → папка «Загрузки» (если её нет — рабочий стол). Возвращает путь.
 #[tauri::command]
-pub fn ads_save(app: AppHandle, name: String, png: String) -> Result<String, String> {
+pub async fn ads_save(app: AppHandle, name: String, png: String) -> Result<String, String> {
     let data = base64::engine::general_purpose::STANDARD.decode(png.trim_start_matches("data:image/png;base64,")).map_err(|e| e.to_string())?;
     if data.len() > MAX_PNG || !data.starts_with(b"\x89PNG") {
         return Err("Не получилось собрать картинку".into());

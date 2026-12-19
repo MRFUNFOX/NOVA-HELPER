@@ -9,7 +9,7 @@
   import { prices } from '../prices.svelte';
 
   /** Центр показывает настройки по разделам (меню слева): только один раздел. Без него — все сразу (меню в игре) */
-  let { only }: { only?: 'main' | 'keys' | 'sound' | 'ai' | 'rules' | 'windows' | 'look' | 'about' | 'contact' } = $props();
+  let { only }: { only?: 'main' | 'keys' | 'sound' | 'ai' | 'rules' | 'windows' | 'about' | 'contact' } = $props();
   const show = (k: NonNullable<typeof only>) => !only || only === k;
 
   let autostart = $state<boolean | null>(null);
@@ -116,19 +116,6 @@
 <div class="settings" class:part={!!only}>
   {#if !only}<h1>Настройки</h1>{/if}
 
-  {#if show('look')}
-  <section class="toggles">
-    <h2>Оформление</h2>
-    <label class="toggle">
-      <input type="checkbox" checked={app.settings?.effects !== false} onchange={(e) => save({ effects: e.currentTarget.checked })} />
-      <span><b>Премиум-эффекты</b><span class="hint">Подсветка за курсором, плавные появления и переходы. Выключите, если компьютер слабый или анимация отвлекает — программа станет простой и строгой. В игре эффектов и так меньше.</span></span>
-    </label>
-    <label class="toggle">
-      <input type="checkbox" checked={app.settings?.festive !== false} onchange={(e) => save({ festive: e.currentTarget.checked })} />
-      <span><b>Праздничная гирлянда</b><span class="hint">Висит с 1 декабря по 14 января. Огоньки мерцают, только когда включены премиум-эффекты.</span></span>
-    </label>
-  </section>
-  {/if}
 
   {#if show('keys')}
   <section>
