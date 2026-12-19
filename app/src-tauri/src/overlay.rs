@@ -120,7 +120,8 @@ pub fn show_main(app: &AppHandle) {
     let _ = win.unminimize();
     let _ = win.show();
     // Поверх всех окон — только в игре; вне игры (в режиме разработчика) — обычное окно
-    let _ = win.set_always_on_top(crate::game::in_game() || !crate::game::aware(app));
+    let apart = settings::load(app).center_apart;
+    let _ = win.set_always_on_top(!apart && (crate::game::in_game() || !crate::game::aware(app)));
     let _ = win.set_focus();
     let _ = win.emit("overlay-shown", ());
     // В игре подсказка в углу остаётся на экране — окно программы просто ложится поверх неё
@@ -171,7 +172,13 @@ pub fn toggle(app: &AppHandle) {
     if visible && crate::gamemenu::enabled(app) && crate::game::aware(app) {
         if let Some(game) = crate::game::running_window() {
             save_geometry(app, &win);
-            crate::pins::hide_window(&win);
+            let apart = settings::load(app).center_apart;
+            if apart {
+                // Центр отдельно: остаётся где был, но не поверх игры
+                let _ = win.set_always_on_top(false);
+            } else {
+                crate::pins::hide_window(&win);
+            }
             app.state::<OverlayState>().previous.store(0, Ordering::Relaxed);
             win::activate(game);
             crate::game::enter(app, game);

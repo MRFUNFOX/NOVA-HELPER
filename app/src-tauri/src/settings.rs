@@ -87,6 +87,8 @@ pub struct Settings {
     pub effects: bool,
     /// Праздничная гирлянда в окне с 1 декабря по 14 января.
     pub festive: bool,
+    /// Центр живёт отдельно от игры: меню в игре его не прячет и не тянет поверх игры (держат на втором мониторе)
+    pub center_apart: bool,
     /// Метка тестовых сборок с голосом (0.7.18–0.7.19, окно было на Alt+X). Только читаем — чтобы вернуть
     /// окно на Alt+Q; в файл больше не пишем.
     #[serde(default, skip_serializing)]
@@ -112,6 +114,7 @@ impl Default for Settings {
             ask_layout: None,
             effects: true,
             festive: true,
+            center_apart: false,
             keys_v2: false,
         }
     }

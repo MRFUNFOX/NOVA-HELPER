@@ -196,6 +196,14 @@
     </div>
   </section>
 
+  <section class="toggles">
+    <h2>Центр и игра</h2>
+    <label class="toggle">
+      <input type="checkbox" checked={app.settings?.centerApart === true} onchange={(e) => save({ centerApart: e.currentTarget.checked })} />
+      <span><b>Держать Центр отдельно от игры</b><span class="hint">Центр остаётся открытым на рабочем столе, пока вы пользуетесь меню в игре, — удобно на втором мониторе. Меню в игре его не прячет, и он не встаёт поверх игры.</span></span>
+    </label>
+  </section>
+
   <!-- «Крестик прячет окно» убран в 0.9.14: крестик всегда прячет в трей, выход — из меню значка у часов -->
   <section class="toggles">
     {#if autostart !== null}

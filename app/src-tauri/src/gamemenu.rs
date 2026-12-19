@@ -243,9 +243,11 @@ pub fn toggle(app: &AppHandle) {
             dismiss(app);
         }
     } else {
-        // Обычное окно программы поверх игры не нужно, когда открыто меню
-        if let Some(m) = app.get_webview_window("main").filter(|m| m.is_visible().unwrap_or(false)) {
-            crate::pins::hide_window(&m);
+        // Обычное окно программы поверх игры не нужно, когда открыто меню (если Центр не держат отдельно)
+        if !crate::settings::load(app).center_apart {
+            if let Some(m) = app.get_webview_window("main").filter(|m| m.is_visible().unwrap_or(false)) {
+                crate::pins::hide_window(&m);
+            }
         }
         show(app);
     }
