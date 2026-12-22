@@ -247,13 +247,21 @@ export function applyAmendments(
     }
     const olderVersions = [chain.firstBefore, ...chain.versions.slice(0, -1)].filter((v): v is Version => !!v);
     const matchesOlder = olderVersions.some((v) => sameContent(target, v.node));
+    const postedAt = pa.post.postedAt ? new Date(pa.post.postedAt) : undefined;
+    const editedAfter = !!(mainEdited && postedAt && mainEdited > postedAt);
+    if (!matchesOlder && editedAfter) {
+      // Основной текст переписан уже после поправки и не похож ни на одну её редакцию:
+      // действует текст основного сообщения, поправка — только история
+      target.amendments.push({ ...base, status: 'applied' });
+      report.applied++;
+      continue;
+    }
     if (!matchesOlder) {
       target.amendments.push({ ...base, status: 'conflict', previousText });
       report.conflicts.push(number);
       continue;
     }
-    const postedAt = pa.post.postedAt ? new Date(pa.post.postedAt) : undefined;
-    if (mainEdited && postedAt && mainEdited > postedAt) {
+    if (editedAfter) {
       // Основной текст правили уже после поправки, но пункт остался старым
       target.amendments.push({ ...base, status: 'unmerged', previousText });
       report.unmerged.push(number);
