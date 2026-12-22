@@ -7,12 +7,13 @@
   import { realTime } from '../lawmarks';
 
   /** `stars` — звёзды статьи УК (0 — без звёзд); не задано — не показываем. `law` — срок и в реальном времени */
-  let { items, compact = false, stars, law = false }: { items: Punishment[]; compact?: boolean; stars?: number; law?: boolean } = $props();
+  /** `bare` — только плашки под текстом пункта, без подписи и рамки (страница правил и законов) */
+  let { items, compact = false, stars, law = false, bare = false }: { items: Punishment[]; compact?: boolean; stars?: number; law?: boolean; bare?: boolean } = $props();
   const chips = $derived(items.flatMap((p) => variants(p)).map((c) => ({ ...c, real: law ? realTime(c.text) : null })));
 </script>
 
-<div class="pun" class:compact>
-  <span class="lbl"><Icon name="gavel" size={compact ? 14 : 15} />Наказание</span>
+<div class="pun" class:compact class:bare>
+  {#if !bare}<span class="lbl"><Icon name="gavel" size={compact ? 14 : 15} />Наказание</span>{/if}
   <span class="chips">
     {#each chips as c, i (i)}<span class="pair"><span class="chip {c.level} selectable">{c.text}</span>{#if c.real}<span class="real selectable">({c.real})</span>{/if}</span>{/each}
   </span>
@@ -33,6 +34,10 @@
     background: var(--bg);
     border: 1px solid var(--border);
   }
+  .pun.bare { margin-top: 8px; padding: 0; background: none; border: 0; gap: 6px 10px; }
+  .bare .chips { flex: 0 1 auto; }
+  .bare .chip { font-size: 12.5px; min-height: 24px; padding: 2px 9px; border-radius: 8px; }
+  .bare .want { margin-left: 0; height: 24px; }
   .pun.compact { margin-top: 0; padding: 0; background: none; border: 0; gap: 6px 10px; }
   .lbl {
     display: inline-flex; align-items: center; gap: 6px;

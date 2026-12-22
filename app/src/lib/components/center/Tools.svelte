@@ -46,7 +46,7 @@
   {/if}
 </header>
 
-<div class="panel" class:c-card={kind !== 'wiki' && kind !== 'earn'} class:flat={kind === 'wiki' || kind === 'earn'} class:wide={kind === 'rules' || kind === 'laws' || kind === 'wiki'}>
+<div class="panel" class:c-card={kind === 'ai'} class:flat={kind === 'wiki' || kind === 'earn'} class:docs={kind === 'rules' || kind === 'laws'} class:wide={kind === 'rules' || kind === 'laws' || kind === 'wiki'}>
   {#if kind === 'rules'}<GameDocs section="project" />
   {:else if kind === 'laws'}<GameDocs section="laws" />
   {:else if kind === 'wiki'}<WikiView bind:id={wikiId} />
@@ -76,5 +76,9 @@
   .ai :global(aside.ai) { width: 100%; max-width: 900px; border: 0; background: transparent; }
   .ai :global(aside.ai > header) { display: none; }
   .panel :global(.tree) { border-right-color: rgba(255, 255, 255, 0.06); }
-  .panel :global(.doc) { max-width: 900px; }
+  /* Правила и законы — во всю ширину окна, без рамки: список документов прижат к левому краю */
+  .panel.docs { margin: 0; background: transparent; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+  .panel.docs :global(.tree) { width: 270px; background: #111113; }
+  .panel.docs :global(.content) { padding: 0 16px 0 16px; }
+  .panel.docs :global(article.doc) { padding: 22px 24px 64px; }
 </style>
