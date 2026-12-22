@@ -84,8 +84,13 @@
 
   /** Под мышью именно этот пункт, а не его подпункт: у вложенного — свои кнопки */
   function own(e: MouseEvent) {
+    clearTimeout(leaveT);
     hover = (e.target as Element).closest('article') === e.currentTarget;
   }
+  // В окне поверх игры мышь иногда на миг «уходит» с пункта — кнопки не прячем сразу, иначе они моргают и не нажимаются
+  let leaveT = 0;
+  function enter() { clearTimeout(leaveT); hover = true; }
+  function leave() { clearTimeout(leaveT); leaveT = window.setTimeout(() => (hover = false), 350); }
 
   function firstNumber(n: RuleNode): string {
     for (const c of n.children) {
@@ -195,10 +200,10 @@
   {#if hover || copied || pinned}
     <span class="tools">
       {#if hover || copied}
-        <button class="tb" onclick={copy} title="Скопировать с наказанием — например, для жалобы" aria-label="Скопировать"><Icon name={copied ? 'check' : 'copy'} size={15} /></button>
+        <button class="tb" onpointerdown={(e) => { if (e.button) return; e.preventDefault(); void copy(); }} onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), void copy())} title="Скопировать с наказанием — например, для жалобы" aria-label="Скопировать"><Icon name={copied ? 'check' : 'copy'} size={15} /></button>
       {/if}
       {#if canPin}
-        <button class="tb" class:on={pinned} onclick={() => app.togglePin(node.id)}
+        <button class="tb" class:on={pinned} onpointerdown={(e) => { if (e.button) return; e.preventDefault(); app.togglePin(node.id); }} onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), app.togglePin(node.id))}
           title={pinned ? 'Открепить с экрана' : 'Закрепить на экране поверх игры'} aria-label={pinned ? 'Открепить с экрана' : 'Закрепить на экране'} aria-pressed={pinned}><Icon name="pin" size={15} /></button>
       {/if}
     </span>
@@ -267,7 +272,7 @@
     <article class="art" class:focused id={node.id} use:scrollTo={focused}>
       <!-- Кнопки статьи — только под мышью на строке заголовка, а не на её частях -->
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="art-head" onmouseenter={() => (hover = true)} onmouseleave={() => (hover = false)}>
+      <div class="art-head" onmouseenter={enter} onmouseleave={leave}>
         <small>Статья{node.number ? ` ${node.number}` : ''}</small>
         <h4 class="selectable">{firstLine}</h4>
         {#if marks.jur}<span class="jur" data-j={marks.jur}>{marks.jur}</span>{/if}
@@ -286,7 +291,7 @@
   {:else if inPoint}
     <!-- Уровень 9: подпункт -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_mouse_events_have_key_events -->
-    <article class="sub" class:focused id={node.id} use:scrollTo={focused} onmouseover={own} onmouseleave={() => (hover = false)}>
+    <article class="sub" class:focused id={node.id} use:scrollTo={focused} onmouseover={own} onmouseleave={leave}>
       {#if badge}<b class="sn">{badge}</b>{/if}
       {@render tools()}
       {@render amendments()}
@@ -299,7 +304,7 @@
   {:else}
     <!-- Уровень 8: часть статьи / пункт -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_mouse_events_have_key_events -->
-    <article class="pt" class:focused class:hov={hover} id={node.id} use:scrollTo={focused} onmouseover={own} onmouseleave={() => (hover = false)}>
+    <article class="pt" class:focused class:hov={hover} id={node.id} use:scrollTo={focused} onmouseover={own} onmouseleave={leave}>
       <span class="num" class:empty={!badge} class:wide={law && node.kind === 'article'}>{badge || '•'}</span>
       <div class="body">
         {@render amendments()}
