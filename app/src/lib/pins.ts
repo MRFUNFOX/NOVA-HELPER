@@ -18,7 +18,7 @@ export interface Pin {
   badge: string;
   /** Короткое название документа */
   doc: string;
-  /** Откуда пункт, мелкой строкой сверху: «Семьи › Общие правила семейных неофиц. орг.», «Законы › Об оружии › Гл. V …» */
+  /** Откуда пункт, мелкой строкой сверху: «Семьи › Общие правила семейных неофиц. орг.», «Об оружии › Гл. V …» */
   path?: string;
   /** Раздел или статья рядом с номером: «Порядок создания неофициальной организации», «Использование и хранение…» */
   title?: string;
@@ -120,7 +120,8 @@ export function pinFrom(e: Entry, doc: string, group = ''): Pin {
   let title = '';
   const path: string[] = [];
   if (law) {
-    path.push('Законы', abbr(doc, 30));
+    // «Законы» не пишем: законы и так отличаются от правил жёлтым номером
+    path.push(abbr(doc, 30));
     if (chapter) path.push(abbr(`${chapter.label === 'Статья' ? 'Ст.' : chapter.kind === 'chapter' ? 'Гл.' : (chapter.label ?? 'Раздел')} ${chapter.number ?? ''} ${firstLine(chapter.text)}`.replace(/\s+/g, ' ').trim(), 30));
     title = titledArticle ? firstLine(e.node.text) : article ? firstLine(article.text) : '';
   } else {
