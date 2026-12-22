@@ -209,7 +209,7 @@
   function closeUpdateNews(go: boolean) {
     markNewsSeen(); newsUnseen = false;
     track('news', { id: NEWS_ID, go: go ? 1 : 0, where: 'game' });
-    if (go && !isOpen('ads')) gm.toggle('ads');
+    if (go && !isOpen('rules')) gm.toggle('rules');
   }
 </script>
 
