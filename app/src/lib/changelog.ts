@@ -19,6 +19,14 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.51',
+    test: true,
+    date: '2026-12-22',
+    items: [
+      'Правила и законы: разделы и главы верхнего уровня — по центру, с линиями по бокам',
+    ],
+  },
+  {
     version: '0.9.50',
     test: true,
     date: '2026-12-22',
