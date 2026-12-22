@@ -1,6 +1,12 @@
 {
  "versions": [
   {
+   "dbVersion": "2026.12.22-0241",
+   "path": "changelog/2026.12.22-0241.json",
+   "generatedAt": "2026-12-22T02:41:50.924Z",
+   "summary": "изменено пунктов: 44"
+  },
+  {
    "dbVersion": "2026.12.21-2105",
    "path": "changelog/2026.12.21-2105.json",
    "generatedAt": "2026-12-21T21:05:08.854Z",
@@ -293,12 +299,6 @@
    "path": "changelog/2026.11.17-0355.json",
    "generatedAt": "2026-11-17T03:55:40.014Z",
    "summary": "изменено пунктов: 1"
-  },
-  {
-   "dbVersion": "2026.11.14-2226",
-   "path": "changelog/2026.11.14-2226.json",
-   "generatedAt": "2026-11-14T22:26:35.375Z",
-   "summary": "удалено документов: 1"
   }
  ]
 }
