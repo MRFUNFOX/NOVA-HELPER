@@ -6,7 +6,7 @@ import type { RuleNode } from '@shared/types';
 import type { Entry } from './search';
 import type { BuyerPinData } from './prices';
 import type { Period } from './calc';
-import { nodeBadge } from './search';
+import { nodeBadge, tameCaps } from './search';
 import { docHasStars, lawMarks } from './lawmarks';
 
 export interface Pin {
@@ -18,6 +18,10 @@ export interface Pin {
   badge: string;
   /** Короткое название документа */
   doc: string;
+  /** Откуда пункт, мелкой строкой сверху: «Семьи › Общие правила семейных неофиц. орг.», «Законы › Об оружии › Гл. V …» */
+  path?: string;
+  /** Раздел или статья рядом с номером: «Порядок создания неофициальной организации», «Использование и хранение…» */
+  title?: string;
   law: boolean;
   /** Текст пункта; подпункты — отдельными строками */
   text: string;
@@ -81,11 +85,52 @@ export function pinnable(n: RuleNode): boolean {
   return !!n.text.trim() && n.kind !== 'section' && n.kind !== 'chapter' && !(n.kind === 'heading' && n.children.length > 0);
 }
 
-/** `doc` — короткое название документа (shortTitle из state) */
-export function pinFrom(e: Entry, doc: string): Pin {
+/** Цепочка предков пункта в документе (без самого пункта) */
+function ancestors(nodes: RuleNode[], id: string, trail: RuleNode[] = []): RuleNode[] | undefined {
+  for (const n of nodes) {
+    if (n.id === id) return trail;
+    const r = ancestors(n.children, id, [...trail, n]);
+    if (r) return r;
+  }
+  return undefined;
+}
+
+const firstLine = (t: string) => tameCaps((t.split('\n')[0] ?? '').replace(/\s*:\s*$/, '').trim());
+
+/** Длинные слова в названиях — сокращённо, чтобы строка пути влезала в окно */
+export function abbr(s: string, max = 26): string {
+  if (s.length <= max) return s;
+  return s
+    .replace(/неофициальн[а-яё]*/gi, (w) => (w[0] === 'Н' ? 'Неофиц.' : 'неофиц.'))
+    .replace(/государственн[а-яё]*/gi, (w) => (w[0] === 'Г' ? 'Гос.' : 'гос.'))
+    .replace(/организаци[а-яё]*/gi, (w) => (w[0] === 'О' ? 'Орг.' : 'орг.'))
+    .replace(/специальн[а-яё]*\s+средств[а-яё]*/gi, (w) => (w[0] === 'С' ? 'Спецсредства' : 'спецсредства'));
+}
+
+/** `doc` — короткое название документа (shortTitle из state), `group` — раздел меню («Семьи», «Кодексы») */
+export function pinFrom(e: Entry, doc: string, group = ''): Pin {
   const law = e.doc.scope === 'server';
   const marks = lawMarks(e.node, law);
-  const text = [marks.text.trim(), ...childLines(e.node, law)].filter(Boolean).join('\n');
+  const up = ancestors(e.doc.children, e.node.id) ?? [];
+  // Статья с частями: её первая строка — название, оно уходит в заголовок окна
+  const titledArticle = e.node.kind === 'article' && e.node.children.length > 0 && !e.node.text.includes('\n');
+  const article = [...up].reverse().find((n) => n.kind === 'article');
+  const chapter = [...up].reverse().find((n) => n.kind === 'chapter' || n.kind === 'section');
+  const heading = [...up].reverse().find((n) => n.kind === 'heading' || n.kind === 'section' || n.kind === 'chapter');
+  let title = '';
+  const path: string[] = [];
+  if (law) {
+    path.push('Законы', abbr(doc, 30));
+    if (chapter) path.push(abbr(`${chapter.label === 'Статья' ? 'Ст.' : chapter.kind === 'chapter' ? 'Гл.' : (chapter.label ?? 'Раздел')} ${chapter.number ?? ''} ${firstLine(chapter.text)}`.replace(/\s+/g, ' ').trim(), 30));
+    title = titledArticle ? firstLine(e.node.text) : article ? firstLine(article.text) : '';
+  } else {
+    // «Общие правила › Общие правила проекта» — группа повторяет начало названия, её не пишем
+    if (group && !doc.toLowerCase().startsWith(group.toLowerCase())) path.push(group);
+    path.push(abbr(doc));
+    title = heading ? firstLine(heading.text) : '';
+  }
+  const own = titledArticle ? '' : marks.text.trim();
+  const text = [own, ...childLines(e.node, law)].filter(Boolean).join('\n');
   const withStars = law && e.node.punishments.length > 0 && docHasStars(e.doc);
   return {
     key: `${e.doc.id}#${e.node.id}`,
@@ -93,6 +138,8 @@ export function pinFrom(e: Entry, doc: string): Pin {
     nodeId: e.node.id,
     badge: badgeOf(e),
     doc,
+    path: path.join(' › '),
+    ...(title ? { title } : {}),
     law,
     text,
     punish: e.node.punishments.map((p) => p.raw),
@@ -103,5 +150,5 @@ export function pinFrom(e: Entry, doc: string): Pin {
 
 /** Тексты закреплённых пунктов поменялись? (раскладку не сравниваем) */
 export function sameContent(a: Pin, b: Pin) {
-  return a.badge === b.badge && a.doc === b.doc && a.text === b.text && a.punish.join('|') === b.punish.join('|') && a.stars === b.stars && a.jur === b.jur;
+  return a.badge === b.badge && a.doc === b.doc && a.path === b.path && a.title === b.title && a.text === b.text && a.punish.join('|') === b.punish.join('|') && a.stars === b.stars && a.jur === b.jur;
 }

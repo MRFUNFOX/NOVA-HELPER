@@ -348,7 +348,14 @@
         <div class="h askref"><span class="badge">4.1</span><span class="doc">Общие правила проекта</span></div>
         <p class="askfoot">Образец: здесь появятся ответы на вопрос голосом. Это не закреплённое окно — двигай и настраивай его вид</p>
       {:else}
-        <div class="h"><span class="badge">{p.badge}</span>{#if p.jur}<span class="jur" data-j={p.jur}>{p.jur}</span>{/if}<span class="doc">{p.doc}</span></div>
+        {#if p.path !== undefined}
+          <!-- Откуда пункт: сверху путь, ниже номер с названием раздела или статьи (вариант D, 22.12.2026).
+               Номер у законов жёлтый, у правил алый -->
+          <div class="where">{p.path}</div>
+          <div class="ttl" class:law={p.law}><b>{p.law || !/^\d/.test(p.badge) ? p.badge : `п. ${p.badge}`}</b>{#if p.title}<span>{p.title}</span>{/if}{#if p.jur}<span class="jur" data-j={p.jur}>{p.jur}</span>{/if}</div>
+        {:else}
+          <div class="h"><span class="badge">{p.badge}</span>{#if p.jur}<span class="jur" data-j={p.jur}>{p.jur}</span>{/if}<span class="doc">{p.doc}</span></div>
+        {/if}
         <p class="text">{p.text}</p>
         {#if p.punish.length}
           <div class="pun">{#each p.punish as x (x)}{@const r = p.law ? realTime(x) : null}<span>{x}{#if r}<i>&nbsp;({r})</i>{/if}</span>{/each}</div>
@@ -448,6 +455,12 @@
   /* Вид как у вики: метки-«таблетки» (узор на окнах поверх игры владелец убрал 17.12.2026) */
   .badge { flex-shrink: 0; padding: 1px 8px; border-radius: 999px; background: rgba(255, 195, 0, 0.25); color: var(--accent-soft); font-weight: 800; font-size: 0.86em; }
   .doc { min-width: 0; font-size: 0.82em; color: rgba(255, 255, 255, 0.65); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .where { font-size: 0.72em; font-weight: 700; color: rgba(255, 255, 255, 0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
+  .ttl { --c: #ff4d5e; display: flex; align-items: baseline; gap: 0.5em; min-width: 0; margin-bottom: 0.45em; padding-bottom: 0.45em; border-bottom: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
+  .ttl.law { --c: var(--accent); }
+  .ttl b { flex-shrink: 0; color: var(--c); font-weight: 800; white-space: nowrap; }
+  .ttl span:not(.jur) { min-width: 0; font-size: 0.86em; font-weight: 700; color: rgba(255, 255, 255, 0.88); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ttl .jur { align-self: center; }
   .text { margin: 0; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
   .pun { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 0.5em; }
   .pun span { padding: 2px 9px; border-radius: 999px; background: rgba(255, 90, 95, 0.3); color: #ffc2c4; font-size: 0.86em; font-weight: 800; }

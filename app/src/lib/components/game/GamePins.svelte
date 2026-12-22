@@ -31,7 +31,7 @@
       {#each app.pins as p (p.key)}
         <li>
           <span class="badge" class:law={p.law} class:buy={!!p.kind}>{#if p.kind === 'buyer'}<Icon name="chartline" size={14} />{:else if p.kind === 'calc'}<Icon name="calc" size={14} />{:else}{p.badge}{/if}</span>
-          <span class="t"><b>{p.kind === 'buyer' ? p.buyer?.item ?? p.badge : p.kind === 'calc' ? p.badge : p.text.split('\n')[0]}</b><small>{p.doc}</small></span>
+          <span class="t"><b>{p.kind === 'buyer' ? p.buyer?.item ?? p.badge : p.kind === 'calc' ? p.badge : p.text.split('\n')[0]}</b><small>{p.path ?? p.doc}</small></span>
           <button class="x" aria-label="Открепить" title="Открепить" onclick={() => remove(p.key)}><Icon name="close" size={14} /></button>
         </li>
       {/each}
@@ -50,8 +50,9 @@
   .pins { padding: 8px 12px 14px; display: flex; flex-direction: column; gap: 10px; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   li { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid var(--border); }
-  .badge { flex-shrink: 0; min-width: 44px; height: 26px; padding: 0 6px; border-radius: 7px; background: var(--accent-tint); color: var(--accent-soft); font-size: 12px; font-weight: 800; display: grid; place-items: center; }
-  .badge.law { background: rgba(122, 162, 255, 0.12); color: #8fb0ff; }
+  .badge { flex-shrink: 0; min-width: 44px; height: 26px; padding: 0 6px; border-radius: 7px; background: rgba(255, 77, 94, 0.14); color: #ff6b79; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+  /* Как в окнах поверх игры: законы жёлтые, правила алые */
+  .badge.law { background: var(--accent-tint); color: var(--accent-soft); }
   .badge.buy { background: rgba(111, 220, 154, 0.12); color: #6fdc9a; }
   .t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .t b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
