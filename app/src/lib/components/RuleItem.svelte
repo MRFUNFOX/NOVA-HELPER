@@ -1,21 +1,22 @@
 <script lang="ts">
   /**
-   * Один узел дерева правил. Уровни оформлены по-разному, чтобы сразу было видно, что к чему относится:
-   *  раздел (верхний уровень)  — карточка с закреплённой шапкой: номер, название, число пунктов, сворачивание;
-   *  параграф / глава          — заголовок с жёлтой чертой (тоже закрепляется под шапкой раздела);
-   *  пункт                     — жёлтая плашка с номером слева;
-   *  подпункт                  — сдвинут вправо, соединён линией с пунктом, плашка-контур поменьше;
-   *  наказание                 — отдельная строка с молотком и цветными плашками.
+   * Один узел дерева правил и законов. Уровни утверждены владельцем (claude/rules-laws-design.md):
+   *  5 — раздел кодекса: по центру «Раздел II», название, число глав, по бокам тающие жёлтые линии;
+   *  6 — глава / раздел правил: жёлтая подпись сверху, название, справа число статей/пунктов, тонкая линия;
+   *  7 — статья с частями: строка заголовка на лёгкой подсветке, жёлтое «Статья 14» + название;
+   *  8 — часть / пункт: номер жёлтым в своей колонке, текст ровным краем, при наведении — кнопки;
+   *  9 — подпункт: под текстом пункта, своя короткая жёлтая полоса, номер подписью над текстом;
+   *  10 — пометки плашкой; 11 — наказания плашками; 13 — картинки; 14 — поправки строкой над пунктом.
    */
   import { slide } from 'svelte/transition';
   import type { Amendment, RuleNode, RuleDocument } from '@shared/types';
-  import Icon, { type IconName } from './Icon.svelte';
+  import Icon from './Icon.svelte';
   import RichText from './RichText.svelte';
   import RuleItem from './RuleItem.svelte';
   import Punishments from './Punishments.svelte';
+  import Stars from './Stars.svelte';
   import { app, formatDate } from '../state.svelte';
   import { nodeBadge, nodeLabel, tameCaps } from '../search';
-  import { backend } from '../backend';
   import { isStructural, matches, stats } from '../punish';
   import { fold } from '../motion';
   import { pinnable } from '../pins';
@@ -25,21 +26,22 @@
 
   let { node, doc, depth = 0, inPoint = false, law = false }: { node: RuleNode; doc: RuleDocument; depth?: number; inPoint?: boolean; law?: boolean } = $props();
 
-  const ANNOTATION: Record<string, { label: string; icon: IconName; tone: string }> = {
-    note: { label: 'Примечание', icon: 'info', tone: 'info' },
-    exception: { label: 'Исключение', icon: 'exception', tone: 'ok' },
-    explanation: { label: 'Пояснение', icon: 'info', tone: 'info' },
-    clarification: { label: 'Уточнение', icon: 'info', tone: 'info' },
+  const ANNOTATION: Record<string, { label: string; tone: string }> = {
+    note: { label: 'Примечание', tone: 'info' },
+    exception: { label: 'Исключение', tone: 'ok' },
+    explanation: { label: 'Пояснение', tone: 'info' },
+    clarification: { label: 'Уточнение', tone: 'info' },
+    comment: { label: 'Комментарий', tone: 'mute' },
   };
 
   const structural = $derived(isStructural(node));
   const shown = $derived(matches(node, app.filter, law));
   // В законах части статьи показываем все, если сама статья подходит под фильтр
   const children = $derived(app.filter === 'all' || (law && node.kind === 'article') ? node.children : node.children.filter((c) => matches(c, app.filter, law)));
-  /** Подпись на плашке: «4.1» в правилах, «ст. 12.1» и «ч. 2» в законах */
+  /** Подпись номера: «4.1» в правилах, «ст. 12.1» и «ч. 2» в законах */
   const badge = $derived(nodeBadge(node, law));
-  /** Статья с частями: первая строка — это её название */
-  const titled = $derived(node.kind === 'article' && node.children.length > 0 && !node.text.includes('\n'));
+  /** Статья с частями — строка заголовка (уровень 7), её первая строка — название */
+  const headed = $derived(node.kind === 'article' && node.children.length > 0);
   const focusId = $derived(app.view.kind === 'doc' ? app.view.focus : undefined);
   const focused = $derived(focusId === node.id);
   /** Статья УК: звёзды и вид статьи — отдельно от текста */
@@ -47,42 +49,70 @@
   const starsShown = $derived(law && !structural && node.punishments.length > 0 && docHasStars(doc) ? marks.stars : undefined);
   const firstLine = $derived(structural ? tameCaps((node.text.split('\n')[0] ?? '').replace(/\s*:\s*$/, '')) : (marks.text.split('\n')[0] ?? ''));
   const restText = $derived(marks.text.split('\n').slice(1).join('\n'));
-  const sub = $derived(inPoint || node.kind === 'part' || (!law && (node.number?.split('.').length ?? 0) > 2));
-  const count = $derived.by(() => {
-    if (!structural || depth !== 0) return 0;
-    const st = stats(node.children, law);
-    return app.filter === 'all' ? st.points : app.filter === 'severe' ? st.severe : st.punished;
+  /** Раздел кодекса (уровень 5) — по центру; всё остальное структурное — как глава (уровень 6) */
+  const centered = $derived(structural && node.kind === 'section');
+  const top = $derived(structural && depth === 0);
+  /** Заголовок-абзац (длинное описание документа или раздела вместо названия) — показываем вступлением, уровень 4 */
+  const prose = $derived(structural && node.kind === 'heading' && (node.text.split('\n')[0] ?? '').length > 110);
+  /** Подпись над названием: «Глава I», «Раздел II»; у разделов правил — «Раздел 4» по номерам пунктов */
+  const kicker = $derived.by(() => {
+    if (node.kind !== 'heading') return nodeLabel(node);
+    if (law || depth > 1) return '';
+    const n = firstNumber(node);
+    return n ? `Раздел ${n}` : '';
   });
-  const collapsed = $derived(!!app.collapsed[node.id] && app.filter === 'all');
+  const count = $derived.by(() => {
+    if (!structural) return '';
+    if (centered) {
+      const ch = node.children.filter(isStructural).length;
+      if (ch) return `${ch} ${plural(ch, ['глава', 'главы', 'глав'])}`;
+    }
+    const st = stats(node.children, law);
+    const n = app.filter === 'all' ? st.points : app.filter === 'severe' ? st.severe : st.punished;
+    return n ? `${n} ${plural(n, law ? ['статья', 'статьи', 'статей'] : ['пункт', 'пункта', 'пунктов'])}` : '';
+  });
+  const collapsed = $derived(top && !!app.collapsed[node.id] && app.filter === 'all');
 
   // Поправки, которые игроку важно увидеть (давно применённые — не шумим)
   const visible = $derived(node.amendments.filter((a) => a.status !== 'applied' || isRecent(a)));
-  let showOld = $state(false);
+  let open = $state<Record<number, boolean>>({});
   let copied = $state(false);
   let hover = $state(false);
+  let zoom = $state('');
   const canPin = $derived(app.pinsEnabled && pinnable(node));
   const pinned = $derived(canPin && app.isPinned(node.id));
+
+  function firstNumber(n: RuleNode): string {
+    for (const c of n.children) {
+      if (!isStructural(c) && c.number) return c.number.split('.')[0] ?? '';
+      const d = firstNumber(c);
+      if (d) return d;
+    }
+    return '';
+  }
 
   function isRecent(a: Amendment) {
     return !!a.effectiveAt && Date.now() - new Date(a.effectiveAt).getTime() < 14 * 864e5;
   }
 
   function stripNumber(t?: string) {
-    // В поправке текст начинается с номера пункта — он уже стоит на плашке слева
+    // В поправке текст начинается с номера пункта — он уже стоит слева
     return (t ?? '').replace(new RegExp(`^${(node.number ?? '').replace(/\./g, '\\.')}\\s*`), '');
   }
 
   function toggle() {
+    if (!top) return;
     if (app.collapsed[node.id]) delete app.collapsed[node.id];
     else app.collapsed[node.id] = true;
   }
 
-  function plural(n: number, articles: boolean) {
+  function plural(n: number, w: [string, string, string]) {
     const m10 = n % 10, m100 = n % 100;
-    const one = m10 === 1 && m100 !== 11, few = m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20);
-    if (articles) return one ? 'статья' : few ? 'статьи' : 'статей';
-    return one ? 'пункт' : few ? 'пункта' : 'пунктов';
+    if (m10 === 1 && m100 !== 11) return w[0];
+    return m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20) ? w[1] : w[2];
   }
+
+  function when(a: Amendment) { return a.effectiveAt ? formatDate(a.effectiveAt, false) : ''; }
 
   async function copy() {
     const where = node.number ? `${node.kind === 'article' ? 'ст.' : node.kind === 'part' && law ? 'ч.' : 'п.'} ${node.number} «${doc.title}»` : `«${doc.title}»`;
@@ -98,12 +128,12 @@
     return { update(f: boolean) { if (f) requestAnimationFrame(() => el.scrollIntoView({ block: 'center' })); } };
   }
 
-  // Высота шапки раздела — чтобы заголовок параграфа закреплялся ровно под ней
-  function measure(el: HTMLElement) {
-    const card = el.parentElement!;
-    const ro = new ResizeObserver(() => card.style.setProperty('--sec-h', `${el.offsetHeight}px`));
-    ro.observe(el);
-    return { destroy: () => ro.disconnect() };
+  // Картинка загрузилась: широкие баннеры мероприятий (≈3:1) в тексте не показываем
+  function loaded(e: Event) {
+    const img = e.currentTarget as HTMLImageElement;
+    const fig = img.closest('figure')!;
+    if (img.naturalHeight && img.naturalWidth / img.naturalHeight >= 2.6) fig.classList.add('banner');
+    else fig.classList.add('ready');
   }
 </script>
 
@@ -111,107 +141,164 @@
   {#each list as a, i (i)}
     {@const m = ANNOTATION[a.type] ?? ANNOTATION.note!}
     <div class="ann {m.tone} selectable">
-      <span class="ann-label"><Icon name={m.icon} size={15} />{m.label}</span>
-      <div class="ann-text"><RichText text={a.text} /></div>
+      <b>{m.label}</b>
+      <RichText text={a.text} />
     </div>
   {/each}
 {/snippet}
 
-<!-- Картинки с форума: у пунктов, а также у заголовков и описаний разделов (карты зон, схемы мероприятий) -->
+<!-- Картинки с форума: у пунктов, заголовков и описаний разделов (карты зон, схемы) -->
 {#snippet pictures()}
   {#each node.images as img (img.src)}
     <figure class="sk still">
-      <img src={img.url ?? img.src} alt={img.alt ?? 'Иллюстрация к пункту'} loading="lazy"
-        onload={(e) => (e.currentTarget as HTMLImageElement).closest('figure')!.classList.add('ready')}
+      <img src={img.url ?? img.src} alt={img.alt ?? 'Иллюстрация к пункту'} loading="lazy" onload={loaded}
         onerror={(e) => (e.currentTarget as HTMLImageElement).closest('figure')!.classList.add('broken')} />
+      <button class="zoom" onclick={() => (zoom = img.url ?? img.src)} title="Открыть крупнее" aria-label="Открыть картинку крупнее"><Icon name="external" size={14} /></button>
       <figcaption><button class="link" onclick={() => app.openLink(img.src)}>Картинка не загрузилась — открыть на форуме</button></figcaption>
     </figure>
   {/each}
 {/snippet}
 
+<!-- Поправки: бледная строка над пунктом; не внесённые — жёлтая с «Показать редакцию» -->
+{#snippet amendments()}
+  {#each visible as a, i (i)}
+    {@const warn = a.status !== 'applied' && a.status !== 'notice'}
+    <div class="am" class:warn>
+      <div class="am-line">
+        <Icon name={a.status === 'pending' ? 'history' : warn ? 'alert' : 'history'} size={14} />
+        <span class="am-t">
+          {#if a.status === 'overlaid'}Изменён поправкой{when(a) ? ` от ${when(a)}` : ''} — на форуме в основном тексте ещё старая редакция
+          {:else if a.status === 'unmerged' || a.status === 'conflict'}Есть поправка{when(a) ? ` от ${when(a)}` : ''}, основной текст на форуме ещё не обновлён
+          {:else if a.status === 'pending'}С {formatDate(a.effectiveAt)} вступает новая редакция
+          {:else if a.status === 'notice'}<RichText text={a.message ?? ''} />
+          {:else}Изменён {when(a)}{/if}
+        </span>
+        {#if warn}<button class="am-btn" onclick={() => (open[i] = !open[i])}>{open[i] ? 'Скрыть' : a.status === 'overlaid' ? 'Показать старую' : 'Показать редакцию'}</button>{/if}
+      </div>
+      {#if warn && open[i]}
+        <div class="am-more" transition:slide={fold}>
+          <div class="ed selectable" class:old={a.status === 'overlaid'}><RichText text={stripNumber(a.status === 'overlaid' ? a.previousText : a.newText)} /></div>
+          <button class="link" onclick={() => app.openLink(a.postUrl)}>Поправка на форуме</button>
+        </div>
+      {/if}
+    </div>
+  {/each}
+{/snippet}
+
+{#snippet tools()}
+  <!-- Кнопки появляются только под мышью: тысячи невидимых кнопок замедляют прокрутку -->
+  {#if hover || copied || pinned}
+    <span class="tools">
+      {#if hover || copied}
+        <button class="tb" onclick={copy} title="Скопировать с наказанием — например, для жалобы" aria-label="Скопировать"><Icon name={copied ? 'check' : 'copy'} size={15} /></button>
+      {/if}
+      {#if canPin}
+        <button class="tb" class:on={pinned} onclick={() => app.togglePin(node.id)}
+          title={pinned ? 'Открепить с экрана' : 'Закрепить на экране поверх игры'} aria-label={pinned ? 'Открепить с экрана' : 'Закрепить на экране'} aria-pressed={pinned}><Icon name="pin" size={15} /></button>
+      {/if}
+    </span>
+  {/if}
+{/snippet}
+
+{#snippet details()}
+  {@render annotations(node.annotations)}
+  {@render pictures()}
+  {#if node.punishments.length}<Punishments items={node.punishments} stars={headed ? undefined : starsShown} {law} bare />{/if}
+{/snippet}
+
 {#if shown}
-  {#if structural && depth === 0}
-    <!-- Раздел: карточка -->
-    <section class="sec" id={node.id}>
-      <button class="sec-head" use:measure onclick={toggle} aria-expanded={!collapsed}>
-        <span class="sec-badge" class:icon={!node.number}>
-          {#if node.number}{node.number}{:else}<Icon name="layers" size={18} />{/if}
-        </span>
-        <span class="sec-title">
-          {#if node.kind !== 'heading'}<span class="kicker">{node.kind === 'chapter' ? 'Глава' : node.label ?? 'Раздел'}</span>{/if}
-          <span class="t">{firstLine || nodeLabel(node)}</span>
-        </span>
-        {#if count}<span class="sec-count">{count} {plural(count, law)}</span>{/if}
-        <span class="chev" class:up={!collapsed}><Icon name="chevron" size={16} /></span>
-      </button>
+  {#if prose}
+    <div class="blk" id={node.id}>
+      <div class="intro lead selectable">
+        {#if depth === 0 && doc.children[0] === node}<div class="intro-lb">О документе</div>{/if}
+        <RichText text={node.text} />
+      </div>
+      {@render annotations(node.annotations)}
+      {#if node.images.length}{@render pictures()}{/if}
+      {#each children as child (child.id)}<RuleItem node={child} {doc} depth={depth + 1} {law} />{/each}
+    </div>
+  {:else if structural}
+    <!-- Уровни 5 и 6: раздел кодекса / глава / раздел правил -->
+    <section class="blk" class:top id={node.id}>
+      <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events, a11y_no_noninteractive_tabindex -->
+      <div class="head" class:l5={centered} class:l6={!centered} class:deep={!centered && depth > 1 && !kicker}
+        role={top ? 'button' : undefined} tabindex={top ? 0 : undefined} aria-expanded={top ? !collapsed : undefined}
+        onclick={toggle} onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), toggle())}>
+        {#if centered}
+          <div class="c">
+            {#if kicker}<small>{kicker}</small>{/if}
+            <h2>{firstLine || nodeLabel(node)}</h2>
+            {#if count}<span class="n">{count}</span>{/if}
+          </div>
+        {:else}
+          {#if kicker}<small>{kicker}</small>{/if}
+          <div class="r">
+            <h3>{firstLine || nodeLabel(node)}</h3>
+            {#if count}<span class="n">{count}</span>{/if}
+            {#if top}<span class="chev" class:up={!collapsed}><Icon name="chevron" size={14} /></span>{/if}
+          </div>
+        {/if}
+      </div>
       {#if !collapsed}
-        <div class="sec-body" transition:slide={fold}>
+        <div class="blk-body" transition:slide={fold}>
           {#if restText}<div class="intro selectable"><RichText text={restText} /></div>{/if}
           {@render annotations(node.annotations)}
-          {#if node.images.length}<div class="pics">{@render pictures()}</div>{/if}
+          {#if node.images.length}{@render pictures()}{/if}
           {#each children as child, i (child.id)}
-            <!-- Большие разделы достраиваются по главам, чтобы не подвешивать окно -->
-            <Lazy eager={i < 3 || contains(child, focusId)} estimate={estimate([child])} bare>
-              <RuleItem node={child} {doc} depth={1} {law} />
-            </Lazy>
+            {#if top}
+              <!-- Большие разделы достраиваются по главам, чтобы не подвешивать окно -->
+              <Lazy eager={i < 3 || contains(child, focusId)} estimate={estimate([child])} bare>
+                <RuleItem node={child} {doc} depth={depth + 1} {law} />
+              </Lazy>
+            {:else}
+              <RuleItem node={child} {doc} depth={depth + 1} {law} />
+            {/if}
           {/each}
         </div>
       {/if}
     </section>
-  {:else if structural}
-    <!-- Параграф / глава внутри раздела -->
-    <div class="para" class:deep={depth > 1} id={node.id}>
-      <h3 class="para-head" class:sticky={depth === 1}>
-        <span class="bar" aria-hidden="true"></span>
-        {#if node.kind !== 'heading'}<span class="chip-label">{nodeLabel(node)}</span>{/if}
-        <span class="t">{firstLine}</span>
-      </h3>
-      {#if restText}<div class="intro selectable"><RichText text={restText} /></div>{/if}
-      {@render annotations(node.annotations)}
-      {#if node.images.length}<div class="pics">{@render pictures()}</div>{/if}
-      {#each children as child (child.id)}
-        <RuleItem node={child} {doc} depth={depth + 1} {law} />
-      {/each}
-    </div>
-  {:else}
-    <!-- Пункт или подпункт -->
+  {:else if headed && !inPoint}
+    <!-- Уровень 7: статья с частями -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <article class="pt" class:sub class:focused class:loose={depth === 0} id={node.id} use:scrollTo={focused}
-      onmouseenter={() => (hover = true)} onmouseleave={() => (hover = false)}>
-      <span class="num" class:empty={!node.number}>{badge || '•'}</span>
-      <div class="body">
-        {#each visible as a, i (i)}
-          <div class="amend" class:warn={a.status !== 'applied' && a.status !== 'notice'}>
-            <Icon name={a.status === 'pending' ? 'history' : 'alert'} size={15} />
-            <div class="amend-text">
-              {#if a.status === 'overlaid'}
-                <b>Изменён поправкой{a.effectiveAt ? ` от ${formatDate(a.effectiveAt, false)}` : ''}.</b> Ниже — новая редакция; в основном тексте на форуме пункт ещё старый.
-                <button class="link" onclick={() => (showOld = !showOld)}>{showOld ? 'Скрыть старую' : 'Показать старую'}</button>
-                {#if showOld}<div class="old selectable" transition:slide={fold}><RichText text={stripNumber(a.previousText)} /></div>{/if}
-              {:else if a.status === 'unmerged' || a.status === 'conflict'}
-                <b>На форуме есть поправка{a.effectiveAt ? ` от ${formatDate(a.effectiveAt, false)}` : ''}</b>, но основной текст пункта не обновлён. Уточните у администрации; редакция из поправки:
-                <div class="new selectable"><RichText text={stripNumber(a.newText)} /></div>
-              {:else if a.status === 'pending'}
-                <b>С {formatDate(a.effectiveAt)} вступает новая редакция:</b>
-                <div class="new selectable"><RichText text={stripNumber(a.newText)} /></div>
-              {:else if a.status === 'notice'}
-                <div class="selectable"><RichText text={a.message ?? ''} /></div>
-              {:else}
-                Пункт изменён {formatDate(a.effectiveAt, false)}.
-              {/if}
-              <button class="link" onclick={() => app.openLink(a.postUrl)}>Поправка на форуме</button>
-            </div>
-          </div>
+    <article class="art" class:focused id={node.id} use:scrollTo={focused} onmouseenter={() => (hover = true)} onmouseleave={() => (hover = false)}>
+      <div class="art-head">
+        <small>Статья{node.number ? ` ${node.number}` : ''}</small>
+        <h4 class="selectable">{firstLine}</h4>
+        {#if marks.jur}<span class="jur" data-j={marks.jur}>{marks.jur}</span>{/if}
+        {#if starsShown}<span class="stars"><Stars n={starsShown} size={13} /></span>{/if}
+        {@render tools()}
+      </div>
+      <div class="art-body">
+        {@render amendments()}
+        {#if restText}<div class="text selectable"><RichText text={restText} /></div>{/if}
+        {@render details()}
+        {#each children as child (child.id)}
+          <RuleItem node={child} {doc} depth={depth + 1} {law} />
         {/each}
-
-        <div class="text selectable" class:titled class:has-jur={!!marks.jur}>{#if marks.jur}<span class="jur" data-j={marks.jur}>{marks.jur}</span> {/if}<RichText text={marks.text} /></div>
-
-        {@render annotations(node.annotations)}
-
-        {@render pictures()}
-
-        {#if node.punishments.length}<Punishments items={node.punishments} stars={starsShown} {law} />{/if}
-
+      </div>
+    </article>
+  {:else if inPoint}
+    <!-- Уровень 9: подпункт -->
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <article class="sub" class:focused id={node.id} use:scrollTo={focused} onmouseenter={() => (hover = true)} onmouseleave={() => (hover = false)}>
+      {#if badge}<b class="sn">{badge}</b>{/if}
+      {@render tools()}
+      {@render amendments()}
+      <div class="text selectable" class:has-jur={!!marks.jur}>{#if marks.jur}<span class="jur" data-j={marks.jur}>{marks.jur}</span> {/if}<RichText text={marks.text} /></div>
+      {@render details()}
+      {#each children as child (child.id)}
+        <RuleItem node={child} {doc} depth={depth + 1} inPoint {law} />
+      {/each}
+    </article>
+  {:else}
+    <!-- Уровень 8: часть статьи / пункт -->
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <article class="pt" class:focused class:hov={hover} id={node.id} use:scrollTo={focused} onmouseenter={() => (hover = true)} onmouseleave={() => (hover = false)}>
+      <span class="num" class:empty={!badge} class:wide={law && node.kind === 'article'}>{badge || '•'}</span>
+      <div class="body">
+        {@render amendments()}
+        <div class="text selectable" class:has-jur={!!marks.jur}>{#if marks.jur}<span class="jur" data-j={marks.jur}>{marks.jur}</span> {/if}<RichText text={marks.text} /></div>
+        {@render details()}
         {#if children.length}
           <div class="subs">
             {#each children as child (child.id)}
@@ -220,255 +307,148 @@
           </div>
         {/if}
       </div>
-      <!-- Кнопки появляются только под мышью: тысячи невидимых кнопок замедляют прокрутку -->
-      {#if hover || copied}
-        <button class="copy" class:shifted={canPin} onclick={copy} title="Скопировать пункт с наказанием — например, для жалобы" aria-label="Скопировать пункт">
-          <Icon name={copied ? 'check' : 'copy'} size={15} />
-        </button>
-      {/if}
-      <!-- Закрепить поверх игры (пока только в режиме разработчика). Закреплённый пункт отмечен всегда. -->
-      {#if canPin && (hover || pinned)}
-        <button class="pinbtn" class:on={pinned} onclick={() => app.togglePin(node.id)}
-          title={pinned ? 'Открепить с экрана' : 'Закрепить на экране поверх игры'} aria-label={pinned ? 'Открепить с экрана' : 'Закрепить на экране'} aria-pressed={pinned}>
-          <Icon name="pin" size={15} />
-        </button>
-      {/if}
+      {@render tools()}
     </article>
   {/if}
 {/if}
 
+{#if zoom}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="lightbox" onclick={() => (zoom = '')}>
+    <img src={zoom} alt="Картинка крупно" />
+    <button class="tb close" aria-label="Закрыть"><Icon name="close" size={18} /></button>
+  </div>
+{/if}
+
 <style>
-  /* ── Раздел ── */
-  .sec {
-    margin-top: 16px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    /* без overflow: hidden — иначе не работает закрепление шапки */
-  }
-  .sec-head {
-    position: sticky;
-    top: 0;
-    z-index: 3;
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    width: 100%;
-    padding: 14px 16px;
-    border: 0;
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    background: var(--surface);
-    text-align: left;
+  /* ── Уровни 5 и 6 ── */
+  .head { scroll-margin: 80px; }
+  .head[role='button'] { cursor: pointer; }
+  .head small { display: block; font-size: 12.5px; font-weight: 700; color: var(--accent-soft); margin-bottom: 2px; }
+  .head .n { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
 
-  }
-  .sec-head[aria-expanded='false'] { border-radius: var(--radius-lg); }
-  .sec-head[aria-expanded='true'] { border-bottom: 1px solid var(--border); }
-  .sec-head:hover { background: #24252a; }
-  .sec-badge {
-    display: grid; place-items: center; flex-shrink: 0;
-    min-width: 40px; height: 40px; padding: 0 8px;
-    border-radius: var(--radius);
-    background: var(--accent); color: var(--on-accent);
-    font-size: var(--fs-lg); font-weight: 800; font-variant-numeric: tabular-nums;
-  }
-  .sec-badge.icon { background: var(--accent-tint); color: var(--accent); }
-  .sec-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .kicker { font-size: var(--fs-xs); font-weight: 700; color: var(--accent); }
-  .sec-title .t { font-size: var(--fs-lg); font-weight: 800; line-height: 1.3; color: var(--text); }
-  .sec-count { flex-shrink: 0; font-size: var(--fs-xs); font-weight: 600; color: var(--text-muted); }
-  .chev { display: grid; color: var(--text-muted); transition: transform 0.22s var(--ease); }
+  .l5 { display: flex; align-items: center; gap: 18px; margin: 30px 0 10px; text-align: center; }
+  .l5::before, .l5::after { content: ''; flex: 1; height: 1px; }
+  .l5::before { background: linear-gradient(90deg, transparent, rgba(255, 195, 0, 0.45)); }
+  .l5::after { background: linear-gradient(90deg, rgba(255, 195, 0, 0.45), transparent); }
+  .l5 .c { max-width: 70%; }
+  .l5 h2 { margin: 0; font-size: 16.5px; font-weight: 700; line-height: 1.35; color: var(--text); }
+  .l5 .n { display: block; margin-top: 3px; }
+
+  .l6 { margin: 24px 0 6px; }
+  .l6 .r { display: flex; align-items: baseline; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  .l6 h3 { flex: 1; min-width: 0; margin: 0; font-size: 15.5px; font-weight: 700; line-height: 1.35; color: var(--text); }
+  .l6.deep { margin-top: 18px; }
+  .l6.deep h3 { font-size: 14.5px; color: var(--text-dim); }
+  .chev { display: grid; align-self: center; color: var(--text-muted); transition: transform 0.2s var(--ease); }
   .chev.up { transform: rotate(90deg); }
-  .sec-body { padding: 4px 16px 10px; }
+  .head[role='button']:hover h3, .head[role='button']:hover h2 { color: #fff; }
 
-  .intro { color: var(--text-dim); font-size: var(--fs-sm); margin: 10px 0 4px; }
-  .pics { margin: 0 0 12px; }
+  .intro.lead { margin: 20px 0 8px; font-size: 15px; }
+  .intro-lb { font-size: 13px; font-weight: 700; color: var(--text-dim); padding-bottom: 8px; margin-bottom: 6px; border-bottom: 1px solid var(--border); }
+  .intro { margin: 10px 0 6px; padding: 2px 0 2px 16px; border-left: 3px solid rgba(255, 195, 0, 0.5); color: var(--text-dim); font-size: 14.5px; line-height: 1.65; }
 
-  /* ── Параграф ── */
-  .para { margin-top: 6px; }
-  .para + :global(.pt), .para + .para { margin-top: 6px; }
-  .para-head {
-    display: flex; align-items: center; gap: 10px;
-    margin: 0 -16px;
-    padding: 12px 16px 10px;
-    font-size: var(--fs-md); font-weight: 800; line-height: 1.35; color: var(--text);
-    background: var(--surface);
-  }
-  .para-head.sticky { position: sticky; top: var(--sec-h, 69px); z-index: 2; }
-  .para.deep .para-head { font-size: var(--fs-sm); color: var(--text-dim); margin: 0; padding: 10px 0 6px; }
-  .bar { width: 3px; align-self: stretch; min-height: 18px; border-radius: 2px; background: var(--accent); flex-shrink: 0; }
-  .para.deep .bar { background: var(--accent-line); }
-  .chip-label {
-    flex-shrink: 0;
-    padding: 2px 8px; border-radius: var(--radius-sm);
-    background: var(--accent-tint); color: var(--accent);
-    font-size: var(--fs-xs); font-weight: 800;
-  }
+  /* ── Уровень 7: статья ── */
+  .art { margin-top: 16px; scroll-margin: 140px; }
+  .art-head { position: relative; display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 9px; background: rgba(255, 255, 255, 0.035); }
+  .art-head small { font-size: 12px; font-weight: 700; color: var(--accent-soft); white-space: nowrap; }
+  .art-head h4 { flex: 1; min-width: 0; margin: 0; font-size: 14.5px; font-weight: 700; line-height: 1.4; color: var(--text); }
+  .art-head .tools { position: static; }
+  .stars { display: inline-flex; flex-shrink: 0; }
+  .art-body { margin: 4px 0 0 10px; }
+  .art-body > .text { margin: 6px 0 0; line-height: 1.6; }
 
-  /* ── Пункт ── */
+  /* ── Уровень 8: часть / пункт ── */
   .pt {
     position: relative;
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 0 14px;
-    padding: 14px 36px 14px 0;
-    border-top: 1px solid var(--border);
-    scroll-margin: 140px;
-    border-radius: var(--radius);
-  }
-  .para > .para-head + .pt, .para > .intro + .pt, .sec-body > .pt:first-child { border-top: 0; }
-  .pt.loose {
+    gap: 0 10px;
     margin-top: 10px;
-    padding: 16px 44px 16px 16px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
+    padding: 9px 68px 9px 8px;
+    border-radius: 9px;
+    scroll-margin: 140px;
+    transition: background 0.15s var(--ease);
   }
-  .num {
-    display: grid; place-items: center;
-    min-width: 54px; height: 28px; padding: 0 8px;
-    border-radius: var(--radius-sm);
-    background: var(--accent-tint);
-    color: var(--accent);
-    font-size: var(--fs-sm); font-weight: 800; font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    transition: background 0.2s var(--ease), color 0.2s var(--ease);
-  }
-  .num.empty { min-width: 28px; }
+  .pt.hov { background: rgba(255, 255, 255, 0.035); }
+  .num { min-width: 34px; color: var(--accent-soft); font-weight: 700; font-size: 14.3px; line-height: 1.6; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .num.empty { color: var(--text-muted); }
+  .num.wide { min-width: 58px; }
   .body { min-width: 0; }
-  .text { line-height: 1.6; padding-top: 2px; }
-  .text.titled { font-weight: 700; color: var(--text); }
+  .text { font-size: 14.3px; line-height: 1.6; color: #dfe1e5; }
   .text.has-jur :global(p:first-child) { display: inline; }
-  .jur { display: inline-block; vertical-align: 1px; margin-right: 2px; padding: 1px 7px; border-radius: 6px; font-size: var(--fs-xs); font-weight: 700; background: var(--info-tint); color: var(--info); }
+  .jur { display: inline-block; flex-shrink: 0; vertical-align: 1px; margin-right: 2px; padding: 1px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 700; background: var(--info-tint); color: var(--info); }
   .jur[data-j='Региональная'] { background: var(--success-tint, rgba(111, 220, 154, 0.12)); color: var(--success, #6fdc9a); }
   .jur[data-j='Финансовая'] { background: var(--accent-tint); color: var(--accent-soft); }
 
-  /* Подпункты: ветка от пункта */
-  .subs { margin-top: 10px; display: flex; flex-direction: column; }
-  .pt.sub {
-    padding: 8px 32px 8px 18px;
-    border-top: 0;
-    gap: 0 12px;
-  }
-  .pt.sub::before {
-    content: '';
-    position: absolute; left: 0; top: 0; bottom: 0;
-    width: 2px; border-radius: 2px;
-    background: var(--border-strong);
-  }
-  .pt.sub:last-child::before { bottom: auto; height: 22px; }
-  .pt.sub::after {
-    content: '';
-    position: absolute; left: 0; top: 21px;
-    width: 12px; height: 2px; border-radius: 2px;
-    background: var(--border-strong);
-  }
-  .pt.sub > .num {
-    min-width: 46px; height: 24px;
-    background: transparent;
-    border: 1px solid var(--accent-line);
-    color: var(--accent-soft);
-    font-size: var(--fs-xs);
-  }
-  .pt.sub > .body > .text { font-size: var(--fs-sm); color: var(--text-dim); line-height: 1.55; }
+  /* ── Уровень 9: подпункт ── */
+  .subs { margin-top: 4px; }
+  .sub { position: relative; margin: 16px 0; padding: 2px 60px 2px 12px; border-left: 2px solid rgba(255, 195, 0, 0.4); scroll-margin: 140px; }
+  .sub:last-child { margin-bottom: 4px; }
+  .sn { display: block; font-size: 12px; font-weight: 700; color: var(--accent-soft); margin-bottom: 1px; }
+  .sub > .text { font-size: 14px; line-height: 1.55; color: #d9dbe0; }
+
+  /* ── Кнопки копировать / закрепить ── */
+  .tools { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; }
+  .sub > .tools { top: 0; right: 0; }
+  .tb { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 7px; background: var(--surface-3, #26262a); color: var(--text-dim); cursor: pointer; animation: tb-in 0.12s var(--ease); }
+  .tb:hover { color: var(--text); background: #2f2f34; }
+  .tb.on { background: var(--accent); color: var(--on-accent); }
+  .tb.on:hover { background: var(--accent-soft); }
+  @keyframes tb-in { from { opacity: 0; } }
 
   /* Переход из поиска: пункт мягко подсвечивается */
-  .pt.focused > .num { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-  .pt.focused { animation: focus-pulse 2.4s var(--ease) both; }
+  .focused { animation: focus-pulse 2.4s var(--ease) both; }
+  .sub.focused { border-radius: 0 8px 8px 0; }
   @keyframes focus-pulse {
-    0%, 30% { background: rgba(255, 195, 0, 0.14); box-shadow: 0 0 0 1px var(--accent-line); }
-    100% { background: rgba(255, 195, 0, 0.04); box-shadow: 0 0 0 1px rgba(255, 195, 0, 0.12); }
+    0%, 30% { background: rgba(255, 195, 0, 0.14); }
+    100% { background: rgba(255, 195, 0, 0.04); }
   }
 
-  /* ── Примечания и исключения ── */
-  .ann {
-    margin-top: 10px;
-    padding: 10px 12px;
-    border-radius: var(--radius);
-    background: var(--info-tint);
-    font-size: var(--fs-sm);
-    color: var(--text-dim);
-  }
-  .ann.ok { background: var(--success-tint); }
-  .ann-label { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: var(--fs-xs); color: var(--info); margin-bottom: 4px; }
-  .ann.ok .ann-label { color: var(--success); }
-  .ann-text { line-height: 1.55; }
-  .sec-body > .ann, .para > .ann { margin-bottom: 8px; }
+  /* ── Уровень 10: пометки плашкой ── */
+  .ann { --k: #4da3ff; margin: 10px 0 4px; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--k) 8%, transparent); font-size: 13.6px; line-height: 1.55; color: var(--text-dim); }
+  .ann.ok { --k: #3ddc84; }
+  .ann.mute { --k: #8d939c; }
+  .ann > b { display: block; font-size: 12px; font-weight: 700; color: var(--k); margin-bottom: 1px; }
+  .blk-body > .ann { margin-bottom: 8px; }
 
-  /* ── Поправки ── */
-  .amend {
-    display: flex; gap: 9px;
-    margin-bottom: 10px;
-    padding: 10px 12px;
-    border-radius: var(--radius);
-    background: var(--surface-2);
-    font-size: var(--fs-sm);
-    color: var(--text-dim);
-  }
-  .amend.warn { background: var(--accent-tint); color: var(--accent-soft); }
-  .amend :global(svg) { flex-shrink: 0; margin-top: 2px; }
-  .amend-text { min-width: 0; }
-  .amend b { color: var(--text); }
-  .amend.warn b { color: var(--accent); }
-  .new, .old { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--accent); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: rgba(0, 0, 0, 0.25); color: var(--text); }
-  .old { border-left-color: var(--text-muted); color: var(--text-dim); text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, 0.25); }
-  .link { border: 0; background: none; padding: 0; color: var(--accent-soft); text-decoration: underline; text-underline-offset: 2px; font-size: inherit; margin-left: 4px; }
+  /* ── Уровень 14: поправки строкой ── */
+  .am { margin-bottom: 6px; border-radius: 8px; background: rgba(255, 255, 255, 0.035); color: var(--text-muted); font-size: 12.5px; line-height: 1.45; }
+  .am.warn { background: rgba(255, 195, 0, 0.06); color: #e9c766; }
+  .am-line { display: flex; align-items: center; gap: 8px; padding: 5px 10px; }
+  .am-line :global(svg) { flex-shrink: 0; }
+  .am-t { flex: 1; min-width: 0; }
+  .am-btn { flex-shrink: 0; border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--accent-soft); cursor: pointer; white-space: nowrap; }
+  .am-btn:hover { color: var(--accent); }
+  .am-more { padding: 0 10px 8px; }
+  .ed { margin-bottom: 6px; padding: 6px 10px; border-left: 2px solid var(--accent); border-radius: 0 6px 6px 0; background: rgba(0, 0, 0, 0.25); color: var(--text); font-size: 13.6px; line-height: 1.55; }
+  .ed.old { border-left-color: var(--text-muted); color: var(--text-dim); text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, 0.25); }
+  .link { border: 0; background: none; padding: 0; color: var(--accent-soft); text-decoration: underline; text-underline-offset: 2px; font-size: inherit; cursor: pointer; }
 
-  /* ── Картинки: серая плашка, пока грузится ── */
-  figure { margin: 12px 0 0; min-height: 140px; border-radius: var(--radius); overflow: hidden; max-width: 100%; }
-  figure img { max-width: 100%; display: block; opacity: 0; transition: opacity 0.25s var(--ease); }
+  /* ── Уровень 13: картинки во всю ширину ── */
+  figure { position: relative; margin: 12px 0 0; min-height: 140px; border-radius: 10px; overflow: hidden; }
+  figure img { width: 100%; display: block; opacity: 0; transition: opacity 0.25s var(--ease); }
+  .zoom { position: absolute; top: 8px; right: 8px; display: none; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: rgba(0, 0, 0, 0.6); color: #fff; cursor: pointer; }
   :global(figure.ready) { min-height: 0; background: none; }
   :global(figure.ready) img { opacity: 1; }
+  :global(figure.ready) .zoom { display: grid; }
+  :global(figure.banner) { display: none; }
   figcaption { display: none; font-size: var(--fs-xs); padding: 10px; }
   :global(figure.broken) { min-height: 0; background: var(--surface-2); }
   :global(figure.broken) img { display: none; }
   :global(figure.broken) figcaption { display: block; }
+  .lightbox { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 40px; background: rgba(0, 0, 0, 0.85); cursor: zoom-out; }
+  .lightbox img { max-width: 100%; max-height: 100%; border-radius: 10px; }
+  .lightbox .close { position: absolute; top: 16px; right: 16px; }
 
-  /* ── Копировать ── */
-  .copy {
-    position: absolute; top: 10px; right: 0;
-    display: grid; place-items: center;
-    width: 30px; height: 30px;
-    border: 0; border-radius: var(--radius-sm);
-    background: none; color: var(--text-muted);
-    opacity: 0;
-    transition: opacity 0.15s var(--ease), background 0.15s var(--ease), color 0.15s var(--ease);
+  /* Узкое окно в игре: кнопки друг под другом, текст шире */
+  @container doc (max-width: 760px) {
+    .pt { padding-right: 42px; }
+    .sub { padding-right: 36px; }
+    .pt > .tools, .sub > .tools { flex-direction: column; }
   }
-  .pt.loose > .copy { top: 12px; right: 8px; }
-  .pt.sub > .copy { top: 4px; }
-  .pt:hover > .copy, .copy:focus-visible { opacity: 1; }
-  .copy { animation: copy-in 0.12s var(--ease); }
-  @keyframes copy-in { from { opacity: 0; } }
-  .copy:hover { background: var(--surface-2); color: var(--text); }
-
-  /* ── Закрепить на экране ── */
-  .copy.shifted { right: 34px; }
-  .pt.loose > .copy.shifted { right: 42px; }
-  .pinbtn {
-    position: absolute; top: 10px; right: 0;
-    display: grid; place-items: center;
-    width: 30px; height: 30px;
-    border: 0; border-radius: var(--radius-sm);
-    background: none; color: var(--text-muted);
-    transition: background 0.15s var(--ease), color 0.15s var(--ease);
-    animation: copy-in 0.12s var(--ease);
-  }
-  .pt.loose > .pinbtn { top: 12px; right: 8px; }
-  .pt.sub > .pinbtn { top: 4px; }
-  .pinbtn:hover { background: var(--surface-2); color: var(--text); }
-  .pinbtn.on { background: var(--accent); color: var(--on-accent); }
-  .pinbtn.on:hover { background: var(--accent-soft); color: var(--on-accent); }
-
   @media (max-width: 479px) {
-    .sec-head { padding: 12px; gap: 10px; }
-    .sec-body { padding: 2px 12px 8px; }
-    .para-head { margin: 0 -12px; padding: 10px 12px 8px; }
-    .sec-count { display: none; }
-    .pt { gap: 0 10px; padding-right: 28px; }
-    .num { min-width: 46px; padding: 0 6px; }
-    .pt.sub { padding-left: 14px; }
-  }
-  @media (max-width: 379px) {
-    .pt { grid-template-columns: 1fr; gap: 8px; }
-    .num { justify-self: start; }
+    .pt { padding-right: 8px; }
+    .sub { padding-right: 8px; }
   }
 </style>

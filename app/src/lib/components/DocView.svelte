@@ -7,6 +7,7 @@
   import { contains, estimate } from '../tree';
   import { app, categoryLabel, docCategory, shortTitle } from '../state.svelte';
   import { backend } from '../backend';
+  import { tameCaps } from '../search';
   import { isStructural, matches, stats, type Filter } from '../punish';
 
   let { doc }: { doc: RuleDocument } = $props();
@@ -24,6 +25,7 @@
   const roots = $derived(wrapper ? wrapper.children : doc.children);
   // Короткий заголовок вроде «Общая часть» вступлением не показываем — это просто подпись
   const preamble = $derived.by(() => { const t = wrapper?.text.trim() ?? ''; return t.includes('\n') || t.length > 60 ? t : ''; });
+  const introLines = $derived(preamble.split('\n').map((l) => l.replace(/^\s*[-•]\s+/, '').trim()).filter(Boolean));
   const group = $derived(categoryLabel(docCategory(doc)));
   /** Сколько документов в том же разделе меню — если больше одного, «хлебная крошка» ведёт к ним */
   const siblings = $derived(app.categories.find((c) => c.category === docCategory(doc))?.docs.length ?? 0);
@@ -103,7 +105,13 @@
   {/if}
 
   {#if preamble}
-    <div class="preamble selectable"><RichText text={preamble} /></div>
+    <!-- Уровень 4: вступление — без рамки, жёлтая полоса, подпись; несколько строк — список -->
+    <div class="intro selectable">
+      <div class="intro-lb">О документе</div>
+      {#if introLines.length > 1}
+        <ul>{#each introLines as l, i (i)}<li><RichText text={l} /></li>{/each}</ul>
+      {:else}<RichText text={preamble} />{/if}
+    </div>
   {/if}
 
   {#if warnings}
@@ -123,17 +131,23 @@
     </div>
   {/if}
 
+  <div class="col">
   {#each blocks as b, i (b.kind === 'sec' ? b.nodes[0]!.id : `g${i}`)}
     <Lazy eager={i < 2 || b.nodes.some((n) => contains(n, focus))} estimate={estimate(b.nodes, b.nodes.length === 1 && !!app.collapsed[b.nodes[0]!.id])}>
       {#if b.kind === 'sec'}
         <RuleItem node={b.nodes[0]!} {doc} {law} />
       {:else}
         <div class="group">
+          {#if wrapper && i === 0 && !preamble && !law}
+            <!-- Общий заголовок документа на форуме — это на деле первый раздел («Общее положение»): показываем как раздел -->
+            <div class="l6"><small>Раздел {b.nodes[0]?.number?.split('.')[0] ?? 1}</small><div class="r"><h3>{tameCaps(wrapper.text.split('\n')[0] ?? '')}</h3></div></div>
+          {/if}
           {#each b.nodes as n (n.id)}<RuleItem node={n} {doc} depth={1} {law} />{/each}
         </div>
       {/if}
     </Lazy>
   {/each}
+  </div>
 
   {#each doc.looseAmendments as a, i (i)}
     <p class="note"><Icon name="alert" size={15} /> {a.message} <button class="link" onclick={() => app.openLink(a.postUrl)}>Поправка на форуме</button></p>
@@ -143,7 +157,9 @@
 <style>
   .server-note { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: var(--fs-xs); color: var(--text-muted); }
   .server-note :global(svg) { flex-shrink: 0; }
-  .doc { max-width: 860px; padding: 22px 24px 64px; container: doc / inline-size; }
+  .doc { padding: 22px 24px 64px; container: doc / inline-size; }
+  /* Текст документа — не шире 1100px: длинную строку тяжело читать (утверждено на Full HD) */
+  .col { max-width: 1100px; }
   .crumbs { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 600; color: var(--text-muted); margin-bottom: 8px; min-width: 0; }
   .crumbs span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .crumbs .here { color: var(--text-dim); }
@@ -180,12 +196,20 @@
   .stat-label { grid-area: label; font-size: var(--fs-xs); font-weight: 600; color: var(--text-dim); line-height: 1.3; }
   .stat-value { grid-area: value; font-size: var(--fs-2xl); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 
-  .preamble { margin-top: 18px; padding: 14px 16px; border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent); color: var(--text-dim); font-size: var(--fs-sm); line-height: 1.6; max-height: 220px; overflow-y: auto; }
+  .intro { max-width: 1100px; margin-top: 20px; padding: 2px 0 2px 16px; border-left: 3px solid rgba(255, 195, 0, 0.5); }
+  .intro-lb { font-size: 13px; font-weight: 700; color: var(--text-dim); padding-bottom: 8px; margin-bottom: 6px; border-bottom: 1px solid var(--border); }
+  .intro, .intro li { font-size: 15px; line-height: 1.65; color: var(--text-dim); }
+  .intro ul { list-style: none; margin: 0; padding: 0; }
+  .intro li { display: flex; gap: 10px; padding: 3px 0; }
+  .intro li::before { content: ''; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--text-muted); margin-top: 11px; }
   .toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 16px; margin-bottom: -6px; }
   .filter-note { flex: 1; font-size: var(--fs-sm); color: var(--text-dim); }
 
-  .group { margin-top: 16px; padding: 2px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
-  .group > :global(.pt:first-child) { border-top: 0; }
+  .group { margin-top: 12px; }
+  .l6 { margin: 24px 0 6px; }
+  .l6 small { display: block; font-size: 12.5px; font-weight: 700; color: var(--accent-soft); margin-bottom: 2px; }
+  .l6 .r { padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  .l6 h3 { margin: 0; font-size: 15.5px; font-weight: 700; line-height: 1.35; color: var(--text); }
 
   .note { display: flex; gap: 8px; align-items: flex-start; margin: 16px 0 0; padding: 10px 12px; border-radius: var(--radius); background: var(--accent-tint); color: var(--accent-soft); font-size: var(--fs-sm); }
   .note :global(svg) { flex-shrink: 0; margin-top: 3px; }
