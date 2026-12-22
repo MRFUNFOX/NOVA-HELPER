@@ -82,6 +82,11 @@
   const canPin = $derived(app.pinsEnabled && pinnable(node));
   const pinned = $derived(canPin && app.isPinned(node.id));
 
+  /** Под мышью именно этот пункт, а не его подпункт: у вложенного — свои кнопки */
+  function own(e: MouseEvent) {
+    hover = (e.target as Element).closest('article') === e.currentTarget;
+  }
+
   function firstNumber(n: RuleNode): string {
     for (const c of n.children) {
       if (!isStructural(c) && c.number) return c.number.split('.')[0] ?? '';
@@ -259,9 +264,10 @@
     </section>
   {:else if headed && !inPoint}
     <!-- Уровень 7: статья с частями -->
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <article class="art" class:focused id={node.id} use:scrollTo={focused} onmouseenter={() => (hover = true)} onmouseleave={() => (hover = false)}>
-      <div class="art-head">
+    <article class="art" class:focused id={node.id} use:scrollTo={focused}>
+      <!-- Кнопки статьи — только под мышью на строке заголовка, а не на её частях -->
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="art-head" onmouseenter={() => (hover = true)} onmouseleave={() => (hover = false)}>
         <small>Статья{node.number ? ` ${node.number}` : ''}</small>
         <h4 class="selectable">{firstLine}</h4>
         {#if marks.jur}<span class="jur" data-j={marks.jur}>{marks.jur}</span>{/if}
@@ -279,8 +285,8 @@
     </article>
   {:else if inPoint}
     <!-- Уровень 9: подпункт -->
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <article class="sub" class:focused id={node.id} use:scrollTo={focused} onmouseenter={() => (hover = true)} onmouseleave={() => (hover = false)}>
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_mouse_events_have_key_events -->
+    <article class="sub" class:focused id={node.id} use:scrollTo={focused} onmouseover={own} onmouseleave={() => (hover = false)}>
       {#if badge}<b class="sn">{badge}</b>{/if}
       {@render tools()}
       {@render amendments()}
@@ -292,8 +298,8 @@
     </article>
   {:else}
     <!-- Уровень 8: часть статьи / пункт -->
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <article class="pt" class:focused class:hov={hover} id={node.id} use:scrollTo={focused} onmouseenter={() => (hover = true)} onmouseleave={() => (hover = false)}>
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_mouse_events_have_key_events -->
+    <article class="pt" class:focused class:hov={hover} id={node.id} use:scrollTo={focused} onmouseover={own} onmouseleave={() => (hover = false)}>
       <span class="num" class:empty={!badge} class:wide={law && node.kind === 'article'}>{badge || '•'}</span>
       <div class="body">
         {@render amendments()}
@@ -370,7 +376,7 @@
     scroll-margin: 140px;
     transition: background 0.15s var(--ease);
   }
-  .pt.hov { background: rgba(255, 255, 255, 0.035); }
+  .pt.hov { background: rgba(255, 255, 255, 0.05); }
   .num { min-width: 34px; color: var(--accent-soft); font-weight: 700; font-size: 14.3px; line-height: 1.6; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .num.empty { color: var(--text-muted); }
   .num.wide { min-width: 58px; }
@@ -391,9 +397,10 @@
   /* ── Кнопки копировать / закрепить ── */
   .tools { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; }
   .sub > .tools { top: 0; right: 0; }
-  .tb { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 7px; background: var(--surface-3, #26262a); color: var(--text-dim); cursor: pointer; animation: tb-in 0.12s var(--ease); }
-  .tb:hover { color: var(--text); background: #2f2f34; }
-  .tb.on { background: var(--accent); color: var(--on-accent); }
+  /* Кнопки должны быть видны и в полупрозрачном окне поверх игры: светлый фон, светлая иконка, тонкая рамка */
+  .tb { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; background: rgba(255, 255, 255, 0.1); color: #ecebef; cursor: pointer; animation: tb-in 0.12s var(--ease); }
+  .tb:hover { color: #fff; background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.2); }
+  .tb.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .tb.on:hover { background: var(--accent-soft); }
   @keyframes tb-in { from { opacity: 0; } }
 
