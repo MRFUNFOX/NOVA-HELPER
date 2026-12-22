@@ -140,7 +140,7 @@
         <div class="group">
           {#if wrapper && i === 0 && !preamble && !law}
             <!-- Общий заголовок документа на форуме — это на деле первый раздел («Общее положение»): показываем как раздел -->
-            <div class="l6"><small>Раздел {b.nodes[0]?.number?.split('.')[0] ?? 1}</small><div class="r"><h3>{tameCaps(wrapper.text.split('\n')[0] ?? '')}</h3></div></div>
+            <div class="l5"><div class="c"><small>Раздел {b.nodes[0]?.number?.split('.')[0] ?? 1}</small><h2>{tameCaps(wrapper.text.split('\n')[0] ?? '')}</h2><span class="n">{b.nodes.length} {b.nodes.length % 10 === 1 && b.nodes.length % 100 !== 11 ? 'пункт' : [2, 3, 4].includes(b.nodes.length % 10) && ![12, 13, 14].includes(b.nodes.length % 100) ? 'пункта' : 'пунктов'}</span></div></div>
           {/if}
           {#each b.nodes as n (n.id)}<RuleItem node={n} {doc} depth={1} {law} />{/each}
         </div>
@@ -206,10 +206,14 @@
   .filter-note { flex: 1; font-size: var(--fs-sm); color: var(--text-dim); }
 
   .group { margin-top: 12px; }
-  .l6 { margin: 24px 0 6px; }
-  .l6 small { display: block; font-size: 12.5px; font-weight: 700; color: var(--accent-soft); margin-bottom: 2px; }
-  .l6 .r { padding-bottom: 8px; border-bottom: 1px solid var(--border); }
-  .l6 h3 { margin: 0; font-size: 15.5px; font-weight: 700; line-height: 1.35; color: var(--text); }
+  .l5 { display: flex; align-items: center; gap: 18px; margin: 30px 0 10px; text-align: center; }
+  .l5::before, .l5::after { content: ''; flex: 1; height: 1px; }
+  .l5::before { background: linear-gradient(90deg, transparent, rgba(255, 195, 0, 0.45)); }
+  .l5::after { background: linear-gradient(90deg, rgba(255, 195, 0, 0.45), transparent); }
+  .l5 .c { max-width: 70%; }
+  .l5 small { display: block; font-size: 12.5px; font-weight: 700; color: var(--accent-soft); margin-bottom: 2px; }
+  .l5 h2 { margin: 0; font-size: 16.5px; font-weight: 700; line-height: 1.35; color: var(--text); }
+  .l5 .n { display: block; margin-top: 3px; font-size: 12px; color: var(--text-muted); }
 
   .note { display: flex; gap: 8px; align-items: flex-start; margin: 16px 0 0; padding: 10px 12px; border-radius: var(--radius); background: var(--accent-tint); color: var(--accent-soft); font-size: var(--fs-sm); }
   .note :global(svg) { flex-shrink: 0; margin-top: 3px; }
