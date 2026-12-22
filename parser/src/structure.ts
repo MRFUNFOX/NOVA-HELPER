@@ -21,6 +21,8 @@ const RE_ARTICLE_GROUP = /^(\d+)\s+статья\s*[.:]?\s*(.*)$/i;
 const RE_PART = /^ч\.\s*(\d+(?:\.\d+)?)\s*\.?\s*(.*)$/i;
 const RE_POINT = /^(\d+(?:\.\d+)+)\s*\.?\s*(\S.*)?$/;
 const RE_SECTION_NUM = /^(\d{1,2})\.\s+(\S.*)$/;
+/** «1. Гражданам запрещено…», «4.Охотничье» — нумерованная часть статьи закона (как «ч. 1») */
+const RE_ARTICLE_ITEM = /^(\d{1,2})\.\s*([^\d\s].*)$/;
 const RE_ANNOTATION = /^(примечани[ея]|исключени[ея]|пояснени[ея]|уточнени[ея]|комментари[йи])\s*(?:№?\s*\d+)?\s*(?::\s*(.*)|$)/i;
 /** «Наказание: …», «Санкция: …» (Horizon, New Era) и «Наказывается лишением свободы…» (Mirage) */
 const RE_PUNISHMENT_LINE = /^(?:наказани[ея]|санкци[яи]|меры?\s+наказани[яе])\s*[:—–-]\s*(.+)$/i;
@@ -54,6 +56,8 @@ interface Draft {
   body: string[];
   /** Открытая аннотация без текста («Исключение:») собирает следующие пункты списка. */
   openAnnotation?: { a: Annotation; lines: string[] };
+  /** Часть статьи из строки «1. …» (не «ч. 1»): номер следующей ожидаемой части */
+  item?: boolean;
 }
 
 export interface ParseOptions {
@@ -169,7 +173,26 @@ export function parseStructure(lines: Line[], opts: ParseOptions): RuleNode[] {
   const textLines = lines.filter((l) => l.text);
   const emphRatio = textLines.length ? textLines.filter((l) => l.emphasized).length / textLines.length : 0;
 
-  for (const line of lines) {
+  /** Первая строка с текстом после i-й */
+  const nextText = (i: number) => {
+    for (let j = i + 1; j < lines.length; j++) if (lines[j]!.text) return lines[j]!.text;
+    return '';
+  };
+  /** Номер ближайшего пункта «1.5» в стеке — чтобы понять, начинается ли со следующей строки новая группа */
+  const openPointTop = () => {
+    for (let k = stack.length - 1; k >= 0; k--) if (stack[k]!.node.kind === 'point') return stack[k]!.node.number!.split('.')[0];
+    return undefined;
+  };
+  /** Ближайшая статья в стеке и номер её последней части «1. …» */
+  const articleCtx = () => {
+    const d = top();
+    if (d?.node.kind === 'article' && !d.node.children.length) return { next: 1 };
+    if (d?.item) return { next: Number(d.node.number) + 1 };
+    return undefined;
+  };
+
+  for (let li = 0; li < lines.length; li++) {
+    const line = lines[li]!;
     const t = line.text;
     if (!t) {
       if (line.images.length) addBody(line);
@@ -195,6 +218,8 @@ export function parseStructure(lines: Line[], opts: ParseOptions): RuleNode[] {
     }
     if ((m = RE_PUNISHMENT_LINE.exec(t)) && top()) {
       closeAnnotation(top());
+      // «Наказание:» после частей «1. … 2. …» относится ко всей статье
+      if (top()!.item) { stack.pop(); closeAnnotation(top()); }
       top()!.node.punishments.push(classifyPunishment(m[1]!));
       continue;
     }
@@ -223,7 +248,29 @@ export function parseStructure(lines: Line[], opts: ParseOptions): RuleNode[] {
     if ((m = RE_ARTICLE.exec(t))) { push('article', m[1], m[2] ?? '', 3); continue; }
     if ((m = RE_ARTICLE_GROUP.exec(t))) { push('chapter', m[1], m[2] ?? '', 2, 'Статья'); continue; }
     if ((m = RE_PART.exec(t))) { push('part', m[1], m[2] ?? '', 20); continue; }
+    if ((m = RE_ARTICLE_ITEM.exec(t)) && !line.tableRow && !line.bullet) {
+      const ctx = articleCtx();
+      if (ctx && Number(m[1]) === ctx.next) {
+        push('part', m[1], m[2]!, 20).item = true;
+        continue;
+      }
+    }
     if ((m = RE_POINT.exec(t)) && !line.tableRow) { push('point', m[1], m[2] ?? '', pointRank(m[1]!)); continue; }
+    // «Порядок создания организации:» перед пунктами 2.1, 2.2… — заголовок новой группы, а не хвост пункта 1.5
+    const nx = RE_POINT.exec(nextText(li));
+    const opensGroup = line.emphasized && !line.bullet && !line.tableRow && t.length < 100 && /:$/.test(t)
+      && !!nx && /\.1$/.test(nx[1]!) && nx[1]!.split('.').length === 2 && nx[1]!.split('.')[0] !== openPointTop();
+    if (opensGroup) {
+      closeAnnotation(top());
+      const head = t.replace(/\s*:$/, '');
+      const sec = RE_SECTION_NUM.exec(head);
+      if (sec) push('section', sec[1], sec[2]!, 1);
+      else {
+        while (stack.length && (top()!.rank >= 3 || top()!.node.kind === 'heading' && top()!.rank > 0.5)) stack.pop();
+        push('heading', undefined, head, (top()?.rank ?? 0) + 0.5);
+      }
+      continue;
+    }
     // «1. Общее положение» — раздел, только если это выделенный короткий заголовок: в законах
     // «1. Участие в преступном объединении, …» бывает нумерованным подпунктом статьи
     if ((m = RE_SECTION_NUM.exec(t)) && !line.tableRow && line.emphasized && t.length < 80 && !/[.;,:]$/.test(t)) {

@@ -227,10 +227,11 @@ describe('Другие форматы законов (Гражданский, Т
   </div>`;
   const all = flat(parseStructure(htmlToLines(html), { docId: 'gk', title: 'Гражданский кодекс Штата San Andreas' }));
 
-  it('«1. …» внутри статьи остаётся абзацем статьи, а не новым разделом', () => {
+  it('«1. …» внутри статьи — отдельная часть статьи (её можно закрепить), а не новый раздел', () => {
     const a1 = all.find((n) => n.kind === 'article' && n.number === '1')!;
-    expect(a1.text).toContain('1. Гражданское законодательство основывается');
-    expect(a1.text).toContain('2. Граждане свободны');
+    expect(a1.text).toBe('Основные начала гражданского законодательства');
+    expect(a1.children.map((c) => [c.kind, c.number, c.id])).toEqual([['part', '1', 'gk#a1/c1'], ['part', '2', 'gk#a1/c2']]);
+    expect(a1.children[1]!.text).toBe('Граждане свободны в установлении своих прав.');
     expect(all.filter((n) => n.kind === 'section').map((n) => `${n.label} ${n.number}`)).toEqual(['Раздел I', 'Подраздел 1', 'Часть II']);
   });
 
@@ -290,5 +291,52 @@ describe('Сборка документа', () => {
     const p11 = flat(res.doc.children).find((n) => n.number === '1.1')!;
     expect(p11.text).not.toContain('Всё разрешено');
     expect(p11.amendments).toEqual([]);
+  });
+});
+
+describe('Части статьи «1. … 2. …» и заголовки с двоеточием', () => {
+  const html = `<div class="bbWrapper">
+    <b>Статья 14.</b> Использование и хранение специальных средств<br>
+    1. На владение имеют право государственные служащие.<br>
+    2. Гражданским лицам запрещено хранить:<br>
+    1) полицейские дубинки;<br>
+    2) гранатомет.<br>
+    1. Повтор нумерации внутри списка остаётся текстом.<br>
+    Наказание: штраф 5.000$<br>
+    <b>Статья 15.</b> Без частей<br>
+    Просто текст статьи.<br>
+  </div>`;
+  const all = flat(parseStructure(htmlToLines(html), { docId: 'w' }));
+  const a14 = all.find((n) => n.kind === 'article' && n.number === '14')!;
+
+  it('каждая часть — отдельный узел, подсписок «1)» и сбитая нумерация остаются в тексте части', () => {
+    expect(a14.text).toBe('Использование и хранение специальных средств');
+    expect(a14.children.map((c) => c.number)).toEqual(['1', '2']);
+    expect(a14.children[1]!.text).toContain('1) полицейские дубинки;');
+    expect(a14.children[1]!.text).toContain('1. Повтор нумерации');
+    expect(a14.punishments).toHaveLength(1);
+    expect(all.find((n) => n.number === '15')!.text).toContain('Просто текст статьи.');
+  });
+
+  const rules = `<div class="bbWrapper">
+    <b>1.4</b> Необходимо 30 человек.<br>
+    <b>1.5</b> Минимальный онлайн от 15 участников.<br>
+    <div style="text-align: center"><b>Порядок создания неофициальной организации:</b></div><br>
+    <b>2.1</b> Название должно быть уникальным.<br>
+    <b>2.2</b> Деятельность начинается после одобрения.<br>
+    <b>Запрещено:</b><br>
+    <b>2.2.1</b> Нарушать правила.<br>
+    <b>2. Правила проведения агитации:</b><br>
+    <b>2.3</b> Не трогает: следующая группа не с «.1».<br>
+  </div>`;
+  const r = flat(parseStructure(htmlToLines(rules), { docId: 'o' }));
+  const p = (n: string) => r.find((x) => x.number === n)!;
+
+  it('выделенная строка с двоеточием перед пунктами новой группы — заголовок, а не хвост пункта', () => {
+    expect(p('1.5').text).toBe('Минимальный онлайн от 15 участников.');
+    const h = r.find((n) => n.kind === 'heading' && n.text === 'Порядок создания неофициальной организации')!;
+    expect(h.children.map((c) => c.number)).toEqual(['2.1', '2.2', '2.3']);
+    expect(p('2.2').text).toContain('Запрещено:');
+    expect(p('2.2.1').text).toContain('2. Правила проведения агитации:');
   });
 });

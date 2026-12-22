@@ -9,7 +9,7 @@ export const SCHEMA_VERSION = 1;
  * на тех же страницах форума: тогда разница между версиями не попадёт игрокам в «Что изменилось»
  * как правка правил — это изменение разбора, а не правил.
  */
-export const PARSER_VERSION = 1;
+export const PARSER_VERSION = 2;
 
 export type Scope = 'project' | 'server';
 
