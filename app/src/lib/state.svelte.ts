@@ -245,7 +245,7 @@ class AppState {
       this.notify(`Можно закрепить не больше ${PIN_LIMIT} пунктов — открепите какой-нибудь`, 'error');
       return;
     }
-    const next = [...this.pins, pinFrom(e, shortTitle(e.doc.title))];
+    const next = [...this.pins, pinFrom(e, shortTitle(e.doc.title), categoryLabel(docCategory(e.doc)))];
     try {
       await backend.pinsSet(next);
       this.pins = next;
@@ -266,7 +266,7 @@ class AppState {
       if (p.kind) { next.push(p); continue; }
       const e = this.index.byId.get(p.nodeId);
       if (!e || e.doc.id !== p.docId) { removed.push(p); continue; }
-      const fresh = pinFrom(e, shortTitle(e.doc.title));
+      const fresh = pinFrom(e, shortTitle(e.doc.title), categoryLabel(docCategory(e.doc)));
       next.push(sameContent(fresh, p) ? p : { ...p, ...fresh });
     }
     const changed = removed.length || next.some((p, i) => p !== this.pins.filter((x) => !removed.includes(x))[i]);
