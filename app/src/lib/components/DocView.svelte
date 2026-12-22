@@ -8,9 +8,14 @@
   import { app, categoryLabel, docCategory, shortTitle } from '../state.svelte';
   import { backend } from '../backend';
   import { tameCaps } from '../search';
+  import { onMount } from 'svelte';
   import { isStructural, matches, stats, type Filter } from '../punish';
 
   let { doc }: { doc: RuleDocument } = $props();
+
+  // Сначала — шапка документа (отклик на нажатие сразу), текст — в следующем кадре
+  let ready = $state(false);
+  onMount(() => { const r = requestAnimationFrame(() => (ready = true)); return () => cancelAnimationFrame(r); });
 
   const law = $derived(doc.scope === 'server');
   /**
@@ -139,6 +144,7 @@
   {/if}
 
   <div class="col">
+  {#if ready}
   {#each blocks as b, i (b.kind === 'sec' ? b.nodes[0]!.id : `g${i}`)}
     <Lazy eager={i < 2 || b.nodes.some((n) => contains(n, focus))} estimate={estimate(b.nodes, b.nodes.length === 1 && !!app.collapsed[b.nodes[0]!.id])}>
       {#if b.kind === 'sec'}
@@ -158,6 +164,7 @@
       {/if}
     </Lazy>
   {/each}
+  {/if}
   </div>
 
   {#each doc.looseAmendments as a, i (i)}

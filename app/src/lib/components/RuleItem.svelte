@@ -133,9 +133,15 @@
   }
 
   // Прокрутка к пункту, выбранному в поиске
+  // Блоки выше пункта браузер раскладывает по мере прокрутки (content-visibility), и их высота уточняется —
+  // поэтому доводим прокрутку ещё пару раз, пока пункт не встанет по центру
+  function settle(el: HTMLElement, behavior: ScrollBehavior) {
+    requestAnimationFrame(() => el.scrollIntoView({ block: 'center', behavior }));
+    for (const t of [150, 400]) setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior }), t);
+  }
   function scrollTo(el: HTMLElement, isFocused: boolean) {
-    if (isFocused) requestAnimationFrame(() => el.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior }));
-    return { update(f: boolean) { if (f) requestAnimationFrame(() => el.scrollIntoView({ block: 'center' })); } };
+    if (isFocused) settle(el, 'instant' as ScrollBehavior);
+    return { update(f: boolean) { if (f) settle(el, 'smooth'); } };
   }
 
   // Картинка загрузилась: широкие баннеры мероприятий (≈3:1) в тексте не показываем
@@ -332,6 +338,10 @@
 {/if}
 
 <style>
+  /* Блоки за пределами экрана браузер не раскладывает и не рисует — прокрутка легче, особенно поверх игры */
+  .blk.top, .art, .pt { content-visibility: auto; contain-intrinsic-size: auto 160px; }
+  .blk.top { contain-intrinsic-size: auto 900px; }
+
   /* ── Уровни 5 и 6 ── */
   .head { scroll-margin: 80px; }
   .head[role='button'] { cursor: pointer; }

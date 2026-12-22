@@ -7,13 +7,17 @@
    */
   const queue: (() => void)[] = [];
   let scheduled = false;
-  const idle: (cb: () => void) => void =
+  type Deadline = { timeRemaining: () => number };
+  const idle: (cb: (d?: Deadline) => void) => void =
     typeof requestIdleCallback === 'function' ? (cb) => requestIdleCallback(cb, { timeout: 600 }) : (cb) => setTimeout(cb, 40);
 
-  function pump() {
+  /** Пока есть свободное время кадра — строим следующий блок (мелкие главы по одной ждали бы каждая свой простой) */
+  function pump(d?: Deadline) {
     scheduled = false;
-    const job = queue.shift();
-    if (job) flushSync(job);
+    do {
+      const job = queue.shift();
+      if (job) flushSync(job);
+    } while (queue.length && d && d.timeRemaining() > 8);
     if (queue.length) schedule();
   }
   function schedule() {
@@ -23,7 +27,7 @@
   }
   /** `urgent` — до блока уже докрутили: строим в первую очередь, не дожидаясь простоя */
   function enqueue(job: () => void, urgent = false) {
-    if (urgent) { queue.unshift(job); setTimeout(pump, 0); scheduled = true; return; }
+    if (urgent) { queue.unshift(job); setTimeout(() => pump(), 0); scheduled = true; return; }
     queue.push(job);
     schedule();
   }
@@ -48,8 +52,18 @@
    * обычно он успевает построиться раньше, чем до него докрутят; если всё же докрутили
    * (осталось меньше экрана) — строим немедленно.
    */
+  function scrollParent(el: HTMLElement): HTMLElement | null {
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      const o = getComputedStyle(p).overflowY;
+      if (o === 'auto' || o === 'scroll') return p;
+    }
+    return null;
+  }
+
   function watch(el: HTMLElement) {
-    const root = el.closest('main');
+    // Корень — ближайший прокручиваемый блок (в Центре и в окне игры это .content, а не <main>).
+    // С корнем-окном отступы «за 3 экрана» не работали: блок строился, только когда уже виден, — прокрутка дёргалась.
+    const root = scrollParent(el);
     const show = () => { shown = true; };
     const far = new IntersectionObserver((entries) => {
       if (entries.some((e) => e.isIntersecting)) { far.disconnect(); enqueue(show); }
