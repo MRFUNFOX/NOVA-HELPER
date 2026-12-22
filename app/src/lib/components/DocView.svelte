@@ -48,12 +48,19 @@
     }
     return out;
   });
-  const sections = $derived(roots.filter(isStructural));
+  /** Общий заголовок документа с пунктами без раздела показываем как «Раздел 1» — он сворачивается вместе с остальными */
+  const lead = $derived(wrapper && !preamble && !law && roots.length > 0 && !isStructural(roots[0]!) ? wrapper : null);
+  const sections = $derived([...(lead ? [lead] : []), ...roots.filter(isStructural)]);
 
   // Блок с пунктом, к которому перешли из поиска, строим сразу — чтобы к нему можно было прокрутить
   const focus = $derived(app.view.kind === 'doc' ? app.view.focus : undefined);
 
   const allCollapsed = $derived(sections.length > 0 && sections.every((n) => app.collapsed[n.id]));
+
+  function toggleOne(id: string) {
+    if (app.collapsed[id]) delete app.collapsed[id];
+    else app.collapsed[id] = true;
+  }
 
   function toggleAll() {
     const collapse = !allCollapsed;
@@ -138,11 +145,15 @@
         <RuleItem node={b.nodes[0]!} {doc} {law} />
       {:else}
         <div class="group">
-          {#if wrapper && i === 0 && !preamble && !law}
+          {#if lead && i === 0}
             <!-- Общий заголовок документа на форуме — это на деле первый раздел («Общее положение»): показываем как раздел -->
-            <div class="l5"><div class="c"><small>Раздел {b.nodes[0]?.number?.split('.')[0] ?? 1}</small><h2>{tameCaps(wrapper.text.split('\n')[0] ?? '')}</h2><span class="n">{b.nodes.length} {b.nodes.length % 10 === 1 && b.nodes.length % 100 !== 11 ? 'пункт' : [2, 3, 4].includes(b.nodes.length % 10) && ![12, 13, 14].includes(b.nodes.length % 100) ? 'пункта' : 'пунктов'}</span></div></div>
+            <!-- svelte-ignore a11y_click_events_have_key_events -->
+            <div class="l5" role="button" tabindex="0" aria-expanded={!app.collapsed[lead.id]} onclick={() => toggleOne(lead.id)}
+              onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), toggleOne(lead.id))}>
+              <div class="c"><small>Раздел {b.nodes[0]?.number?.split('.')[0] ?? 1}</small><h2>{tameCaps(lead.text.split('\n')[0] ?? '')}</h2><span class="n">{b.nodes.length} {b.nodes.length % 10 === 1 && b.nodes.length % 100 !== 11 ? 'пункт' : [2, 3, 4].includes(b.nodes.length % 10) && ![12, 13, 14].includes(b.nodes.length % 100) ? 'пункта' : 'пунктов'}</span></div>
+            </div>
           {/if}
-          {#each b.nodes as n (n.id)}<RuleItem node={n} {doc} depth={1} {law} />{/each}
+          {#if !(lead && i === 0 && app.collapsed[lead.id] && app.filter === 'all')}{#each b.nodes as n (n.id)}<RuleItem node={n} {doc} depth={1} {law} />{/each}{/if}
         </div>
       {/if}
     </Lazy>
@@ -206,6 +217,8 @@
   .filter-note { flex: 1; font-size: var(--fs-sm); color: var(--text-dim); }
 
   .group { margin-top: 12px; }
+  .l5[role='button'] { cursor: pointer; }
+  .l5[role='button']:hover h2 { color: #fff; }
   .l5 { display: flex; align-items: center; gap: 18px; margin: 30px 0 10px; text-align: center; }
   .l5::before, .l5::after { content: ''; flex: 1; height: 1px; }
   .l5::before { background: linear-gradient(90deg, transparent, rgba(255, 195, 0, 0.45)); }
