@@ -92,7 +92,7 @@
   function closeUpdateNews(go: boolean) {
     markNewsSeen(); newsUnseen = false;
     track('news', { id: NEWS_ID, go: go ? 1 : 0 });
-    if (go) app.view = { kind: 'ads' };
+    if (go) { app.setSection('project'); app.open(app.mainDocId('project')); }
   }
 
   function onKeydown(e: KeyboardEvent) {

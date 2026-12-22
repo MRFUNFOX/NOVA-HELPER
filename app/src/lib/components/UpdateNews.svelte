@@ -1,25 +1,36 @@
 <script lang="ts">
   /**
-   * Плашка «Что нового» после обновления 0.9.48 (для всех): главное — «Объявления» (баннер для Discord).
+   * Плашка «Что нового» после обновления: новый вид правил и законов — сравнение «было / стало».
    * Одна и та же в Центре и в меню в игре. Четыре карточки ниже — 2×2.
    */
   import Icon, { type IconName } from './Icon.svelte';
   import { NEWS_ID } from '../updateNews';
   let { onClose, onGo, inGame = false }: { onClose: () => void; onGo: () => void; inGame?: boolean } = $props();
-  // Пример готового баннера (собран самой программой; картинки предметов — с вики NOVA, разрешено)
-  import banner from '../../assets/news-ads.webp';
+  // Снимки страницы «Общие правила проекта», п. 4.6 — до и после (сняты в самой программе)
+  import before from '../../assets/news-rules-before.webp';
+  import after from '../../assets/news-rules-after.webp';
+  import pinBefore from '../../assets/news-pin-before.webp';
+  import pinAfter from '../../assets/news-pin-after.webp';
   const more: { icon: IconName; title: string; text: string }[] = [
-    { icon: 'contrast', title: 'Оформление на выбор', text: 'Рисунок карточек, фон, цвета, вертикальная или горизонтальная картинка. До 5 профилей.' },
-    { icon: 'download', title: 'Сразу в Discord', text: 'Картинка сохраняется в «Загрузки» и копируется — вставьте в Discord через Ctrl+V.' },
-    { icon: 'window', title: 'Центр отдельно', text: 'Настройка «Держать Центр отдельно от игры» — удобно со вторым монитором.' },
-    { icon: 'check', title: 'Исправлено', text: 'Кнопка «Проверить» обновления в меню игры снова видит новую версию.' },
+    { icon: 'layers', title: 'Понятная иерархия', text: 'Разделы — по центру, статьи — строкой заголовка, подпункты — с полосой под пунктом.' },
+    { icon: 'info', title: 'Пометки цветом', text: 'Примечания — синие, исключения — зелёные, поправки — тонкой строкой над пунктом.' },
+    { icon: 'window', title: 'Во всю ширину', text: 'В Центре правила и законы на всё окно, список документов прижат слева.' },
   ];
+  // Сравнение: ползунок делит снимок — слева «было», справа «стало»
+  let pos = $state(50);
+  let box: HTMLElement | undefined = $state();
+  let drag = false;
+  function move(e: PointerEvent) {
+    if (!drag || !box) return;
+    const r = box.getBoundingClientRect();
+    pos = Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100));
+  }
   function onKey(e: KeyboardEvent) {
     if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
   }
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={onKey} onpointerup={() => (drag = false)} onpointermove={move} />
 
 <div class="bd" class:game={inGame}>
   <div class="nw" role="dialog" aria-modal="true" aria-labelledby="nw-title">
@@ -34,17 +45,31 @@
     <section class="hero">
       <div class="txt">
         <span class="tag">Новое</span>
-        <h3>«Объявления»: картинка для Discord</h3>
-        <p>Соберите до 8 лотов — продам, куплю, сдам или обменяю. Машины с тюнингом, одежда нужного цвета, любые предметы из каталога NOVA. Программа сделает красивую картинку с вашими контактами для Discord и готовый текст для объявления в игре.</p>
+        <h3>Правила и законы: новый вид</h3>
+        <p>Сразу видно, где раздел, где статья, где пункт и подпункт. Примечания и исключения не сливаются с текстом, а наказания стоят прямо под пунктом.</p>
         <div class="btns">
-          <button class="go" onclick={onGo}><Icon name="megaphone" size={16} />Открыть «Объявления»</button>
+          <button class="go" onclick={onGo}><Icon name="scroll" size={16} />Открыть правила</button>
           <button class="ok" onclick={onClose}>Понятно</button>
         </div>
       </div>
-      <div class="art" aria-hidden="true">
-        <img class="bn" src={banner} alt="" />
-        <span class="chip"><Icon name="check" size={13} />Сохранено · Ctrl+V в Discord</span>
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="cmp" bind:this={box} style:--p="{pos}%" onpointerdown={(e) => { drag = true; move(e); }}>
+          <img src={after} alt="Стало: новый вид правил" draggable="false" />
+          <img class="was" src={before} alt="Было: старый вид правил" draggable="false" />
+          <span class="lb l">Было</span><span class="lb r">Стало</span>
+          <span class="knob" aria-hidden="true"><Icon name="chevron" size={14} /><Icon name="chevron" size={14} /></span>
+          <input class="rng" type="range" min="0" max="100" bind:value={pos} aria-label="Сравнить: было и стало" />
+        </div>
+    </section>
+
+    <section class="pinrow">
+      <div class="ptxt">
+        <span class="ic"><Icon name="pin" size={18} /></span>
+        <h4>Закреп: видно, откуда пункт</h4>
+        <p>Над пунктом — документ и глава или раздел, рядом с номером — название статьи или раздела. Законы — жёлтым, правила — алым, чтобы не перепутать.</p>
       </div>
+      <figure><figcaption>Было</figcaption><img src={pinBefore} alt="Было: закреп без пути" /></figure>
+      <figure><figcaption class="now">Стало</figcaption><img src={pinAfter} alt="Стало: закреп с путём и названием раздела" /></figure>
     </section>
 
     <ul class="more">
@@ -80,19 +105,45 @@
   h2 { margin: 12px 0 4px; font-family: 'NovaWord', var(--font); font-style: italic; font-weight: 900; font-size: 34px; line-height: 1.05; letter-spacing: -0.01em; }
   header p { margin: 0; color: #a4a3a8; font-size: 14.5px; }
 
-  .hero { position: relative; margin-top: 18px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 10px; min-height: 0; padding: 20px 24px; border-radius: 20px; overflow: hidden; background: linear-gradient(135deg, #1d1a12 0%, #161618 55%); border: 1px solid rgba(255, 195, 0, 0.22); }
+  .hero { position: relative; margin-top: 18px; display: grid; grid-template-columns: 1fr; gap: 18px; min-height: 0; padding: 20px 24px; border-radius: 20px; overflow: hidden; background: linear-gradient(135deg, #1d1a12 0%, #161618 55%); border: 1px solid rgba(255, 195, 0, 0.22); }
   .tag { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #ffc300; color: #1c1917; font-size: 11.5px; font-weight: 800; }
   h3 { margin: 12px 0 8px; font-family: 'NovaWord', var(--font); font-style: italic; font-weight: 900; font-size: 26px; line-height: 1.1; }
   .txt p { margin: 0 0 16px; color: #d3d2d6; font-size: 14px; line-height: 1.55; }
   .go { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 20px; border: 0; border-radius: 999px; background: #ffc300; color: #1c1917; font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; }
   .go:hover { background: #ffd23f; }
-  .art { position: relative; min-height: 170px; }
-  .art { perspective: 900px; }
-  .art::before { content: ''; position: absolute; inset: 10% 0 0 10%; background: radial-gradient(closest-side, rgba(255, 195, 0, 0.28), transparent); filter: blur(10px); }
-  .bn { position: absolute; width: 104%; right: -14%; top: -4%; border-radius: 10px; transform: rotateY(-18deg) rotateX(6deg) rotateZ(2deg); transform-origin: right center; box-shadow: 0 24px 48px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 195, 0, 0.25); }
-  .chip { position: absolute; left: -10%; bottom: -2%; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: #1d3a2c; color: #2ee59d; font-size: 12px; font-weight: 700; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5); white-space: nowrap; }
 
-  .more { list-style: none; margin: 12px 0 2px; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .txt { display: grid; grid-template-columns: 1fr auto; column-gap: 24px; align-items: end; }
+  .txt .tag, .txt h3, .txt p { grid-column: 1; }
+  .txt .tag { justify-self: start; }
+  .txt p { margin-bottom: 0; }
+  .txt .btns { grid-column: 2; grid-row: 1 / span 3; }
+
+  /* Сравнение «было / стало» ползунком */
+  .cmp { --p: 50%; position: relative; border-radius: 14px; overflow: hidden; aspect-ratio: 1280 / 630; cursor: ew-resize; user-select: none; touch-action: none; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08); }
+  .cmp img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+  .cmp .was { clip-path: inset(0 calc(100% - var(--p)) 0 0); }
+  .cmp::after { content: ''; position: absolute; top: 0; bottom: 0; left: var(--p); width: 2px; margin-left: -1px; background: #ffc300; box-shadow: 0 0 12px rgba(255, 195, 0, 0.6); }
+  .knob { position: absolute; top: 50%; left: var(--p); z-index: 1; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; background: #ffc300; color: #1c1917; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); }
+  .knob :global(svg:first-child) { transform: rotate(180deg); margin-right: -4px; }
+  .lb { position: absolute; top: 12px; z-index: 1; padding: 4px 10px; border-radius: 999px; background: rgba(10, 10, 12, 0.8); color: #d3d2d6; font-size: 12px; font-weight: 800; }
+  .lb.l { left: 12px; }
+  .lb.r { right: 12px; background: #ffc300; color: #1c1917; }
+  .rng { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+  .cmp:has(.rng:focus-visible) { outline: 2px solid #ffc300; outline-offset: 2px; }
+
+  .pinrow figure { margin: 0; }
+  figcaption { margin: 0 0 6px 2px; font-size: 12px; font-weight: 800; color: #a4a3a8; }
+  figcaption.now { color: #ffc300; }
+  .pinrow img { border-radius: 12px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08); }
+
+  /* Закреп: было / стало */
+  .pinrow { margin-top: 12px; display: grid; grid-template-columns: 1fr 230px 230px; gap: 12px; align-items: start; padding: 16px; border-radius: 20px; background: #18181b; border: 1px solid rgba(255, 255, 255, 0.05); }
+  .ptxt h4 { margin: 12px 0 6px; font-size: 16px; font-weight: 800; }
+  .ptxt p { margin: 0; color: #a4a3a8; font-size: 13px; line-height: 1.5; }
+  .pinrow img { display: block; width: 100%; }
+  .ptxt .ic { display: grid; }
+
+  .more { list-style: none; margin: 12px 0 2px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .more li { display: flex; gap: 12px; padding: 12px 14px; border-radius: 16px; background: #18181b; border: 1px solid rgba(255, 255, 255, 0.05); }
   .ic { flex-shrink: 0; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; background: rgba(255, 195, 0, 0.12); color: #ffc300; }
   .more b { display: block; font-size: 14px; margin: 1px 0 3px; }
@@ -102,7 +153,7 @@
   .ok { height: 42px; padding: 0 28px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 999px; background: #1f1f23; color: #fff; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
   .ok:hover { background: #2a2a2f; }
 
-  @media (max-width: 620px) { .hero { grid-template-columns: 1fr; } .art { display: none; } .more { grid-template-columns: 1fr; } }
+  @media (max-width: 620px) { .txt { grid-template-columns: 1fr; } .txt .btns { grid-column: 1; grid-row: auto; margin-top: 14px; } .pinrow { grid-template-columns: 1fr 1fr; } .ptxt { grid-column: 1 / -1; } .more { grid-template-columns: 1fr; } }
   @keyframes fade { from { opacity: 0; } }
   @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
   @media (prefers-reduced-motion: reduce) { .bd, .nw { animation: none; } }
