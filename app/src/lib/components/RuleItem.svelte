@@ -49,9 +49,9 @@
   const starsShown = $derived(law && !structural && node.punishments.length > 0 && docHasStars(doc) ? marks.stars : undefined);
   const firstLine = $derived(structural ? tameCaps((node.text.split('\n')[0] ?? '').replace(/\s*:\s*$/, '')) : (marks.text.split('\n')[0] ?? ''));
   const restText = $derived(marks.text.split('\n').slice(1).join('\n'));
-  /** Раздел кодекса (уровень 5) — по центру; всё остальное структурное — как глава (уровень 6) */
-  const centered = $derived(structural && node.kind === 'section');
-  const top = $derived(structural && depth === 0);
+    const top = $derived(structural && depth === 0);
+  /** Уровень 5 (по центру): раздел кодекса и любой раздел/глава верхнего уровня (решение владельца 22.12: «для всех») */
+  const centered = $derived(structural && (node.kind === 'section' || top));
   /** Заголовок-абзац (длинное описание документа или раздела вместо названия) — показываем вступлением, уровень 4 */
   const prose = $derived(structural && node.kind === 'heading' && (node.text.split('\n')[0] ?? '').length > 110);
   /** Подпись над названием: «Глава I», «Раздел II»; у разделов правил — «Раздел 4» по номерам пунктов */
