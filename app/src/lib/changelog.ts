@@ -19,6 +19,14 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.58',
+    date: '2026-12-23',
+    test: true,
+    items: [
+      'В игре: отдельное окно «Статистика» с обзором и онлайном',
+    ],
+  },
+  {
     version: '0.9.57',
     date: '2026-12-23',
     test: true,
