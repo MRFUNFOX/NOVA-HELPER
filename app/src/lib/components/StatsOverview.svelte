@@ -72,7 +72,7 @@
 {#snippet mark(kind: string)}
   <!-- Значки рисуем сами: символы ✓ ✕ Windows превращает в цветные эмодзи -->
   <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    {#if kind === 'ok'}<path d="M2.5 6.2 5 8.6l4.5-5" />
+    {#if kind === 'ok'}<path d="M2.8 5.9 5.1 8.1 9.2 3.8" />
     {:else if kind === 'prev'}<circle cx="6" cy="6" r="1.6" fill="currentColor" stroke="none" />
     {:else if kind === 'old'}<path d="M6 2.5v4.2M6 9.3v.1" />
     {:else}<path d="m3 3 6 6M9 3 3 9" />{/if}
