@@ -3,7 +3,7 @@
  * со ссылками на эти пункты. Нейросеть видит только подобранные пункты и обязана на них
  * ссылаться, поэтому отвечает по нашим правилам, а не «из головы».
  */
-import type { RuleDocument } from '@shared/types';
+import type { RuleDocument, RuleNode } from '@shared/types';
 import { backend, type AiProvider, type AiStatus, type ChatMsg } from './backend';
 import { app, sectionOf, shortTitle, type Section } from './state.svelte';
 import { nodeBadge, rank, type Entry } from './search';
@@ -765,7 +765,9 @@ class Assistant {
     // Пункты с номерами эталона в разделе вопроса — по нынешней базе
     const inScope = (d: RuleDocument) => sectionOf(d) === item.scope;
     const rules = (ref: string) => app.index.entries.filter((e) => inScope(e.doc) && (e.node.number === ref || e.article === ref));
-    const texts = (ref: string) => rules(ref).map((e) => [e.node.text, ...e.node.punishments.map((p) => p.raw)].join('\n'));
+    // С подпунктами без номера и примечаниями: парсер v2 выносит примеры («езда по горам…») в отдельные строки под пунктом
+    const deep = (n: RuleNode): string[] => [n.text, ...n.punishments.map((p) => p.raw), ...n.annotations.map((a) => a.text), ...n.children.filter((c) => !c.number).flatMap(deep)];
+    const texts = (ref: string) => rules(ref).map((e) => deep(e.node).join('\n'));
     // Правило переписали — эталон устарел: не тратим лимит и не ставим помощнику ошибку
     const stale = staleRules(item, texts);
     if (stale.length) return { id: item.id, answer: '', cited: [], citedOk: false, match: 'stale', why: `Правило изменилось (${stale.map((r) => `п. ${r}`).join(', ')}) — эталон этого вопроса надо переписать.` };
