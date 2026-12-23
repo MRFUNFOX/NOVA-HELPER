@@ -39,7 +39,7 @@
         inGameUpdateNotice();
         // Ночной экзамен помощника (только Dev) не закончен — продолжить после перезапуска.
         // Через минуту: к этому времени «Управление» уже знает, кто вошёл
-        if (ai.exam.unfinished && ai.examOpts.resume) setTimeout(() => { if (learn.isDev && ai.ready) void ai.runExam(); }, 60_000);
+        if (ai.exam.unfinished && ai.examOpts.resume) setTimeout(() => { if (learn.can('exam') && ai.ready) void ai.runExam(); }, 60_000);
         // Программа стояла до появления помощника: один раз предлагаем его настроить
         if (app.aiEnabled && app.settings?.firstRunDone && !app.settings.aiSetupDone && !ai.ready) ai.setupOpen = true;
         else if (ai.ready) app.markAiSetupDone();
@@ -118,8 +118,8 @@
   {/if}
   {#if consentOpen}
     <div class="backdrop" transition:fade={{ duration: ms(160) }}>
-      <div class="dialog" role="dialog" aria-modal="true" aria-label="Анонимная статистика" transition:scale={{ start: 0.96, duration: ms(220) }}>
-        <Consent onDone={(ok) => { if (ok) track('app_start', startProps()); }} />
+      <div class="dialog consent-d" role="dialog" aria-modal="true" aria-label="Анонимная статистика" transition:scale={{ start: 0.96, duration: ms(220) }}>
+        <Consent again={import.meta.env.DEV && location.search.includes('again')} onDone={(ok) => { if (ok) track('app_start', startProps()); }} />
       </div>
     </div>
   {/if}
@@ -145,6 +145,7 @@
   .shell > :global(*) { flex: 1; min-height: 0; }
   .backdrop { position: absolute; inset: 0; z-index: 55; display: grid; place-items: center; padding: 16px; background: rgba(8, 9, 11, 0.62); backdrop-filter: blur(5px); overflow-y: auto; }
   .dialog.wide { max-width: 600px; }
+  .dialog.consent-d { max-width: 700px; }
   /* Окна поверх программы — как её панели: фон окна, крупное скругление, мягкий жёлтый свет слева сверху (дизайн 30.11.2026) */
   .dialog { width: 100%; max-width: 520px; padding: 26px 28px 22px; border-radius: 20px; background: radial-gradient(520px 220px at 0% -20%, rgba(255, 195, 0, 0.12), transparent 70%), var(--bg); border: 1px solid var(--border-strong); box-shadow: 0 40px 100px rgba(0, 0, 0, 0.65); }
   .toast {

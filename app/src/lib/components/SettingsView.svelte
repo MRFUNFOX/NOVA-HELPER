@@ -106,7 +106,7 @@
     appCheck = 'checking';
     try {
       // staffHere, как в Центре: в окне игры вход команды подхватывается не сразу, и без этого тестовые версии там не находились
-      const u = await checkAppUpdate(learn.staffHere);
+      const u = await checkAppUpdate(learn.can('tests'));
       if (u) { app.appUpdate = u; app.appUpdateDialog = true; appCheck = 'idle'; }
       else appCheck = 'latest';
     } catch { appCheck = 'error'; }

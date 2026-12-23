@@ -3,14 +3,14 @@
   import ExamTab from './ExamTab.svelte';
   import { app } from '../state.svelte';
   import { backend } from '../backend';
-  import { learn, LearnError, type FullNote, type LogEntry, type Member, type QueueItem } from '../learn.svelte';
+  import { learn, LearnError, PERMS, DEFAULT_PERMS, type FullNote, type LogEntry, type Member, type QueueItem } from '../learn.svelte';
 
   type Tab = 'queue' | 'notes' | 'team' | 'log' | 'exam';
   /** Центр: вкладки и шапка — в его меню слева и в шапке окна; здесь только содержимое вкладки */
   let { tab = $bindable<Tab>('queue'), center = false }: { tab?: Tab; center?: boolean } = $props();
   const tabs = $derived<[Tab, string][]>(learn.isDev
     ? [['queue', 'Проверка'], ['notes', 'Принятые'], ['team', 'Команда'], ['log', 'Журнал'], ['exam', 'Экзамен']]
-    : [['queue', 'Проверка'], ['notes', 'Принятые']]);
+    : ([['queue', 'Проверка'], ['notes', 'Принятые'], ['log', 'Журнал'], ['exam', 'Экзамен']] as [Tab, string][]).filter(([t]) => t === 'notes' || learn.can(t as 'queue' | 'log' | 'exam')));
 
   let items = $state<QueueItem[] | null>(null);
   let notes = $state<FullNote[] | null>(null);
@@ -41,7 +41,7 @@
   }
   $effect(() => { void tab; void load(tab); });
   // Admin не видит вкладки Dev: если роль сменилась — на «Проверку»
-  $effect(() => { if (!learn.isDev && (tab === 'team' || tab === 'log' || tab === 'exam')) tab = 'queue'; });
+  $effect(() => { if (!learn.isDev && (tab === 'team' || (tab === 'exam' && !learn.can('exam')) || (tab === 'log' && !learn.can('log')) || (tab === 'queue' && !learn.can('queue')))) tab = 'notes'; });
 
   async function act(fn: () => Promise<unknown>, reload: Tab[] = [tab]) {
     if (busy) return;
@@ -278,6 +278,21 @@
               {/each}
             </div>
           {/if}
+          {#if m.role !== 'dev' && !m.blocked}
+            {@const has = m.perms ?? DEFAULT_PERMS}
+            <div class="perms">
+              <span class="ph">Доступ <small>{has.length} из {PERMS.length}</small></span>
+              <div class="pl">
+                {#each PERMS as [k, label, hint] (k)}
+                  {@const on = has.includes(k)}
+                  <button class="pf" class:on aria-pressed={on} title={hint} disabled={busy}
+                    onclick={() => act(() => learn.teamAction({ action: 'perms', id: m.id, perms: on ? has.filter((x) => x !== k) : [...has, k] }), ['team'])}>
+                    <span class="bx"><Icon name="check" size={11} /></span>{label}
+                  </button>
+                {/each}
+              </div>
+            </div>
+          {/if}
           {#if m.role !== 'dev'}
             <div class="btns">
               {#if m.blocked}
@@ -305,7 +320,7 @@
       {/if}
     {/if}
 
-  {:else if tab === 'log' && learn.isDev}
+  {:else if tab === 'log' && learn.can('log')}
     {#if journal === null}<p class="empty">Загружаю…</p>
     {:else}
       <div class="stats">
@@ -328,7 +343,7 @@
         {/each}
       </div>
     {/if}
-  {:else if tab === 'exam' && learn.isDev}
+  {:else if tab === 'exam' && learn.can('exam')}
     <ExamTab />
   {/if}
 </div>
@@ -402,6 +417,15 @@
   .acct .top b { font-size: 14px; }
   .acct .top .role { margin-left: auto; }
   .acct.blk { opacity: 0.6; }
+  .perms { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .ph { display: block; font-size: 12px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+  .ph small { font-weight: 500; color: var(--text-dim); margin-left: 6px; }
+  .pl { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pf { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px 0 8px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text-muted); font: inherit; font-size: 12px; cursor: pointer; transition: background .12s, border-color .12s, color .12s; }
+  .pf:hover:not(:disabled) { border-color: rgba(255,255,255,.22); color: var(--text); }
+  .pf .bx { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid rgba(255,255,255,.28); display: grid; place-items: center; color: transparent; }
+  .pf.on { background: rgba(255,195,0,.08); border-color: rgba(255,195,0,.45); color: var(--text); }
+  .pf.on .bx { background: var(--accent); border-color: var(--accent); color: #111; }
   .sess { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-dim); }
   .sess div { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   .sess em { margin-left: 6px; font-style: normal; color: var(--danger); font-weight: 700; }

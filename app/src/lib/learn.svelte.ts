@@ -23,7 +23,22 @@ export interface FullNote extends Note {
   from?: { q: string; arg: string; before: string; answer: string; at: string };
 }
 export type Role = 'dev' | 'admin';
-export interface Me { id: string; role: Role; name: string }
+export interface Me { id: string; role: Role; name: string; perms?: Perm[] }
+/** Флаги доступа, которые Dev выдаёт админам. «Команда» — только у Dev, её выдать нельзя. */
+export const PERMS = [
+  ['queue', 'Проверка споров', 'Принимать и отклонять споры игроков с ИИ'],
+  ['notes', 'Правка разъяснений', 'Менять и удалять принятые разъяснения'],
+  ['log', 'Журнал', 'Смотреть действия команды, без права что-то менять'],
+  ['stats', 'Статистика', 'Вкладка «Обзор»: игроки, версии, ошибки'],
+  ['online', 'Онлайн', 'Карта активных игроков и лог сессий'],
+  ['exam', 'Экзамен', 'Прогон проверочных вопросов по правилам на своём ключе ИИ'],
+  ['ai', 'Разбор ответов ИИ', 'Видеть, как ИИ проверял свой ответ'],
+  ['plugins', 'Плагины', 'Закрытые для игроков плагины'],
+  ['tests', 'Тестовые версии', 'Получать обновления с пометкой «тест»'],
+] as const;
+export type Perm = (typeof PERMS)[number][0];
+/** Новому админу по умолчанию */
+export const DEFAULT_PERMS: Perm[] = ['queue', 'notes'];
 export interface QueueItem {
   id: string; at: string; scope: 'project' | 'laws'; q: string; before: string; arg: string; answer: string;
   verdict: { ok: boolean; refs: string; reason: string }; note: { text: string; keywords: string[] }; app: string;
@@ -32,6 +47,7 @@ export interface Member {
   id: string; role: Role; name: string; created: string; lastLogin: string | null; blocked: boolean; blockedAt: string | null;
   stats: { accepted: number; rejected: number };
   sessions: { id: string; label: string; created: string; seen: string; isNew: boolean }[];
+  perms?: Perm[];
 }
 export interface LogEntry { at: string; kind: string; uid?: string; who: string; text: string }
 
@@ -80,6 +96,13 @@ class Learn {
   /** Вошёл ли на этом компьютере Dev/Admin — можно спрашивать и до init() (при запуске программы) */
   get staffHere() { return !!this.me || !!store.get('nh-staff-me'); }
   get isDev() { return this.me?.role === 'dev'; }
+  /** Есть ли у вошедшего этот доступ. Dev может всё; у старых админов без флагов — набор по умолчанию. */
+  can(p: Perm) {
+    // Как staffHere: в окне игры вход подхватывается не сразу — смотрим и сохранённый вход
+    let m = this.me;
+    if (!m) { try { m = JSON.parse(store.get('nh-staff-me') || 'null'); } catch { m = null; } }
+    return !!m && (m.role === 'dev' || (m.perms ?? DEFAULT_PERMS).includes(p));
+  }
 
   init() {
     try {
@@ -138,7 +161,7 @@ class Learn {
   async login(code: string): Promise<Me> {
     const r = await api<Me & { token: string; learning: boolean }>('login', { body: { code: code.trim(), device: deviceId() } });
     this.token = r.token;
-    this.me = { id: r.id, role: r.role, name: r.name };
+    this.me = { id: r.id, role: r.role, name: r.name, perms: r.perms };
     this.learning = r.learning;
     store.set('nh-staff-token', r.token);
     store.set('nh-staff-me', JSON.stringify(this.me));
@@ -150,7 +173,7 @@ class Learn {
   async checkSession() {
     try {
       const r = await api<Me & { learning: boolean }>('me', { token: this.token });
-      this.me = { id: r.id, role: r.role, name: r.name }; this.learning = r.learning;
+      this.me = { id: r.id, role: r.role, name: r.name, perms: r.perms }; this.learning = r.learning;
       store.set('nh-staff-me', JSON.stringify(this.me));
       void this.queue().then((q) => (this.pending = q.length)).catch(() => {});
     } catch (e) { if (e instanceof LearnError && e.status === 401) this.forget(); }
@@ -190,7 +213,7 @@ class Learn {
     void this.refresh();
   }
   team() { return this.staffApi<{ users: Member[]; me: string }>('team'); }
-  teamAction(body: { action: 'create' | 'newcode' | 'block' | 'unblock' | 'delete' | 'end'; id?: string; name?: string; session?: string }) {
+  teamAction(body: { action: 'create' | 'newcode' | 'block' | 'unblock' | 'delete' | 'end' | 'perms'; id?: string; name?: string; session?: string; perms?: Perm[] }) {
     return this.staffApi<{ ok: true; code?: string; id?: string }>('team', body);
   }
   journal(days = 7) { return this.staffApi<{ entries: LogEntry[]; stats: { submits: number; accepted: number; badToday: number } }>(`log?days=${days}`); }

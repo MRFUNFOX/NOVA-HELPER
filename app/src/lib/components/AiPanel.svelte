@@ -270,7 +270,7 @@
             {#if t.stage === 'check'}
               <p class="learn wait"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Перепроверяю ответ…</p>
             {:else if t.checked?.fixed && !t.pending}
-              {#if learn.staffHere && t.checked.problems.length}
+              {#if learn.can('ai') && t.checked.problems.length}
                 <details class="learn fixed"><summary><Icon name="check" size={14} /><span>Ответ поправлен после перепроверки</span></summary><ul>{#each t.checked.problems as p}<li>{p}</li>{/each}</ul></details>
               {:else}
                 <p class="learn"><Icon name="check" size={14} /><span>Ответ поправлен после перепроверки</span></p>
@@ -301,7 +301,7 @@
               {/if}
               {#if t.rating === 'down'}<p class="thanks">Спасибо — так мы видим, где помощник ошибается. Если хотите поспорить с ответом, просто напишите свой довод.</p>{/if}
             {/if}
-            {#if t.think && learn.staffHere && !t.pending}
+            {#if t.think && learn.can('ai') && !t.pending}
               <!-- Только команде: как нейросеть пришла к ответу — чтобы ловить ошибки логики -->
               <details class="why">
                 <summary title="Видит только команда (Dev и Admin)"><Icon name="spark" size={13} />Как помощник рассуждал</summary>

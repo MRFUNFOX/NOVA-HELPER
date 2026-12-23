@@ -69,6 +69,21 @@ assert.equal((await call('team', { token: adminToken })).status, 403);
 assert.equal((await call('log', { token: adminToken })).status, 403);
 assert.equal((await call('toggle', { method: 'POST', token: adminToken, body: { on: false } })).status, 403);
 assert.equal((await call('queue', { token: adminToken })).status, 200);
+assert.deepEqual(r.data.perms, ['queue', 'notes']);
+
+// 5а. Флаги доступа: Dev выдаёт журнал и забирает проверку — сервер это соблюдает
+const aid = (await call('team', { token: devToken })).data.users.find((u) => u.role === 'admin').id;
+assert.equal((await call('team', { method: 'POST', token: adminToken, body: { action: 'perms', id: aid, perms: ['queue', 'notes', 'log', 'team'] } })).status, 403);
+r = await call('team', { method: 'POST', token: devToken, body: { action: 'perms', id: aid, perms: ['notes', 'log', 'team', 'мусор'] } });
+assert.deepEqual(r.data.perms, ['notes', 'log']);
+assert.deepEqual((await call('me', { token: adminToken })).data.perms, ['notes', 'log']);
+assert.equal((await call('log', { token: adminToken })).status, 200);
+assert.equal((await call('queue', { token: adminToken })).status, 403);
+assert.equal((await call('decide', { method: 'POST', token: adminToken, body: { id: 'x', action: 'reject' } })).status, 403);
+assert.equal((await call('team', { token: adminToken })).status, 403);
+assert.equal((await call('team', { method: 'POST', token: devToken, body: { action: 'perms', id: 'dev', perms: [] } })).status, 403);
+await call('team', { method: 'POST', token: devToken, body: { action: 'perms', id: aid, perms: ['queue', 'notes'] } });
+assert.equal((await call('log', { token: adminToken })).status, 403);
 
 // 6. Игрок присылает довод → админ принимает с правкой → его получают все
 const arg = { scope: 'laws', q: 'Можно носить тайзер открыто?', before: 'Нет…', arg: 'Тайзер — спецсредство, ст. 15 про оружие', answer: 'Вы правы…',

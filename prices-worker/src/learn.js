@@ -179,7 +179,7 @@ async function login(req, env) {
   await putJson(env, 'L:users', users);
   await log(env, { kind: 'login', uid: user.id, who: user.name, text: isNew ? 'Вход с нового компьютера' : 'Вход' });
   const cfg = await getCfg(env);
-  return json({ token, id: user.id, role: user.role, name: user.name, learning: cfg.learning });
+  return json({ token, id: user.id, role: user.role, name: user.name, perms: permsOf(user), learning: cfg.learning });
 }
 
 async function endSessions(env, user, onlyHash) {
@@ -283,11 +283,19 @@ async function editNote(env, me, b) {
   return json({ ok: true });
 }
 
+// ── флаги доступа админов (выдаёт Dev). «Команда» — только у Dev. ──
+const PERMS = ['queue', 'notes', 'log', 'stats', 'online', 'exam', 'ai', 'plugins', 'tests'];
+const DEFAULT_PERMS = ['queue', 'notes'];
+const PERM_NAMES = { queue: 'проверка споров', notes: 'правка разъяснений', log: 'журнал', stats: 'статистика', online: 'онлайн', exam: 'экзамен', ai: 'разбор ответов ИИ', plugins: 'плагины', tests: 'тестовые версии' };
+const permsOf = (u) => (u.role === 'dev' ? PERMS : Array.isArray(u.perms) ? u.perms : DEFAULT_PERMS);
+const can = (u, p) => permsOf(u).includes(p);
+
 // ── команда (только dev) ──
 const publicUser = (u) => ({
   id: u.id, role: u.role, name: u.name, created: u.created, lastLogin: u.lastLogin || null,
   blocked: !!u.blocked, blockedAt: u.blockedAt || null, stats: u.stats || { accepted: 0, rejected: 0 },
   sessions: (u.sessions || []).map(({ h, label, created, seen, isNew }) => ({ id: h.slice(0, 12), label, created, seen, isNew })),
+  perms: permsOf(u),
 });
 
 async function team(env, me, b) {
@@ -299,7 +307,7 @@ async function team(env, me, b) {
     if (Object.values(users).some((u) => u.name.toLowerCase() === name.toLowerCase())) return fail(409, 'exists');
     const code = newCode();
     const id = newId();
-    users[id] = { id, role: 'admin', name, codeHash: await codeHash(code), created: new Date().toISOString(), createdBy: me.user.id, sessions: [], devices: [] };
+    users[id] = { id, role: 'admin', name, codeHash: await codeHash(code), created: new Date().toISOString(), createdBy: me.user.id, sessions: [], devices: [], perms: [...DEFAULT_PERMS] };
     await putJson(env, 'L:users', users);
     await log(env, { ...who, text: `Создал админа «${name}»` });
     return json({ ok: true, id, code });
@@ -329,6 +337,16 @@ async function team(env, me, b) {
     await putJson(env, 'L:users', users);
     await log(env, { ...who, text: `Удалил админа «${u.name}»` });
     return json({ ok: true });
+  }
+  if (b.action === 'perms') {
+    if (!Array.isArray(b.perms)) return fail(400, 'perms');
+    const next = PERMS.filter((p) => b.perms.includes(p));
+    const was = permsOf(u);
+    u.perms = next;
+    await putJson(env, 'L:users', users);
+    const on = next.filter((p) => !was.includes(p)), off = was.filter((p) => !next.includes(p));
+    await log(env, { ...who, text: `Доступ «${u.name}»: ${[...on.map((p) => '+ ' + PERM_NAMES[p]), ...off.map((p) => '− ' + PERM_NAMES[p])].join(', ') || 'без изменений'}` });
+    return json({ ok: true, perms: next });
   }
   if (b.action === 'end') {
     const target = b.session ? (u.sessions || []).find((s) => s.h.startsWith(str(b.session, 12)))?.h : undefined;
@@ -382,7 +400,7 @@ export async function handleLearn(req, env) {
 
     if (path === 'me') {
       const cfg = await getCfg(env);
-      return json({ id: me.user.id, role: me.user.role, name: me.user.name, learning: cfg.learning });
+      return json({ id: me.user.id, role: me.user.role, name: me.user.name, perms: permsOf(me.user), learning: cfg.learning });
     }
     if (path === 'logout' && req.method === 'POST') {
       const users = me.users;
@@ -390,10 +408,13 @@ export async function handleLearn(req, env) {
       await putJson(env, 'L:users', users);
       return json({ ok: true });
     }
-    if (path === 'queue') return json({ items: await queue(env) });
-    if (path === 'decide' && req.method === 'POST') return await decide(env, me, b);
+    if (path === 'queue') return can(me.user, 'queue') ? json({ items: await queue(env) }) : fail(403, 'perm');
+    if (path === 'decide' && req.method === 'POST') return can(me.user, 'queue') ? await decide(env, me, b) : fail(403, 'perm');
     if (path === 'notes/all') return json({ notes: await getNotes(env) });
-    if (path === 'note' && req.method === 'POST') return await editNote(env, me, b);
+    if (path === 'note' && req.method === 'POST') return can(me.user, 'notes') ? await editNote(env, me, b) : fail(403, 'perm');
+    if (path === 'log' && req.method === 'GET') {
+      return can(me.user, 'log') ? json(await journal(env, Math.min(Number(url.searchParams.get('days')) || 7, 30))) : fail(403, 'perm');
+    }
 
     if (!isDev) return fail(403, 'role');
     if (path === 'toggle' && req.method === 'POST') {
@@ -404,7 +425,6 @@ export async function handleLearn(req, env) {
     }
     if (path === 'team' && req.method === 'GET') return json({ users: Object.values(me.users).map(publicUser), me: me.user.id });
     if (path === 'team' && req.method === 'POST') return await team(env, me, b);
-    if (path === 'log') return json(await journal(env, Math.min(Number(url.searchParams.get('days')) || 7, 30)));
     return fail(404, 'path');
   } catch (e) {
     console.error('learn:', e.message);

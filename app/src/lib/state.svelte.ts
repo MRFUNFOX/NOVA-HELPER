@@ -219,7 +219,7 @@ class AppState {
   /** Калькулятор прибыли (экспериментально): открыт всем или режим разработчика */
   get calcEnabled() { return PUBLIC.calc || this.devMode; }
   /** Установка плагинов: игрокам пока «Скоро», команда продолжает тестировать */
-  get pluginsEnabled() { return PUBLIC.plugins || this.devMode || learn.staffHere; }
+  get pluginsEnabled() { return PUBLIC.plugins || this.devMode || learn.can('plugins'); }
   isPinned(nodeId: string) { return this.pins.some((p) => !p.kind && p.nodeId === nodeId); }
   /** Закреплённые пункты правил (без окон скупщика и калькулятора) */
   get rulePins() { return this.pins.filter((p) => !p.kind); }
@@ -350,10 +350,10 @@ class AppState {
       // Сборщик обновляет базу с форума каждые несколько часов, а программа неделями висит в трее —
       // сверяться и дальше, раз в 30 минут; новая редакция ставится сама
       setInterval(() => void this.analyze(false), 30 * 60e3);
-      checkAppUpdate(learn.staffHere).then((u) => this.offerAppUpdate(u)).catch(() => {});
+      checkAppUpdate(learn.can('tests')).then((u) => this.offerAppUpdate(u)).catch(() => {});
       // Программа часто неделями висит в трее — проверять новую версию и дальше, раз в 30 минут.
       // Команде (Dev/Admin) приходят и тестовые сборки — до того, как их опубликуют игрокам.
-      setInterval(() => { checkAppUpdate(learn.staffHere).then((u) => this.offerAppUpdate(u, true)).catch(() => {}); }, 30 * 60e3);
+      setInterval(() => { checkAppUpdate(learn.can('tests')).then((u) => this.offerAppUpdate(u, true)).catch(() => {}); }, 30 * 60e3);
     }
     // Только для разработки в браузере: открыть нужный экран по адресу (?q=дм, ?view=changes, ?ai)
     if (import.meta.env.DEV) {

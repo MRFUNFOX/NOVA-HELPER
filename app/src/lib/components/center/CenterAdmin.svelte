@@ -13,7 +13,7 @@
   let tab = $state<Tab>('queue');
   const main: [Tab, string, IconName][] = [['queue', 'Проверка', 'scale'], ['notes', 'Принятые', 'check']];
   const dev: [Tab, string, IconName][] = [['team', 'Команда', 'users'], ['log', 'Журнал', 'scroll'], ['exam', 'Экзамен', 'idcheck']];
-  $effect(() => { if (!learn.isDev && tab !== 'queue' && tab !== 'notes') tab = 'queue'; });
+  $effect(() => { if (!learn.isDev && (tab === 'team' || (tab === 'exam' && !learn.can('exam')) || (tab === 'log' && !learn.can('log')) || (tab === 'queue' && !learn.can('queue')))) tab = 'notes'; });
   /** Панель статистики (Aptabase, сервер в ЕС) — только у Dev */
   const STATS_URL = 'https://eu.aptabase.com/';
   async function stats() { if (!(await backend.openUrl(STATS_URL))) app.notify('Не удалось открыть браузер. Адрес: ' + STATS_URL, 'error'); }
@@ -33,7 +33,7 @@
 
 <div class="c-wrap">
   <nav class="c-card c-side" aria-label="Разделы управления">
-    {#each main as [id, label, icon] (id)}
+    {#each main.filter(([t]) => t !== 'queue' || learn.can('queue')) as [id, label, icon] (id)}
       <button class:on={tab === id} onclick={() => (tab = id)}><Icon name={icon} size={17} />{label}{#if id === 'queue' && learn.pending}<span>{learn.pending}</span>{/if}</button>
     {/each}
     {#if learn.isDev}
@@ -42,6 +42,10 @@
         <button class:on={tab === id} onclick={() => (tab = id)}><Icon name={icon} size={17} />{label}{#if id === 'exam' && ai.exam.running}<span class="run">идёт</span>{/if}</button>
       {/each}
       <button onclick={stats} title="Открыть статистику в браузере (Aptabase)"><Icon name="chartline" size={17} />Статистика<span><Icon name="external" size={13} /></span></button>
+    {:else if learn.can('log') || learn.can('exam')}
+      <hr />
+      {#if learn.can('log')}<button class:on={tab === 'log'} onclick={() => (tab = 'log')}><Icon name="scroll" size={17} />Журнал</button>{/if}
+      {#if learn.can('exam')}<button class:on={tab === 'exam'} onclick={() => (tab = 'exam')}><Icon name="idcheck" size={17} />Экзамен{#if ai.exam.running}<span class="run">идёт</span>{/if}</button>{/if}
     {/if}
   </nav>
   <div class="pane"><AdminView bind:tab center /></div>
