@@ -33,7 +33,7 @@ button{margin-top:20px;width:100%;height:42px;border:0;border-radius:10px;backgr
 <?php else: ?><form method="post" autocomplete="off"><h1>Установка статистики</h1>
 <p>Данные базы MySQL из панели Zone.ee. Они сохранятся только на этом хостинге.</p>
 <?php if ($msg): ?><p class="err"><?= htmlspecialchars($msg) ?></p><?php endif; ?>
-<label>Сервер базы<input name="host" value="localhost" required></label>
+<label>Сервер базы<input name="host" value="d143828.mysql.zonevs.eu" required></label>
 <label>Имя базы<input name="name" required></label>
 <label>Пользователь<input name="user" required></label>
 <label>Пароль<input name="pass" type="password" required></label>
