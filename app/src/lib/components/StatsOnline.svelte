@@ -70,11 +70,11 @@
 {:else}
   <div class="lg2">
     <div class="card map">
-      <div class="mh">
-        <div class="pill"><small>Сейчас в хелпере</small><b><i></i>{data.now}</b></div>
-        <div class="pill"><small>Из них в игре</small><b>{data.game}</b></div>
-        <span class="upd">{error ? 'нет связи — показаны прошлые данные' : 'обновляется каждые 15 секунд'}</span>
+      <div class="ov">
+        <span class="pill"><i></i><b>{data.now}</b> в хелпере</span>
+        <span class="pill"><b>{data.game}</b> в игре</span>
       </div>
+      <span class="upd">{error ? 'нет связи — прошлые данные' : 'каждые 15 с'}</span>
       <svg viewBox="0 0 {W} {H}" role="img" aria-label="Карта игроков онлайн">
         <defs><radialGradient id="on-glow"><stop offset="0" stop-color="#0aac23" stop-opacity=".45" /><stop offset="1" stop-color="#0aac23" stop-opacity="0" /></radialGradient></defs>
         <image href={mapUrl} width={W} height={H} />
@@ -140,12 +140,11 @@
   .map svg { display: block; width: 100%; }
   .dn { fill: #fff; font-size: 11px; font-weight: 800; }
   .dl { fill: #d3d2d6; font-size: 12px; font-weight: 700; paint-order: stroke; stroke: #0a0a0c; stroke-width: 3; }
-  .mh { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--border); background: var(--surface); }
-  .pill { background: var(--surface-2); border-radius: 12px; padding: 8px 14px; }
-  .pill small { display: block; font-size: 12px; color: var(--text-dim); font-weight: 700; }
-  .pill b { font-size: 24px; font-weight: 800; }
-  .pill b i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 10px #3ddc84; margin-right: 8px; vertical-align: 4px; }
-  .upd { margin-left: auto; font-size: 12px; color: #7a7a82; }
+  .ov { position: absolute; left: 10px; top: 10px; display: flex; gap: 6px; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; background: rgba(10, 10, 12, 0.78); border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; font-size: 12px; color: var(--text-dim); }
+  .pill b { font-size: 13px; font-weight: 800; color: #efefef; }
+  .pill i { width: 7px; height: 7px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
+  .upd { position: absolute; right: 10px; bottom: 8px; font-size: 11px; color: #6f6f76; }
   .side { padding: 18px 20px; display: flex; flex-direction: column; }
   .ttl { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; }
   .ttl h3 { font-size: 15px; } .ttl small { color: #7a7a82; font-size: 12px; } .ttl small.l { flex: 1; }
