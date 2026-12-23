@@ -1,0 +1,11 @@
+Options -Indexes
+RewriteEngine On
+# Токен команды доходит до PHP
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+RewriteRule ^(ingest|overview|online)/?$ index.php?r=$1 [L,QSA]
+
+# Закрыто от браузера: настройки, служебные файлы, база регионов, библиотека
+<FilesMatch "^(config|lib|regions)\.php$">
+  Require all denied
+</FilesMatch>
+RedirectMatch 404 ^/stats/(data|vendor)/

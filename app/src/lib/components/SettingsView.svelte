@@ -9,8 +9,13 @@
   import { prices } from '../prices.svelte';
 
   /** Центр показывает настройки по разделам (меню слева): только один раздел. Без него — все сразу (меню в игре) */
-  let { only }: { only?: 'main' | 'keys' | 'sound' | 'ai' | 'rules' | 'windows' | 'about' | 'contact' } = $props();
+  let { only }: { only?: 'main' | 'keys' | 'sound' | 'ai' | 'rules' | 'windows' | 'privacy' | 'about' | 'contact' } = $props();
   const show = (k: NonNullable<typeof only>) => !only || only === k;
+  let statsReset = $state(false);
+  async function resetStatsId() {
+    if (!app.settings) return;
+    try { app.settings = await backend.saveSettings({ ...app.settings, statsId: '' }); statsReset = true; } catch { app.notify('Не удалось сбросить', 'error'); }
+  }
 
   let autostart = $state<boolean | null>(null);
   let appCheck = $state<'idle' | 'checking' | 'latest' | 'error'>('idle');
@@ -199,10 +204,20 @@
         <span><b>Запускать вместе с Windows</b><span class="hint">При включении компьютера окно не откроется — хелпер тихо ждёт игру в трее, у часов.</span></span>
       </label>
     {/if}
+  </section>
+  {/if}
+
+  {#if show('privacy')}
+  <section>
+    <h2>Конфиденциальность</h2>
     <label class="toggle">
       <input type="checkbox" checked={app.settings?.analytics === true} onchange={(e) => app.setAnalytics(e.currentTarget.checked)} />
-      <span><b>Анонимная статистика</b><span class="hint">Какими разделами пользуются, скорость ответов помощника, сбои и ошибки, поиски без результата — чтобы улучшать программу. Ники, ключи, IP и тексты вопросов не отправляются.</span></span>
+      <span><b>Анонимная статистика</b><span class="hint">Обезличенные сведения о работе программы и использовании её функций — чтобы исправлять ошибки и развивать программу. Персональные данные не собираются. Согласие можно отозвать в любой момент — просто выключите.</span></span>
     </label>
+    <div class="sid">
+      <span><b>Идентификатор установки</b><span class="hint">Случайный номер: по нему статистика отличает одну установку от другой. Он не связан с ником и аккаунтом. После сброса программа будет считаться новой установкой.</span></span>
+      <button class="btn" disabled={!app.settings?.statsId || statsReset} onclick={resetStatsId}>{statsReset ? 'Сброшен' : !app.settings?.statsId ? 'Ещё не создан' : 'Сбросить'}</button>
+    </div>
   </section>
   {/if}
 
@@ -410,4 +425,7 @@
   .ds-btn:hover { background: #4752c4; }
   .quit:hover { background: var(--danger-tint); color: var(--danger); }
   @media (max-width: 639px) { .settings { padding: 16px 14px 48px; } section { padding: 16px; } }
+  .sid { display: flex; align-items: center; gap: 16px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .sid > span { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+  .sid .btn { flex: none; }
 </style>

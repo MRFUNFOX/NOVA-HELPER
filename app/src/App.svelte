@@ -10,7 +10,7 @@
   import Wizard from './lib/components/Wizard.svelte';
   import UpdateDialog from './lib/components/UpdateDialog.svelte';
   import Icon from './lib/components/Icon.svelte';
-  import { app } from './lib/state.svelte';
+  import { app, CONSENT_V } from './lib/state.svelte';
   import { ai } from './lib/ai.svelte';
   import AiSetup from './lib/components/AiSetup.svelte';
   import Consent from './lib/components/Consent.svelte';
@@ -55,7 +55,9 @@
   });
 
   // Вопрос о статистике — один раз, после первого запуска и после окна настройки помощника
-  const consentOpen = $derived(started && !!app.settings?.firstRunDone && app.settings.analytics == null && !ai.setupOpen && !app.updateDialog);
+  /** Разрешал по старым условиям — показываем обновлённые (кто отказался, не спрашиваем) */
+  const consentAgain = $derived(app.settings?.analytics === true && (app.settings.analyticsV ?? 0) < CONSENT_V);
+  const consentOpen = $derived(started && !!app.settings?.firstRunDone && (app.settings.analytics == null || consentAgain) && !ai.setupOpen && !app.updateDialog);
 
   const startProps = () => ({
     section: app.section, laws: app.hasLaws ? 1 : 0,
@@ -119,7 +121,7 @@
   {#if consentOpen}
     <div class="backdrop" transition:fade={{ duration: ms(160) }}>
       <div class="dialog consent-d" role="dialog" aria-modal="true" aria-label="Анонимная статистика" transition:scale={{ start: 0.96, duration: ms(220) }}>
-        <Consent again={import.meta.env.DEV && location.search.includes('again')} onDone={(ok) => { if (ok) track('app_start', startProps()); }} />
+        <Consent again={consentAgain} onDone={(ok) => { if (ok) track('app_start', startProps()); }} />
       </div>
     </div>
   {/if}

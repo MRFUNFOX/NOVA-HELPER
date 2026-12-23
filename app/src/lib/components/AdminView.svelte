@@ -3,15 +3,18 @@
   import ExamTab from './ExamTab.svelte';
   import { app } from '../state.svelte';
   import { backend } from '../backend';
-  import { learn, LearnError, PERMS, DEFAULT_PERMS, type FullNote, type LogEntry, type Member, type QueueItem } from '../learn.svelte';
+  import StatsOverview from './StatsOverview.svelte';
+  import StatsOnline from './StatsOnline.svelte';
+  import { learn, LearnError, PERMS, DEFAULT_PERMS, type Perm, type FullNote, type LogEntry, type Member, type QueueItem } from '../learn.svelte';
 
-  type Tab = 'queue' | 'notes' | 'team' | 'log' | 'exam';
+  type Tab = 'queue' | 'notes' | 'team' | 'log' | 'exam' | 'overview' | 'online';
   /** Центр: вкладки и шапка — в его меню слева и в шапке окна; здесь только содержимое вкладки */
   let { tab = $bindable<Tab>('queue'), center = false }: { tab?: Tab; center?: boolean } = $props();
   const tabs = $derived<[Tab, string][]>(learn.isDev
-    ? [['queue', 'Проверка'], ['notes', 'Принятые'], ['team', 'Команда'], ['log', 'Журнал'], ['exam', 'Экзамен']]
-    : ([['queue', 'Проверка'], ['notes', 'Принятые'], ['log', 'Журнал'], ['exam', 'Экзамен']] as [Tab, string][]).filter(([t]) => t === 'notes' || learn.can(t as 'queue' | 'log' | 'exam')));
+    ? [['queue', 'Проверка'], ['notes', 'Принятые'], ['team', 'Команда'], ['log', 'Журнал'], ['exam', 'Экзамен'], ['overview', 'Обзор'], ['online', 'Онлайн']]
+    : ([['queue', 'Проверка'], ['notes', 'Принятые'], ['log', 'Журнал'], ['exam', 'Экзамен'], ['overview', 'Обзор'], ['online', 'Онлайн']] as [Tab, string][]).filter(([t]) => t === 'notes' || learn.can(PERM_OF[t])));
 
+  const PERM_OF: Record<Tab, Perm> = { queue: 'queue', notes: 'notes', team: 'queue', log: 'log', exam: 'exam', overview: 'stats', online: 'online' };
   let items = $state<QueueItem[] | null>(null);
   let notes = $state<FullNote[] | null>(null);
   let members = $state<Member[] | null>(null);
@@ -41,7 +44,7 @@
   }
   $effect(() => { void tab; void load(tab); });
   // Admin не видит вкладки Dev: если роль сменилась — на «Проверку»
-  $effect(() => { if (!learn.isDev && (tab === 'team' || (tab === 'exam' && !learn.can('exam')) || (tab === 'log' && !learn.can('log')) || (tab === 'queue' && !learn.can('queue')))) tab = 'notes'; });
+  $effect(() => { if (!learn.isDev && tab !== 'notes' && (tab === 'team' || !learn.can(PERM_OF[tab]))) tab = 'notes'; });
 
   async function act(fn: () => Promise<unknown>, reload: Tab[] = [tab]) {
     if (busy) return;
@@ -249,6 +252,10 @@
       {/each}
     {/if}
 
+  {:else if tab === 'overview' && learn.can('stats')}
+    <div class="stats-wrap"><StatsOverview /></div>
+  {:else if tab === 'online' && learn.can('online')}
+    <div class="stats-wrap"><StatsOnline /></div>
   {:else if tab === 'team' && learn.isDev}
     {#if issued}
       <div class="issued">
@@ -417,6 +424,7 @@
   .acct .top b { font-size: 14px; }
   .acct .top .role { margin-left: auto; }
   .acct.blk { opacity: 0.6; }
+  .stats-wrap { container-type: inline-size; }
   .perms { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
   .ph { display: block; font-size: 12px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
   .ph small { font-weight: 500; color: var(--text-dim); margin-left: 6px; }

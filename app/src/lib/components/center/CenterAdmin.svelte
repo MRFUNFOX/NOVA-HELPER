@@ -9,14 +9,12 @@
   import { ai } from '../../ai.svelte';
   import type { IconName } from '../Icon.svelte';
 
-  type Tab = 'queue' | 'notes' | 'team' | 'log' | 'exam';
+  type Tab = 'queue' | 'notes' | 'team' | 'log' | 'exam' | 'overview' | 'online';
   let tab = $state<Tab>('queue');
   const main: [Tab, string, IconName][] = [['queue', 'Проверка', 'scale'], ['notes', 'Принятые', 'check']];
   const dev: [Tab, string, IconName][] = [['team', 'Команда', 'users'], ['log', 'Журнал', 'scroll'], ['exam', 'Экзамен', 'idcheck']];
-  $effect(() => { if (!learn.isDev && (tab === 'team' || (tab === 'exam' && !learn.can('exam')) || (tab === 'log' && !learn.can('log')) || (tab === 'queue' && !learn.can('queue')))) tab = 'notes'; });
-  /** Панель статистики (Aptabase, сервер в ЕС) — только у Dev */
-  const STATS_URL = 'https://eu.aptabase.com/';
-  async function stats() { if (!(await backend.openUrl(STATS_URL))) app.notify('Не удалось открыть браузер. Адрес: ' + STATS_URL, 'error'); }
+  const PERM_OF = { queue: 'queue', notes: 'notes', team: 'queue', log: 'log', exam: 'exam', overview: 'stats', online: 'online' } as const;
+  $effect(() => { if (!learn.isDev && tab !== 'notes' && (tab === 'team' || !learn.can(PERM_OF[tab]))) tab = 'notes'; });
   async function logout() { await learn.logout(); app.view = { kind: 'home' }; app.notify('Вы вышли из «Управления»', 'ok'); }
 </script>
 
@@ -41,11 +39,15 @@
       {#each dev as [id, label, icon] (id)}
         <button class:on={tab === id} onclick={() => (tab = id)}><Icon name={icon} size={17} />{label}{#if id === 'exam' && ai.exam.running}<span class="run">идёт</span>{/if}</button>
       {/each}
-      <button onclick={stats} title="Открыть статистику в браузере (Aptabase)"><Icon name="chartline" size={17} />Статистика<span><Icon name="external" size={13} /></span></button>
     {:else if learn.can('log') || learn.can('exam')}
       <hr />
       {#if learn.can('log')}<button class:on={tab === 'log'} onclick={() => (tab = 'log')}><Icon name="scroll" size={17} />Журнал</button>{/if}
       {#if learn.can('exam')}<button class:on={tab === 'exam'} onclick={() => (tab = 'exam')}><Icon name="idcheck" size={17} />Экзамен{#if ai.exam.running}<span class="run">идёт</span>{/if}</button>{/if}
+    {/if}
+    {#if learn.can('stats') || learn.can('online')}
+      <hr />
+      {#if learn.can('stats')}<button class:on={tab === 'overview'} onclick={() => (tab = 'overview')}><Icon name="chartline" size={17} />Обзор<span class="nw">NEW</span></button>{/if}
+      {#if learn.can('online')}<button class:on={tab === 'online'} onclick={() => (tab = 'online')}><Icon name="map" size={17} />Онлайн<span class="nw">NEW</span></button>{/if}
     {/if}
   </nav>
   <div class="pane"><AdminView bind:tab center /></div>
@@ -60,4 +62,5 @@
   .sm { height: 32px; padding: 0 14px; }
   .run { font-size: 10.5px !important; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgba(60, 207, 122, 0.14); color: #6fe0a0 !important; }
   .pane { min-width: 0; }
+  .nw { font-size: 10px !important; font-weight: 900; padding: 2px 7px; border-radius: 999px; background: var(--accent) !important; color: #141414 !important; }
 </style>

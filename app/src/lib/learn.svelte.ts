@@ -95,6 +95,8 @@ class Learn {
   get staff() { return !!this.me; }
   /** Вошёл ли на этом компьютере Dev/Admin — можно спрашивать и до init() (при запуске программы) */
   get staffHere() { return !!this.me || !!store.get('nh-staff-me'); }
+  /** Токен входа — для нашего сборщика статистики, который сам проверяет флаги на сервере команды */
+  get bearer() { return this.token; }
   get isDev() { return this.me?.role === 'dev'; }
   /** Есть ли у вошедшего этот доступ. Dev может всё; у старых админов без флагов — набор по умолчанию. */
   can(p: Perm) {

@@ -92,6 +92,9 @@ export function shortTitle(t: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+/** Версия условий статистики: при новой версии тех, кто разрешал раньше, спрашиваем снова */
+export const CONSENT_V = 2;
+
 class AppState {
   db = $state<Db>({ manifest: null, docs: [], changelogs: [] });
   index = $state.raw<Index>({ entries: [], byId: new Map() });
@@ -515,7 +518,7 @@ class AppState {
   /** Ответ на вопрос о статистике (окно при запуске или переключатель в настройках) */
   async setAnalytics(on: boolean) {
     if (!this.settings) return;
-    try { this.settings = await backend.saveSettings({ ...this.settings, analytics: on }); } catch { /* не страшно */ }
+    try { this.settings = await backend.saveSettings({ ...this.settings, analytics: on, analyticsV: on ? CONSENT_V : this.settings.analyticsV ?? 0 }); } catch { /* не страшно */ }
   }
 
   async markAiSetupDone() {
