@@ -19,6 +19,15 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.55',
+    date: '2026-12-23',
+    test: true,
+    items: [
+      'Онлайн: счётчики — маленькими плашками, карта шире на запад',
+      'Обзор: значки версий нарисованы заново и стоят ровно',
+    ],
+  },
+  {
     version: '0.9.54',
     date: '2026-12-23',
     test: true,
