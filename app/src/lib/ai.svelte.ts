@@ -7,6 +7,8 @@ import type { RuleDocument, RuleNode } from '@shared/types';
 import { backend, type AiProvider, type AiStatus, type ChatMsg } from './backend';
 import { app, sectionOf, shortTitle, type Section } from './state.svelte';
 import { nodeBadge, rank, terms, type Entry } from './search';
+import { wiki } from './wiki.svelte';
+import { wikiHints } from './wikiHints';
 import { aboutGhetto, aboutGov, aboutGreen, slang } from './slang';
 import { errorKind, track } from './stats';
 import { learn, type Note } from './learn.svelte';
@@ -127,6 +129,7 @@ ${WORLD}
 - Игрок просто описал ситуацию без вопроса — пойми, что он хочет узнать (обычно: прав ли он, кто нарушил, за что наказали), и оцени поступки каждого участника.
 ${long ? LONG_FORM : SHORT_FORM}
 - После утверждения ставь ссылку на фрагмент в квадратных скобках: [S2]. Только номера из списка фрагментов.
+- Фрагменты [Вики] — как устроена механика в игре (что делает предмет или действие, кто может его применять). Это не правило: используй их, только чтобы понять ситуацию. Нарушение, разрешение и наказание бери только из [S#]. На [Вики] ссылки не ставь.
 - Фрагменты [N1], [N2] — проверенные разъяснения команды программы: как правильно толковать пункты. Если разъяснение относится к вопросу, опирайся на него и ставь ссылку [N1].
 - Не путай понятия: например, оружие и спецсредства (бронежилет, тайзер, дубинка, наручники) — разные вещи, правило для одного не переноси на другое.
 - Сленг: «растулил», «завалил», «положил» = убил; «коп» = сотрудник полиции; «РП» = RolePlay.
@@ -639,9 +642,13 @@ class Assistant {
       ]);
       // Слова вопроса и разбора — по ним из длинного пункта выбираем нужные строки
       const qWords = new Set(terms(`${asked} ${extra} ${topicWords}`).filter((w) => w.length > 2));
+      // Как работает механика игры (мешок, заложники, капт, больница) — из вики, только чтобы понять ситуацию
+      if (!wiki.db) void wiki.start();
+      const hints = scope === 'project' && !detail ? wikiHints(`${asked} ${topicWords}`, wiki.db?.articles ?? []) : [];
       const parts = [
         ...(t.notes ?? []).map((s) => `[N${s.n}] Разъяснение команды NOVA HELPER\n${s.note.text}`),
         ...t.sources.map((s) => fragment(s, t.debate ? 450 : max, qWords)),
+        ...hints.map((h) => `[Вики] ${h.title}\n${h.text}`),
       ];
       const context = parts.length ? parts.join('\n\n') : '(подходящих фрагментов не найдено)';
       const draft = an && !t.debate && !meta && !sameNum.length ? analysisText(an) : '';
