@@ -3,7 +3,7 @@
 import { backend } from './backend';
 import { used, type Feature } from './stats';
 
-export type WinId = 'rules' | 'laws' | 'wiki' | 'buyers' | 'calc' | 'ads' | 'ai' | 'pins' | 'settings' | 'admin';
+export type WinId = 'rules' | 'laws' | 'wiki' | 'buyers' | 'calc' | 'ads' | 'ai' | 'pins' | 'settings' | 'admin' | 'stats';
 
 /** Какой раздел статистики открывает окно меню в игре (для учёта, чем пользуются) */
 const FEATURE: Partial<Record<WinId, Feature>> = {
@@ -23,6 +23,7 @@ export const WIN: Record<WinId, { w: number; h: number; minW: number; minH: numb
   pins: { w: 440, h: 0, minW: 420, minH: 0 },
   settings: { w: 820, h: 680, minW: 700, minH: 420 },
   admin: { w: 480, h: 660, minW: 420, minH: 420 },
+  stats: { w: 1040, h: 720, minW: 760, minH: 480 },
 };
 
 export interface WinGeo { x?: number; y?: number; w?: number; h?: number; glass?: number }

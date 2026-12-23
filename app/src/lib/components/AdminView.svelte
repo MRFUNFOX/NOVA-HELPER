@@ -2,7 +2,6 @@
   import Icon from './Icon.svelte';
   import ExamTab from './ExamTab.svelte';
   import { app } from '../state.svelte';
-  import { backend } from '../backend';
   import StatsOverview from './StatsOverview.svelte';
   import StatsOnline from './StatsOnline.svelte';
   import { learn, LearnError, PERMS, DEFAULT_PERMS, type Perm, type FullNote, type LogEntry, type Member, type QueueItem } from '../learn.svelte';
@@ -10,9 +9,10 @@
   type Tab = 'queue' | 'notes' | 'team' | 'log' | 'exam' | 'overview' | 'online';
   /** Центр: вкладки и шапка — в его меню слева и в шапке окна; здесь только содержимое вкладки */
   let { tab = $bindable<Tab>('queue'), center = false }: { tab?: Tab; center?: boolean } = $props();
+  // В игре «Обзор» и «Онлайн» — отдельным окном «Статистика» (решение владельца 23.12.2026)
   const tabs = $derived<[Tab, string][]>(learn.isDev
-    ? [['queue', 'Проверка'], ['notes', 'Принятые'], ['team', 'Команда'], ['log', 'Журнал'], ['exam', 'Экзамен'], ['overview', 'Обзор'], ['online', 'Онлайн']]
-    : ([['queue', 'Проверка'], ['notes', 'Принятые'], ['log', 'Журнал'], ['exam', 'Экзамен'], ['overview', 'Обзор'], ['online', 'Онлайн']] as [Tab, string][]).filter(([t]) => t === 'notes' || learn.can(PERM_OF[t])));
+    ? [['queue', 'Проверка'], ['notes', 'Принятые'], ['team', 'Команда'], ['log', 'Журнал'], ['exam', 'Экзамен']]
+    : ([['queue', 'Проверка'], ['notes', 'Принятые'], ['log', 'Журнал'], ['exam', 'Экзамен']] as [Tab, string][]).filter(([t]) => t === 'notes' || learn.can(PERM_OF[t])));
 
   const PERM_OF: Record<Tab, Perm> = { queue: 'queue', notes: 'notes', team: 'queue', log: 'log', exam: 'exam', overview: 'stats', online: 'online' };
   let items = $state<QueueItem[] | null>(null);
@@ -127,7 +127,6 @@
   const scopeName = (s: string) => (s === 'project' ? 'правила проекта' : 'законы штата');
   const toggleOpen = (id: string) => { const s = new Set(opened); if (s.has(id)) s.delete(id); else s.add(id); opened = s; };
   /** Панель статистики (Aptabase, сервер в ЕС — ключ приложения A-EU-…) */
-  const STATS_URL = 'https://eu.aptabase.com/';
 </script>
 
 <div class="admin" class:center>
@@ -136,10 +135,6 @@
     <h1>Управление</h1>
     <span class="role" class:dev={learn.isDev}>{learn.isDev ? 'Dev' : 'Admin'}</span>
     <span class="who"><b>{learn.isDev ? 'Вы' : learn.me?.name}</b>
-      <!-- Статистика программы (Aptabase) — только у Dev: вход в Aptabase по его аккаунту (02.12.2026) -->
-      {#if learn.isDev}
-        <button class="btn sm" title="Открыть статистику в браузере (Aptabase)" onclick={async () => { if (!(await backend.openUrl(STATS_URL))) app.notify('Не удалось открыть браузер. Адрес: ' + STATS_URL, 'error'); }}><Icon name="chartline" size={14} />Статистика</button>
-      {/if}
       <button class="btn sm" onclick={async () => { await learn.logout(); app.view = { kind: 'settings' }; app.notify('Вы вышли из «Управления»', 'ok'); }}>Выйти</button>
     </span>
   </header>

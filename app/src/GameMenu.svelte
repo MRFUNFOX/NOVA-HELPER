@@ -16,6 +16,7 @@
   import WikiView from './lib/components/WikiView.svelte';
   import SettingsView from './lib/components/SettingsView.svelte';
   import AdminView from './lib/components/AdminView.svelte';
+  import GameStats from './lib/components/GameStats.svelte';
   import AiSetup from './lib/components/AiSetup.svelte';
   import News from './lib/components/News.svelte';
   import UpdateDialog from './lib/components/UpdateDialog.svelte';
@@ -90,6 +91,7 @@
     if (app.aiEnabled) out.push({ sep: true }, { id: 'ai', label: 'ИИ-помощник', icon: 'chat', iconOnly: true });
     const more: Kid[] = [];
     if (app.pinsEnabled) more.push({ id: 'pins', label: 'Мои окна поверх игры', sub: 'Закреплённые окна', icon: 'layers', badge: app.pins.length || undefined });
+    if (seeStats()) more.push({ id: 'stats', label: 'Статистика', sub: 'Обзор и онлайн программы', icon: 'chartline', yellow: true });
     if (learn.staff) more.push({ id: 'admin', label: 'Управление', sub: learn.pending ? `${learn.pending} на проверке` : 'Для команды', icon: 'shield', badge: learn.pending || undefined, yellow: true });
     more.push({ id: 'settings', label: 'Настройки', sub: 'Клавиши, вид, обновления', icon: 'settings' });
     more.push({ id: SOON, label: 'Частые вопросы', sub: 'Если что-то не работает', icon: 'question', soon: true });
@@ -111,10 +113,14 @@
     if (app.aiEnabled) out.push({ sep: true }, { id: 'ai', label: 'ИИ-помощник', icon: 'chat', iconOnly: true });
     out.push({ sep: true });
     if (app.pinsEnabled) out.push({ id: 'pins', label: 'Мои окна поверх игры', icon: 'layers', badge: app.pins.length || undefined, iconOnly: true });
+    if (seeStats()) out.push({ id: 'stats', label: 'Статистика', icon: 'chartline', yellow: true, iconOnly: true });
     if (learn.staff) out.push({ id: 'admin', label: learn.pending ? `Управление: ${learn.pending} на проверке` : 'Управление', icon: 'shield', badge: learn.pending || undefined, yellow: true, iconOnly: true });
     out.push({ id: 'settings', label: 'Настройки', icon: 'settings', iconOnly: true });
     return out;
   }
+  // Статистика программы — Dev и админам с флагом «Обзор» или «Онлайн»
+  function seeStats() { return learn.staff && (learn.can('stats') || learn.can('online')); }
+  $effect(() => { if (!seeStats() && gm.open.includes('stats')) untrack(() => gm.close('stats')); });
   // Управление закрыто для игрока — его окно не держим открытым
   $effect(() => { if (!learn.staff && gm.open.includes('admin')) untrack(() => gm.close('admin')); });
   $effect(() => { if (!app.calcEnabled && gm.open.includes('calc')) untrack(() => gm.close('calc')); });
@@ -270,6 +276,9 @@
     {/if}
     {#if isOpen('admin') && learn.staff}
       <GameWindow id="admin" title="Управление" icon="shield"><div class="pad"><AdminView /></div></GameWindow>
+    {/if}
+    {#if isOpen('stats') && seeStats()}
+      <GameWindow id="stats" title="Статистика" icon="chartline"><GameStats /></GameWindow>
     {/if}
   </div>
 
