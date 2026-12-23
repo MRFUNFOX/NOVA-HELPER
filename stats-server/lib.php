@@ -80,7 +80,7 @@ function schema(PDO $db): void {
 function geo(string $ip): array {
   if (!is_file(GEO_FILE) || !filter_var($ip, FILTER_VALIDATE_IP)) return ['', '', null, null];
   try {
-    require_once __DIR__ . '/vendor/autoload.php';
+    require_once __DIR__ . '/vendor/maxmind.php';
     static $r = null;
     $r ??= new MaxMind\Db\Reader(GEO_FILE);
     $g = $r->get($ip);

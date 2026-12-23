@@ -9,4 +9,4 @@ PHP 8 + MySQL. Загружается в папку `stats/` сайта. Уст�
   «Статистика» и «Онлайн».
 - Журнал сессий хранится 90 дней.
 
-`vendor/MaxMind` — читатель баз MaxMind DB (Apache-2.0).
+`vendor/maxmind.php` — читатель баз MaxMind DB (Apache-2.0), собран в один файл.
