@@ -67,7 +67,8 @@ export function reportError(kind: string, message: unknown) {
 /** Сбои программы в этом окне (неперехваченные ошибки). `place` — как окно называется в статистике */
 export function trackErrors(place = 'Окно программы') {
   where = place;
-  window.addEventListener('error', (e) => reportError('Сбой программы', e.message || e.error));
+  // «ResizeObserver loop …» — безвредное предупреждение браузера (наблюдатель размера не успел за один кадр), не сбой
+  window.addEventListener('error', (e) => { if (!/^ResizeObserver loop/.test(e.message ?? '')) reportError('Сбой программы', e.message || e.error); });
   window.addEventListener('unhandledrejection', (e) => reportError('Сбой программы', e.reason));
 }
 
