@@ -64,10 +64,20 @@
       return { ...v, pct: Math.round((v.n / total) * 100), kind };
     }).sort((a, b) => vRank(b.v) - vRank(a.v));
   });
-  const VK = { ok: ['актуальная', '✓'], prev: ['прошлая', '•'], old: ['устарела', '!'], bad: ['очень старая', '✕'] } as const;
+  const VK = { ok: ['актуальная'], prev: ['прошлая'], old: ['устарела'], bad: ['очень старая'] } as const;
   const fMax = $derived(Math.max(1, ...(data?.features.map((f) => f.n) ?? [1])));
   const hMax = $derived(Math.max(1, ...(data?.hours ?? [1])));
 </script>
+
+{#snippet mark(kind: string)}
+  <!-- Значки рисуем сами: символы ✓ ✕ Windows превращает в цветные эмодзи -->
+  <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    {#if kind === 'ok'}<path d="M2.5 6.2 5 8.6l4.5-5" />
+    {:else if kind === 'prev'}<circle cx="6" cy="6" r="1.6" fill="currentColor" stroke="none" />
+    {:else if kind === 'old'}<path d="M6 2.5v4.2M6 9.3v.1" />
+    {:else}<path d="m3 3 6 6M9 3 3 9" />{/if}
+  </svg>
+{/snippet}
 
 <div class="bar">
   {#each [7, 30, 90] as d (d)}<button class="chip" class:on={days === d} onclick={() => (days = d as 7 | 30 | 90)}>{d} дней</button>{/each}
@@ -83,7 +93,7 @@
         <span class="ki"><Icon name={k.icon} size={17} /></span>
         <small>{k.label}</small>
         <b>{k.v}</b>
-        <em class:up={k.d > 0} class:down={k.d < 0}>{k.d > 0 ? '▲' : k.d < 0 ? '▼' : '•'} {Math.abs(k.d)}% <i>к прошлым {days} дням</i></em>
+        <em class:up={k.d > 0} class:down={k.d < 0}>{k.d > 0 ? '▲\uFE0E' : k.d < 0 ? '▼\uFE0E' : '–'} {Math.abs(k.d)}% <i>к прошлым {days} дням</i></em>
       </div>
     {/each}
   </div>
@@ -133,14 +143,14 @@
     <div class="card">
       <div class="ttl"><h3>Версии</h3><small>игроки за 7 дней</small></div>
       {#each versions as v (v.v)}
-        <div class="ver"><span class="vk {v.kind}">{VK[v.kind as keyof typeof VK][1]}</span><b>{v.v}</b><small>{VK[v.kind as keyof typeof VK][0]}</small><i class="bar-t"><b class={v.kind} style="width:{v.pct}%"></b></i><em>{v.pct}%</em></div>
+        <div class="ver"><span class="vk {v.kind}">{@render mark(v.kind)}</span><b>{v.v}</b><small>{VK[v.kind as keyof typeof VK][0]}</small><i class="bar-t"><b class={v.kind} style="width:{v.pct}%"></b></i><em>{v.pct}%</em></div>
       {:else}<p class="empty">Пока нет данных</p>{/each}
     </div>
     <div class="card">
       <div class="ttl"><h3>Ошибки</h3><small>за {days} дней</small></div>
       {#each data.errors as e (e.k)}
         <div class="row err-r"><span title={e.k}><i class="dot"></i>{e.k}</span><em>{e.n}</em></div>
-      {:else}<p class="ok"><span>✓</span>Ошибок нет</p>{/each}
+      {:else}<p class="ok"><span>{@render mark('ok')}</span>Ошибок нет</p>{/each}
     </div>
     <div class="card">
       <div class="ttl"><h3>Когда заходят</h3><small>запуски по часам, МСК</small></div>

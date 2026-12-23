@@ -19,7 +19,7 @@
 
   // Та же проекция, что у картинки карты (собрана заранее: d3-geo, Natural Earth 1:50m)
   const W = 1160, H = 600;
-  const proj = geoConicConformal().rotate([-50, 0]).parallels([45, 65]).scale(880.7184714749728).translate([522.0763035096495, 1273.9752973346633]);
+  const proj = geoConicConformal().rotate([-50, 0]).parallels([45, 65]).scale(829.6841840356376).translate([613.4213691835922, 1210.6432807434808]);
   const dots = $derived((data?.regions ?? []).flatMap((r) => {
     if (r.lat == null || r.lon == null) return [];
     const p = proj([r.lon, r.lat]);
@@ -70,6 +70,11 @@
 {:else}
   <div class="lg2">
     <div class="card map">
+      <div class="mh">
+        <div class="pill"><small>Сейчас в хелпере</small><b><i></i>{data.now}</b></div>
+        <div class="pill"><small>Из них в игре</small><b>{data.game}</b></div>
+        <span class="upd">{error ? 'нет связи — показаны прошлые данные' : 'обновляется каждые 15 секунд'}</span>
+      </div>
       <svg viewBox="0 0 {W} {H}" role="img" aria-label="Карта игроков онлайн">
         <defs><radialGradient id="on-glow"><stop offset="0" stop-color="#0aac23" stop-opacity=".45" /><stop offset="1" stop-color="#0aac23" stop-opacity="0" /></radialGradient></defs>
         <image href={mapUrl} width={W} height={H} />
@@ -84,11 +89,6 @@
           <text x={d.x + d.rad + 6} y={d.y - 6} class="dl">{d.region}</text>
         {/each}
       </svg>
-      <div class="ov">
-        <div class="pill"><small>Сейчас в хелпере</small><b><i></i>{data.now}</b></div>
-        <div class="pill"><small>Из них в игре</small><b>{data.game}</b></div>
-      </div>
-      <div class="upd">{error ? 'нет связи — показаны прошлые данные' : 'обновляется каждые 15 секунд'}</div>
     </div>
     <div class="card side">
       <div class="ttl"><h3>По регионам</h3><small>сейчас</small></div>
@@ -140,12 +140,12 @@
   .map svg { display: block; width: 100%; }
   .dn { fill: #fff; font-size: 11px; font-weight: 800; }
   .dl { fill: #d3d2d6; font-size: 12px; font-weight: 700; paint-order: stroke; stroke: #0a0a0c; stroke-width: 3; }
-  .ov { position: absolute; left: 16px; top: 14px; display: flex; gap: 8px; }
-  .pill { background: rgba(10, 10, 12, 0.82); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px; }
+  .mh { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .pill { background: var(--surface-2); border-radius: 12px; padding: 8px 14px; }
   .pill small { display: block; font-size: 12px; color: var(--text-dim); font-weight: 700; }
   .pill b { font-size: 24px; font-weight: 800; }
   .pill b i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 10px #3ddc84; margin-right: 8px; vertical-align: 4px; }
-  .upd { position: absolute; right: 14px; top: 16px; font-size: 12px; color: #7a7a82; background: rgba(10, 10, 12, 0.82); padding: 5px 10px; border-radius: 8px; }
+  .upd { margin-left: auto; font-size: 12px; color: #7a7a82; }
   .side { padding: 18px 20px; display: flex; flex-direction: column; }
   .ttl { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; }
   .ttl h3 { font-size: 15px; } .ttl small { color: #7a7a82; font-size: 12px; } .ttl small.l { flex: 1; }
