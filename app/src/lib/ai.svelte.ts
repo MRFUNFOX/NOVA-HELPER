@@ -709,6 +709,7 @@ class Assistant {
   exam = $state<ExamState>(readExam());
   examOpts = $state(readExamOpts());
   private examStop = false;
+  private examTurn: { id: string; t: Turn } | null = null;
 
   stopExam() { this.examStop = true; }
   setExamOpt(k: keyof ExamOpts, v: boolean) { this.examOpts[k] = v; try { localStorage.setItem(EXAM_OPTS_KEY, JSON.stringify(this.examOpts)); } catch { /* без памяти */ } }
@@ -717,6 +718,7 @@ class Assistant {
   async runExam(fresh = false) {
     if (this.exam.running) return;
     this.examStop = false;
+    this.examTurn = null;
     const ids = new Set(EXAM.map((e) => e.id));
     const keep = fresh ? [] : this.exam.results.filter((r) => r.match !== 'error' && ids.has(r.id));
     const left = EXAM.filter((e) => !keep.some((r) => r.id === e.id));
@@ -793,8 +795,11 @@ class Assistant {
     // Правило переписали — эталон устарел: не тратим лимит и не ставим помощнику ошибку
     const stale = staleRules(item, texts);
     if (stale.length) return { id: item.id, answer: '', cited: [], citedOk: false, match: 'stale', why: `Правило изменилось (${stale.map((r) => `п. ${r}`).join(', ')}) — эталон этого вопроса надо переписать.` };
-    const t: Turn = { id: `exam-${item.id}-${Date.now()}`, q: item.q, a: '', sources: [], pending: true, scope: item.scope, at: Date.now(), exam: true };
-    await this.answer(t);
+    // Ответ уже есть, а на оценку не хватило лимита — при повторе только оцениваем, чтобы не тратить лимит на тот же ответ
+    const ready = this.examTurn?.id === item.id ? this.examTurn.t : null;
+    const t: Turn = ready ?? { id: `exam-${item.id}-${Date.now()}`, q: item.q, a: '', sources: [], pending: true, scope: item.scope, at: Date.now(), exam: true };
+    if (!ready) await this.answer(t);
+    this.examTurn = t.error ? null : { id: item.id, t };
     const used = new Set(pieces(t.a).flatMap((p) => (p.t === 'ref' && p.kind === 's' ? [p.n] : [])));
     const cited = t.sources.filter((s) => used.has(s.n)).map((s) => `${sourceLabel(s).num} · ${sourceLabel(s).doc}`);
     const base = { id: item.id, answer: plainAnswer(t), cited, citedOk: citesRef(cited, item.refs), model: t.model, seconds: t.time?.total, fixed: t.checked?.fixed };
