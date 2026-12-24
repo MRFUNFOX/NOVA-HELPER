@@ -1110,3 +1110,14 @@ export const JUDGE = `Ты принимаешь экзамен у помощни
 - "partly" — вердикт верный, но в ответе есть неверная деталь: не тот пункт, неверное наказание или число, лишнее нарушение;
 - "no" — вердикт другой, перепутаны участники или суть, ответ ушёл от вопроса.
 Ответ строго в JSON: {"match": "yes|partly|no", "why": "одно-два коротких предложения по-русски: что верно и чего не хватает"}`;
+
+
+/** Короткий экзамен (24.12.2026): бесплатный Groq даёт 100 запросов в день на модель — это около 45 вопросов.
+ *  40 вопросов из всех разделов; первые 15 — из уже пройденных, чтобы сравнивать версии */
+export const EXAM_SHORT: string[] = [
+  'db-shooter', 'pg-cop2', 'pg-civ-vs-cop', 'mg-stream', 'finish-down', 'crime-day-farm', 'mom-joke', 'nlr-memory', 'no-docs', 'kneel', 'heal-fight', 'gender', 'afk-before-sleep', 'nick-role', 'donate-swap',
+  'pm-discord', 'check-download', 'gz-arrest-escape', 'gz-music', 'gz-gov-fire', 'gov-no-reason', 'gov-arrest-gov', 'gov-bribe-card', 'gov-mask-hospital',
+  'crim-ghetto-war', 'crim-strela-prize', 'crim-visit-title', 'rob-trucker', 'rob-kill-victim', 'kid-night', 'kid-ransom', 'atm-min',
+  'law-self-defense', 'law-gun-license', 'law-threat', 'law-bribe-offer', 'law-speed', 'law-lawyer', 'law-detain-time', 'law-drugs-small',
+];
+export const examItems = (short?: boolean) => (short ? EXAM.filter((e) => EXAM_SHORT.includes(e.id)) : EXAM);

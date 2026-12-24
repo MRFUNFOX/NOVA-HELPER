@@ -13,7 +13,7 @@ import { aboutCapt, aboutGhetto, aboutGov, aboutGreen, slang } from './slang';
 import { errorKind, track } from './stats';
 import { learn, type Note } from './learn.svelte';
 import { WORLD, WORLD_SHORT } from './world';
-import { EXAM, JUDGE, citesRef, examScore, staleRules, type ExamItem, type ExamResult, type Match } from './exam';
+import { EXAM, JUDGE, citesRef, examItems, examScore, staleRules, type ExamItem, type ExamResult, type Match } from './exam';
 import { HISTORY_KEY, nickFormat, nickIn, people, pushHistory, sanitizeHistory, type HistItem, type NickCheck, type Rating } from './aiExtras';
 
 export interface Source { n: number; entry: Entry }
@@ -714,15 +714,16 @@ class Assistant {
   stopExam() { this.examStop = true; }
   setExamOpt(k: keyof ExamOpts, v: boolean) { this.examOpts[k] = v; try { localStorage.setItem(EXAM_OPTS_KEY, JSON.stringify(this.examOpts)); } catch { /* без памяти */ } }
 
-  /** fresh — начать заново; иначе продолжить с места остановки (вопросы с ошибкой задаются снова) */
-  async runExam(fresh = false) {
+  /** fresh — начать заново; иначе продолжить с места остановки (вопросы с ошибкой задаются снова). short — 40 вопросов вместо всех */
+  async runExam(fresh = false, short = fresh ? false : !!this.exam.short) {
     if (this.exam.running) return;
     this.examStop = false;
     this.examTurn = null;
-    const ids = new Set(EXAM.map((e) => e.id));
+    const items = examItems(short);
+    const ids = new Set(items.map((e) => e.id));
     const keep = fresh ? [] : this.exam.results.filter((r) => r.match !== 'error' && ids.has(r.id));
-    const left = EXAM.filter((e) => !keep.some((r) => r.id === e.id));
-    this.exam = { running: true, done: keep.length, total: EXAM.length, at: keep.length ? this.exam.at : Date.now(), results: keep, provider: this.status?.provider ?? '', unfinished: true };
+    const left = items.filter((e) => !keep.some((r) => r.id === e.id));
+    this.exam = { running: true, done: keep.length, total: items.length, short, at: keep.length ? this.exam.at : Date.now(), results: keep, provider: this.status?.provider ?? '', unfinished: true };
     saveExam(this.exam);
     for (const item of left) {
       if (this.examStop) break;
@@ -778,7 +779,7 @@ class Assistant {
     const x = $state.snapshot(this.exam);
     const report = {
       app: app.version, provider: x.provider, started: new Date(x.at).toISOString(), saved: new Date().toISOString(),
-      done: x.results.length, total: x.total, score: examScore(x.results),
+      kind: x.short ? 'short' : 'full', done: x.results.length, total: x.total, score: examScore(x.results),
       results: x.results.map((r) => { const it = EXAM.find((e) => e.id === r.id); return { ...r, q: it?.q, verdict: it?.verdict, refs: it?.refs }; }),
     };
     const day = new Date().toISOString().slice(0, 10);
@@ -1009,6 +1010,8 @@ export interface ExamState {
   /** Какая нейросеть сдавала */
   provider: string;
   current?: string;
+  /** Короткий экзамен: 40 вопросов */
+  short?: boolean;
   /** Не все вопросы заданы — продолжить можно и после перезапуска */
   unfinished?: boolean;
   /** Чего ждём: сброса лимита (until — когда следующая попытка), сбоя сети или пока закроют игру */

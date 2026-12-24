@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import { ai } from '../ai.svelte';
-  import { EXAM, examScore } from '../exam';
+  import { EXAM, EXAM_SHORT, examScore } from '../exam';
 
   const x = $derived(ai.exam);
   const score = $derived(examScore(x.results));
@@ -26,6 +26,11 @@
     if (x.results.length) return { tone: 'done', title: 'Экзамен сдан', sub: `${x.results.length} вопросов · ${when(x.at)}` };
     return null;
   });
+  const KINDS = [
+    { short: true, title: 'Короткий', n: EXAM_SHORT.length, sub: 'Все разделы, включая законы. На бесплатном Groq — за один день.' },
+    { short: false, title: 'Полный', n: EXAM.length, sub: 'Большая проверка. На бесплатном Groq — 3–4 дня.' },
+  ];
+  let short = $state(true);
   let saved = $state('');
   let saveErr = $state('');
   async function save() {
@@ -36,17 +41,27 @@
 
 <section class="exam">
   <div class="intro">
-    <p><b>Ночной экзамен.</b> Хелпер сам задаёт помощнику {EXAM.length} вопросов языком игроков, на которые мы заранее знаем правильный ответ, а вторая нейросеть сравнивает ответ с эталоном.</p>
-    <p class="small">Экзамен идёт сам, пока программа открыта (даже свёрнутая в трей): кончился лимит ключа {ai.status?.provider ?? 'Groq'} — ждёт и продолжает. На бесплатном ключе Groq это примерно 20 вопросов в сутки, весь экзамен — около недели. Лимит общий с вашими вопросами. В истории и статистике экзамен не появится.</p>
+    <p><b>Экзамен помощника.</b> Хелпер сам задаёт вопросы языком игроков, на которые мы заранее знаем правильный ответ, а вторая нейросеть сравнивает ответ с эталоном.</p>
+    <p class="small">Идёт сам, пока программа открыта (даже свёрнутая в трей): кончился лимит ключа {ai.status?.provider ?? 'Groq'} — ждёт и продолжает. Лимит общий с вашими вопросами. В истории и статистике экзамен не появится.</p>
+    {#if !x.running}
+      <div class="kinds" role="radiogroup" aria-label="Какой экзамен">
+        {#each KINDS as k (k.title)}
+          <button class="kind" class:on={short === k.short} role="radio" aria-checked={short === k.short} onclick={() => (short = k.short)}>
+            <span class="top"><b>{k.title}</b>{#if k.short}<span class="nw">NEW</span>{/if}<span class="n">{k.n} вопросов</span></span>
+            <span class="small">{k.sub}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
     <div class="btns">
       {#if x.running}
         <button class="btn primary" onclick={() => ai.stopExam()}><Icon name="close" size={14} />Пауза</button>
       {:else}
         {#if x.unfinished}
-          <button class="btn primary" disabled={!ai.ready} onclick={() => ai.runExam()}><Icon name="spark" size={14} />Продолжить</button>
-          <button class="btn" disabled={!ai.ready} onclick={() => ai.runExam(true)}>Начать заново</button>
+          <button class="btn primary" disabled={!ai.ready} onclick={() => ai.runExam()}><Icon name="spark" size={14} />Продолжить {x.short ? 'короткий' : 'полный'}</button>
+          <button class="btn" disabled={!ai.ready} onclick={() => ai.runExam(true, short)}>Начать заново</button>
         {:else}
-          <button class="btn primary" disabled={!ai.ready} onclick={() => ai.runExam(true)}><Icon name="spark" size={14} />{x.results.length ? 'Сдать заново' : 'Начать экзамен'}</button>
+          <button class="btn primary" disabled={!ai.ready} onclick={() => ai.runExam(true, short)}><Icon name="spark" size={14} />{x.results.length ? 'Сдать заново' : 'Начать экзамен'}</button>
         {/if}
         {#if !ai.ready}<span class="small">Сначала подключите нейросеть в панели помощника.</span>{/if}
       {/if}
@@ -104,6 +119,14 @@
 </section>
 
 <style>
+  .kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 12px 0 4px; max-width: 760px; }
+  .kind { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; text-align: left; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border-strong); border-radius: 12px; cursor: pointer; }
+  .kind:hover { border-color: var(--text-muted); }
+  .kind.on { border-color: var(--accent-line); box-shadow: inset 0 0 0 1px var(--accent-line); }
+  .kind:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+  .kind .top { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .kind .n { margin-left: auto; font-size: 12.5px; font-weight: 700; color: var(--text-dim); }
+  .kind .nw { padding: 1px 7px; border-radius: 99px; background: #ffc300; color: #111; font-size: 10.5px; font-weight: 800; }
   .opt { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--text-dim); cursor: pointer; }
   .ok { color: var(--success); margin-top: 8px; }
   .err { color: var(--danger); margin-top: 8px; }
