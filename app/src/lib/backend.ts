@@ -634,7 +634,7 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
         mockEmit('ai-chunk', { id: args!.id, delta: part });
         await new Promise((r) => setTimeout(r, 40));
       }
-      return { text, model: 'openai/gpt-oss-120b', reasoning };
+      return { text, model: 'qwen/qwen3.8-27b', reasoning };
     }
     case 'pins_get': {
       if (params.has('sample') && !mockState.pins.length) mockState.pins = SAMPLE_PINS.map((p) => ({ ...p }));
@@ -744,7 +744,7 @@ function mockStatus(): AiStatus {
   const k = mockState.aiKey;
   const groq = k.startsWith('gsk_');
   return {
-    hasKey: !!k, keyHint: k ? `…${k.slice(-4)}` : '', model: k ? (groq ? 'openai/gpt-oss-120b' : 'glm-4.7-flash') : null,
+    hasKey: !!k, keyHint: k ? `…${k.slice(-4)}` : '', model: k ? (groq ? 'qwen/qwen3.8-27b' : 'glm-4.7-flash') : null,
     provider: k ? (groq ? 'Groq' : 'Z.ai') : null, hasGroq: !!mockState.aiGroq, hasZai: !!mockState.aiZai,
   };
 }

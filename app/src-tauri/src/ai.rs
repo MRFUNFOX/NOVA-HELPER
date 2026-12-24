@@ -31,9 +31,10 @@ impl Provider {
     /// Модели по порядку предпочтения. У каждой модели свой бесплатный лимит, поэтому
     /// при «лимит исчерпан» пробуем следующую. Только сильные: экзамен 28.11.2026 показал,
     /// что слабые запасные (gpt-oss-20b, llama-8b) уверенно отвечают неверно — лучше подождать лимит.
+    /// С 24.12.2026 у Groq основная — Qwen3.8 27B: на экзамене 0.9.58 верно 14 из 17 против 13 из 28 у gpt-oss-120b.
     fn answer_models(self) -> &'static [&'static str] {
         match self {
-            Provider::Groq => &["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "llama-3.3-70b-versatile"],
+            Provider::Groq => &["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "llama-3.3-70b-versatile"],
             Provider::Zai => &["glm-4.7-flash", "glm-4.5-flash"],
         }
     }
@@ -41,7 +42,7 @@ impl Provider {
     /// чтобы не ждать, пока у основной освободится лимит после самого ответа
     fn check_models(self) -> &'static [&'static str] {
         match self {
-            Provider::Groq => &["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "llama-3.3-70b-versatile"],
+            Provider::Groq => &["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "llama-3.3-70b-versatile"],
             Provider::Zai => &["glm-4.7-flash", "glm-4.5-flash"],
         }
     }
@@ -266,6 +267,8 @@ fn body(p: Provider, model: &str, messages: &[Msg], stream: bool, json_mode: boo
         b["reasoning_effort"] = json!(if think > 0 { "medium" } else { "low" });
         b["include_reasoning"] = json!(think > 0);
     } else if model.starts_with("qwen/") {
+        // Глубину раздумий задаём явно: с настройкой по умолчанию Qwen может потратить на них весь ответ
+        b["reasoning_effort"] = json!(match think { 0 => "none", 1 => "low", _ => "medium" });
         // Без этого Qwen пишет раздумья прямо в ответ тегами <think>
         b["reasoning_format"] = json!(if think > 0 && !json_mode { "parsed" } else { "hidden" });
     }
