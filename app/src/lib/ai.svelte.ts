@@ -9,7 +9,7 @@ import { app, sectionOf, shortTitle, type Section } from './state.svelte';
 import { nodeBadge, rank, terms, type Entry } from './search';
 import { wiki } from './wiki.svelte';
 import { wikiHints } from './wikiHints';
-import { aboutGhetto, aboutGov, aboutGreen, slang } from './slang';
+import { aboutCapt, aboutGhetto, aboutGov, aboutGreen, slang } from './slang';
 import { errorKind, track } from './stats';
 import { learn, type Note } from './learn.svelte';
 import { WORLD, WORLD_SHORT } from './world';
@@ -118,7 +118,7 @@ ${WORLD}
 3. Примерь каждый пункт к фактам по смыслу, а не по совпадению слов. Пункт про другое — отбрось.
    Сначала ищи пункт, который прямо называет поступок из рассказа (те же места и действия: крыша, зелёная зона, маска, ограбление). Правило общего документа раздела («Общие правила мероприятий», «Общие правила проекта») действует везде в этом разделе; правило конкретного мероприятия, события или войны за территории — только там. Если правило конкретного места противоречит общему — для этого места оно важнее.
 4. Проверь особый случай — он важнее общего правила и часто меняет вердикт:
-   примечания и исключения к пункту; особое время (например, «Война в гетто» ночью); особое место (гетто, зелёная зона, начальные работы);
+   примечания и исключения к пункту; особое время (например, «Война в гетто» ночью); капт (война за территорию) — это другое, послабления «Войны в гетто» на него не действуют; особое место (гетто, зелёная зона, начальные работы);
    особый статус участника (сотрудник при исполнении в полном бронежилете, госслужащий, член той же семьи); особый порядок (арест госслужащего, проверка ПК).
    Ищи такие оговорки во всех фрагментах, а не только в первом найденном пункте.
 5. Подумай, как это решил бы разумный администратор: что здесь здраво, а что — попытка обойти правило.
@@ -604,6 +604,7 @@ class Assistant {
       // Место из списка зелёных зон или гетто — их правила тоже нужны всегда (экзамен 23.12.2026: ферма, лесопилка, «война в гетто»)
       if (scope === 'project' && aboutGreen(`${q} ${prev}`)) { for (const d of docs) if (/правила зел[её]ных зон/i.test(d.title)) boost.add(d.id); extra += ' зелёная зона'; }
       if (scope === 'project' && aboutGhetto(`${q} ${prev}`)) { for (const d of docs) if (/правила криминальных организаций/i.test(d.title)) boost.add(d.id); extra += ' опасный район гетто'; }
+      if (scope === 'project' && aboutCapt(`${q} ${prev}`)) for (const d of docs) if (/правила войны за территори/i.test(d.title)) boost.add(d.id);
       t.time.plan = sec();
       t.plan = { docs: [...boost].map((id) => shortTitle(app.doc(id)?.title ?? id)), keywords: extra.trim() };
 
@@ -801,7 +802,7 @@ class Assistant {
     try {
       const raw = await backend.aiComplete([
         { role: 'system', content: JUDGE },
-        { role: 'user', content: `Вопрос игрока: ${item.q}\n\nЭталон: ${item.verdict}\nВажно упомянуть: ${item.points.join('; ')}\n\nТекст пунктов сейчас:\n${item.rule.flatMap(([r, has]) => rules(r).filter((e) => [e.node.text, ...e.node.punishments.map((p) => p.raw)].join(' ').toLowerCase().replace(/ё/g, 'е').includes(has.toLowerCase().replace(/ё/g, 'е'))).slice(0, 1).map((e) => `${sourceLabel({ n: 0, entry: e }).num} · ${shortTitle(e.doc.title)}: ${cut(e.node.text, 500)}${e.node.punishments.length ? ` Наказание: ${e.node.punishments.map((p) => p.raw).join('; ')}` : ''}`)).join('\n') || '(не найден)'}\n\nОтвет помощника: ${base.answer}\nПомощник сослался на: ${cited.join('; ') || 'ни на что'}` },
+        { role: 'user', content: `Вопрос игрока: ${item.q}\n\nЭталон: ${item.verdict}\nВажно упомянуть: ${item.points.join('; ')}\n\nТекст пунктов сейчас:\n${item.rule.flatMap(([r, has]) => rules(r).filter((e) => [e.node.text, ...e.node.punishments.map((p) => p.raw)].join(' ').toLowerCase().replace(/ё/g, 'е').includes(has.toLowerCase().replace(/ё/g, 'е'))).slice(0, 1).map((e) => `${sourceLabel({ n: 0, entry: e }).num} · ${shortTitle(e.doc.title)}: ${ruleText(e)}`)).join('\n') || '(не найден)'}\n\nПункты, на которые сослался помощник:\n${t.sources.filter((s) => used.has(s.n)).map((s) => `${sourceLabel(s).num} · ${sourceLabel(s).doc}: ${ruleText(s.entry)}`).join('\n') || '(нет)'}\n\nОтвет помощника: ${base.answer}\nПомощник сослался на: ${cited.join('; ') || 'ни на что'}` },
       ], 1);
       const a = raw.indexOf('{');
       const j = JSON.parse(a >= 0 ? raw.slice(a, raw.lastIndexOf('}') + 1) : raw) as { match?: unknown; why?: unknown };
@@ -834,6 +835,12 @@ class Assistant {
     });
     track('ai_dispute', { scope: t.scope!, agree: v.agree ? 1 : 0, confirmed: verdict.ok ? 1 : 0, sent: t.learnState });
   }
+}
+
+/** Пункт для проверяющей нейросети: с наказанием и примечаниями. Без примечаний она ставила «частично» за верный ответ (экзамен 24.12.2026, п. 2.8.1) */
+function ruleText(e: Entry) {
+  const n = e.node;
+  return cut(n.text, 900) + (n.punishments.length ? ` Наказание: ${n.punishments.map((p) => p.raw).join('; ')}` : '') + (n.annotations.length ? ` Примечания: ${n.annotations.map((x) => cut(x.text, 400)).join('; ')}` : '');
 }
 
 /** Проверка ника: нейросеть оценивает только смысл, формат программа уже проверила */
