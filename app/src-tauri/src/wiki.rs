@@ -127,18 +127,18 @@ const HOUSES: [&str; 2] = [
     "https://cdn.jsdelivr.net/gh/MRFUNFOX/NOVA-HELPER@houses/",
 ];
 
-/// Список недвижимости: один подписанный файл в ветке houses, обновляется раз в 30 минут.
+/// Список недвижимости: подписанный файл на каждый сервер в ветке houses, обновляется раз в 30 минут.
 /// Нет сети или подпись не сошлась — отдаём последний сохранённый (в нём своё время обновления).
 #[tauri::command]
-pub async fn houses_load(app: AppHandle) -> Result<String, String> {
+pub async fn houses_load(app: AppHandle, server: u32) -> Result<String, String> {
     let d = dir(&app)?;
-    let file = d.join("houses.signed.json");
+    let file = d.join(format!("houses-{server}.signed.json"));
     let open = |raw: &[u8]| -> Result<String, String> {
         let s: Signed = serde_json::from_slice(raw).map_err(|e| format!("Список недвижимости не читается: {e}"))?;
         verify_manifest(s.manifest.as_bytes(), &s.signature)?;
         Ok(s.manifest)
     };
-    let fresh = match fetch_from(&HOUSES, "houses.signed.json", 0).await {
+    let fresh = match fetch_from(&HOUSES, &format!("houses-{server}.signed.json"), 0).await {
         Ok((raw, _)) => open(&raw).map(|m| (m, raw)),
         Err(e) => Err(e),
     };

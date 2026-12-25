@@ -115,7 +115,7 @@ export const backend = {
   },
   /** Вики NOVA: статьи с диска (JSON) или null, если ещё не скачаны */
   wikiLoad: () => invoke<string | null>('wiki_load'),
-  housesLoad: () => invoke<string>('houses_load'),
+  housesLoad: (server: number) => invoke<string>('houses_load', { server }),
   /** Справочник вики (предметы, транспорт, каталоги): JSON или null */
   wikiCatalogLoad: () => invoke<string | null>('wiki_catalog_load'),
   wikiSync: () => invoke<{ status: 'upToDate' | 'updated'; version: string; count: number }>('wiki_sync'),
@@ -441,7 +441,7 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
       return fetch('/wiki-mock.json').then((r) => (r.ok ? r.text() : null)).catch(() => null);
     case 'houses_load': {
       // Для разработки: app/public/houses-dev.json (не попадает в репозиторий)
-      const r = await fetch('/houses-dev.json');
+      const r = await fetch(`/houses-dev.json?server=${args?.server}`);
       if (!r.ok) throw new Error('Нет образца');
       return r.text();
     }

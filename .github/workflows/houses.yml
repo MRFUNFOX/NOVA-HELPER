@@ -1,7 +1,7 @@
 name: Недвижимость NOVA
 
 # Раз в 30 минут забирает список домов с карты wiki.nova-rp.com (разрешение проекта есть) и кладёт
-# один подписанный файл в ветку `houses`. Ветка всегда из одного коммита: историю владельцев не копим.
+# подписанные файлы (по одному на сервер) в ветку `houses`. Ветка всегда из одного коммита: историю владельцев не копим.
 on:
   schedule:
     - cron: '7,37 * * * *'
@@ -42,7 +42,7 @@ jobs:
           git config user.email "nova-helper-bot@users.noreply.github.com"
           git checkout -q --orphan houses-new
           git rm -rfq --cached .
-          cp "$RUNNER_TEMP/houses/houses.signed.json" houses.signed.json
-          git add -f houses.signed.json
+          cp "$RUNNER_TEMP"/houses/houses-*.signed.json .
+          git add -f houses-*.signed.json
           git commit -q -m "Недвижимость $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q --force origin houses-new:refs/heads/houses

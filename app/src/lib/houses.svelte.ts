@@ -11,7 +11,7 @@ export interface House {
 export type Kind = 'all' | 'house' | 'flat';
 export type Status = 'all' | 'free' | 'taken' | 'family' | 'auction' | 'sale';
 export interface Filter { q: string; kind: Kind; status: Status; cls: number; garden: boolean; sort: 'id' | 'cheap' | 'rich' }
-export interface RawHouses { refreshed_at: string; image_base: string; server?: { name: string }; columns: Record<string, unknown[]> }
+export interface RawHouses { refreshed_at: string; image_base: string; server?: { id?: number; name: string }; servers?: { id: number; name: string }[]; columns: Record<string, unknown[]> }
 
 /** Сайт отдаёт таблицу по столбцам — собираем обычные записи */
 export function decode(raw: RawHouses): House[] {
@@ -45,22 +45,41 @@ export function pick(all: House[], f: Filter): House[] {
   return out.sort((a, b) => (f.sort === 'cheap' ? a.state - b.state : f.sort === 'rich' ? b.state - a.state : 0) || (q ? String(a.id).length - String(b.id).length : 0) || a.id - b.id);
 }
 
+/** Сервер по умолчанию — Horizon: по нему в программе законы и ИИ */
+const HORIZON = 6;
+const SERVER = 'nova.housesServer';
+function saved(): number { try { return Number(localStorage.getItem(SERVER)) || HORIZON; } catch { return HORIZON; } }
+
 class Houses {
+  server = $state(saved());
+  servers = $state.raw<{ id: number; name: string }[]>([{ id: HORIZON, name: 'Horizon' }]);
   list = $state.raw<House[]>([]);
   updated = $state('');
   status = $state<'idle' | 'loading' | 'error'>('idle');
   #at = 0;
+  setServer(id: number) {
+    if (id === this.server) return;
+    this.server = id;
+    try { localStorage.setItem(SERVER, String(id)); } catch { /* нет хранилища */ }
+    this.list = [];
+    this.updated = '';
+    void this.start(true);
+  }
+
   /** Загрузить список; пока раздел открыт — раз в 30 минут. Не вышло — остаётся прежний, время обновления видно в разделе */
   async start(force = false) {
-    if (this.status === 'loading' || (!force && this.list.length && Date.now() - this.#at < EVERY)) return;
+    const server = this.server;
+    if ((this.status === 'loading' && !force) || (!force && this.list.length && Date.now() - this.#at < EVERY)) return;
     this.status = 'loading';
     try {
-      const raw = JSON.parse(await backend.housesLoad()) as RawHouses;
+      const raw = JSON.parse(await backend.housesLoad(server)) as RawHouses;
+      if (server !== this.server) return; // пока грузили, выбрали другой сервер
+      if (raw.servers?.length) this.servers = raw.servers;
       this.list = decode(raw);
       this.updated = raw.refreshed_at;
       this.#at = Date.now();
       this.status = 'idle';
-    } catch { this.status = 'error'; }
+    } catch { if (server === this.server) this.status = 'error'; }
   }
 }
 export const houses = new Houses();

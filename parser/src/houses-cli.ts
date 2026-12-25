@@ -1,20 +1,21 @@
 /*
  * Недвижимость NOVA для раздела «Вики → Недвижимость»: `tsx src/houses-cli.ts --out ../houses-out`.
- * Раз в 30 минут (workflow houses.yml), один запрос на всех игроков. Адрес /api/ закрыт для программ в robots.txt —
+ * Раз в 30 минут (workflow houses.yml), по запросу на сервер, один сборщик на всех игроков. Адрес /api/ закрыт для программ в robots.txt —
  * берём по отдельному разрешению проекта NOVA (получено владельцем 25.12.2026).
- * Пишет один подписанный файл houses.signed.json. Историю не храним: ветка houses каждый раз перезаписывается.
+ * По одному подписанному файлу на сервер: houses-<id>.signed.json. Историю не храним: ветка houses каждый раз перезаписывается.
  */
 import { createPrivateKey, sign } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const URL_ = 'https://wiki.nova-rp.com/api/proxy/public/wiki/map-houses?format=columns';
+const API = 'https://wiki.nova-rp.com/api/proxy';
 const UA = 'NovaHelperWiki/1.0 (+https://github.com/MRFUNFOX/NOVA-HELPER)';
 /** Только то, что показывает программа */
 const NEED = ['id', 'x', 'y', 'owner', 'state_price', 'is_available', 'family', 'house_class', 'sale_price', 'sale_days', 'apartment_floor', 'is_garden', 'on_auction', 'auction_price', 'auction_bidder', 'image'] as const;
 const MIN = 1000;
 
-export interface HousesFile { schema: 1; refreshed_at: string; image_base: string; server?: { id?: number; name: string }; columns: Record<string, unknown[]> }
+export interface Server { id: number; name: string }
+export interface HousesFile { schema: 1; servers?: Server[]; refreshed_at: string; image_base: string; server?: { id?: number; name: string }; columns: Record<string, unknown[]> }
 
 /** Проверить ответ сайта и оставить нужное. Ошибка — не публикуем, у игроков останется прошлый список */
 export function clean(raw: any, min = MIN): HousesFile {
@@ -31,18 +32,36 @@ export function clean(raw: any, min = MIN): HousesFile {
   return { schema: 1, refreshed_at: raw.refreshed_at, image_base: raw.image_base, server: raw.server?.name ? { id: raw.server.id, name: raw.server.name } : undefined, columns };
 }
 
+/** Открытые серверы проекта */
+export function openServers(raw: any): Server[] {
+  const l = (Array.isArray(raw) ? raw : raw?.data ?? []).filter((s: any) => Number.isInteger(s?.id) && s.name && s.is_active && s.is_public && s.status === 'open');
+  if (!l.length) throw new Error('Список серверов пуст');
+  return l.map((s: any) => ({ id: s.id, name: String(s.name) }));
+}
+
+async function get(url: string): Promise<any> {
+  const r = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/json' }, signal: AbortSignal.timeout(60e3) });
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+  return r.json();
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const out = args[args.indexOf('--out') + 1] ?? 'houses-out';
   const key = process.env.NOVA_SIGNING_KEY;
   if (!key) throw new Error('Ключ подписи не задан (NOVA_SIGNING_KEY)');
-  const r = await fetch(URL_, { headers: { 'user-agent': UA, accept: 'application/json' }, signal: AbortSignal.timeout(60e3) });
-  if (!r.ok) throw new Error(`Сайт ответил HTTP ${r.status}`);
-  const manifest = JSON.stringify(clean(await r.json()));
-  const signature = sign(null, Buffer.from(manifest), createPrivateKey(key)).toString('base64');
   mkdirSync(out, { recursive: true });
-  writeFileSync(join(out, 'houses.signed.json'), JSON.stringify({ manifest, signature }));
-  console.log(`Готово: ${(manifest.length / 1024).toFixed(0)} КБ`);
+  const servers = openServers(await get(`${API}/servers`));
+  for (const srv of servers) {
+    await new Promise((ok) => setTimeout(ok, 1500));
+    const file = clean(await get(`${API}/public/wiki/map-houses?format=columns&server_id=${srv.id}`));
+    // Сайт молча отдаёт сервер по умолчанию, если не понял номер, — чужой список не публикуем
+    if (file.server?.id !== srv.id) throw new Error(`Просили ${srv.name}, пришёл ${file.server?.name}`);
+    const manifest = JSON.stringify({ ...file, servers });
+    const signature = sign(null, Buffer.from(manifest), createPrivateKey(key)).toString('base64');
+    writeFileSync(join(out, `houses-${srv.id}.signed.json`), JSON.stringify({ manifest, signature }));
+    console.log(`${srv.name}: ${(manifest.length / 1024).toFixed(0)} КБ, данные на ${file.refreshed_at}`);
+  }
 }
 
 if (process.argv[1]?.endsWith('houses-cli.ts')) main().catch((e) => { console.error(String(e?.message ?? e)); process.exit(1); });
