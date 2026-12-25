@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   // Недвижимость: каталог домов и квартир с фото (просьба владельца 25.12.2026).
   // Вся информация — внутри фото (выбор владельца); при наведении вместо фото — место на карте и то, чего нет на карточке.
-  import { EVERY, houses, money, pick, statusName, statusOf, type Filter, type House } from '../houses.svelte';
+  import { EVERY, houses, isSoon, money, pick, short, statusName, statusOf, trades, watch, type Filter, type House } from '../houses.svelte';
   import { markSeen } from '../newmark.svelte';
   import Icon from './Icon.svelte';
   import HousesMap from './HousesMap.svelte';
@@ -16,7 +16,18 @@
   });
 
   const f = $state<Filter>({ q: '', kind: 'all', status: 'all', cls: 0, garden: false, sort: 'id' });
-  const found = $derived(pick(houses.list, { ...f }));
+  /** Только дома, за которыми следит игрок */
+  let mine = $state(false);
+  const found = $derived(pick(mine ? houses.list.filter((h) => watch.has(h.id)) : houses.list, { ...f }));
+  $effect(() => { if (mine && !watch.here) mine = false; });
+  let now = $state(Date.now());
+  $effect(() => { const t = setInterval(() => (now = Date.now()), 20e3); return () => clearInterval(t); });
+  const deal = $derived(trades(now));
+  const clock = (t: number, zone?: string) => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: zone });
+  /** Время у игрока; московское — рядом, если оно другое */
+  const when = (t: number) => { const a = clock(t), m = clock(t, 'Europe/Moscow'); return a === m ? a : `${a} (${m} МСК)`; };
+  const till = (ms: number) => { const m = Math.max(1, Math.ceil(ms / 6e4)), h = Math.floor(m / 60); return `${h ? `${h} ч ` : ''}${m % 60 || !h ? `${m % 60} мин` : ''}`.trim(); };
+  const left = (n: number) => (n < 1 ? 'Меньше дня' : `${n % 10 === 1 && n % 100 !== 11 ? 'Остался' : 'Осталось'} ${days(n)}`);
   const STEP = 60;
   let shown = $state(STEP);
   let box: HTMLElement | undefined = $state();
@@ -32,6 +43,13 @@
   let bigH = $state(0);
   let timer: ReturnType<typeof setTimeout> | undefined;
   function enter(e: Event, h: House) { const el = e.currentTarget as HTMLElement; open(h, () => (el.isConnected ? el.getBoundingClientRect() : null)); }
+  /** Над верхним краем карточки окошко не показываем: там колокольчик, иначе его не видно */
+  let over: House | null = null;
+  function peek(e: PointerEvent, h: House) {
+    const el = e.currentTarget as HTMLElement, low = e.clientY - el.getBoundingClientRect().top > 46;
+    if (!low) { if (over) { over = null; leave(); } return; }
+    if (over !== h) { over = h; enter(e, h); }
+  }
   /** aside — окошко рядом с точкой, а не поверх неё */
   function open(h: House, rect: () => DOMRect | null, aside = false) {
     clearTimeout(timer);
@@ -46,10 +64,10 @@
   const bigY = $derived(big && root ? Math.max(big.top, Math.min(big.y - bigH / 2, root.clientHeight - bigH - 10)) : 0);
   $effect(() => () => clearTimeout(timer));
   // Сменили фильтр — к началу списка. Обновились данные — остаёмся, где были
-  $effect(() => { void JSON.stringify(f); shown = STEP; leave(); if (box) box.scrollTop = 0; });
-  const count = $derived.by(() => { const c = { all: houses.list.length, free: 0, taken: 0, family: 0, auction: 0, sale: 0 }; for (const h of houses.list) c[statusOf(h)]++; return c; });
+  $effect(() => { void JSON.stringify(f); void mine; shown = STEP; leave(); if (box) box.scrollTop = 0; });
+  const count = $derived.by(() => { const c = { all: houses.list.length, free: 0, taken: 0, family: 0, auction: 0, soon: 0, sale: 0 }; for (const h of houses.list) { c[statusOf(h)]++; if (isSoon(h)) c.soon++; } return c; });
   const time = $derived(houses.updated ? new Date(houses.updated).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '');
-  function reset() { f.q = ''; f.kind = 'all'; f.status = 'all'; f.cls = 0; f.garden = false; }
+  function reset() { f.q = ''; f.kind = 'all'; f.status = 'all'; f.cls = 0; f.garden = false; mine = false; }
   function scroll(e: Event) {
     leave();
     const t = e.currentTarget as HTMLElement;
@@ -62,7 +80,7 @@
   /** То, чего нет на карточке */
   function more(h: House): [string, string][] {
     const r: [string, string][] = [];
-    if (h.auction) { r.push(['Текущая ставка', h.bid ? money(h.bid) : 'Нет']); if (h.bidder) r.push(['Лидер торгов', h.bidder.replace(/_/g, ' ')]); }
+    if (h.auction) { r.push([h.bidder ? 'Текущая ставка' : 'Начальная цена', h.bid ? money(h.bid) : 'Не указана'], ['Лидер торгов', h.bidder ? h.bidder.replace(/_/g, ' ') : 'Ставок пока нет']); }
     else if (h.sale) { r.push(['Просят', money(h.sale)]); if (h.saleDays) r.push(['Объявление', `ещё ${days(h.saleDays)}`]); }
     if (h.family && !h.free) r.push(['Семья', h.family], ['Владелец', player(h)]);
     if (h.floor) r.push(['Этаж', String(h.floor)]);
@@ -75,6 +93,7 @@
 {#snippet stars(n: number)}
   <span class="stars" role="img" aria-label="Класс {n} из 4">{#each Array(n) as _, i (i)}<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M12 2.8l2.7 5.9 6.4.7-4.8 4.3 1.4 6.3L12 16.8 6.3 20l1.4-6.3L2.9 9.4l6.4-.7z" /></svg>{/each}</span>
 {/snippet}
+{#snippet bell(on: boolean)}<svg width="16" height="16" viewBox="0 0 20 20" fill={on ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8.6a5 5 0 0 1 10 0c0 3.6 1.4 4.9 1.4 4.9H3.6S5 12.2 5 8.6Z" /><path d="M8.4 16.2a1.8 1.8 0 0 0 3.2 0" fill="none" /></svg>{/snippet}
 {#snippet empty()}
   {#if houses.status === 'error' && !houses.list.length}
     <div class="none"><b>Список не загрузился</b><p>Проверьте интернет и попробуйте снова.</p><button class="btn" onclick={() => houses.start(true)}>Загрузить снова</button></div>
@@ -84,19 +103,24 @@
 {/snippet}
 
 <div class="hs" bind:this={root}>
-  <div class="head"><h1>Недвижимость</h1><span class="vw" role="group" aria-label="Вид"><button class:on={view === 'list'} aria-pressed={view === 'list'} onclick={() => { leave(); view = 'list'; focus = null; }}>Каталог</button><button class:on={view === 'map'} aria-pressed={view === 'map'} onclick={() => { leave(); view = 'map'; }}>Карта</button></span><select aria-label="Сервер" class="srv" value={houses.server} onchange={(e) => houses.setServer(Number(e.currentTarget.value))}>{#each houses.servers as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select><span>{found.length < houses.list.length ? `${found.length.toLocaleString('ru-RU')} из ` : ''}{houses.list.length.toLocaleString('ru-RU')}</span>{#if time}<span class="upd">Обновлено {time}</span>{/if}</div>
+  <div class="head"><h1>Недвижимость</h1><span class="vw" role="group" aria-label="Вид"><button class:on={view === 'list'} aria-pressed={view === 'list'} onclick={() => { leave(); view = 'list'; focus = null; }}>Каталог</button><button class:on={view === 'map'} aria-pressed={view === 'map'} onclick={() => { leave(); view = 'map'; }}>Карта</button></span><select aria-label="Сервер" class="srv" value={houses.server} onchange={(e) => houses.setServer(Number(e.currentTarget.value))}>{#each houses.servers as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select>{#if watch.here}<button class="mine" class:on={mine} aria-pressed={mine} onclick={() => { mine = !mine; if (mine) f.status = 'all'; }}>{@render bell(mine)}Слежу<em>{watch.here}</em></button>{/if}{#if time}<span class="upd">Обновлено {time}</span>{/if}</div>
   <div class="bar">
     <label class="find"><Icon name="search" size={16} /><input type="search" placeholder="Номер, ник или семья" aria-label="Номер дома, ник владельца или семья" bind:value={f.q} /></label>
     <select aria-label="Тип" class:set={f.kind !== 'all'} bind:value={f.kind}><option value="all">Дома и квартиры</option><option value="house">Дома</option><option value="flat">Квартиры</option></select>
     <select aria-label="Класс" class:set={f.cls > 0} bind:value={f.cls}><option value={0}>Любой класс</option>{#each [1, 2, 3, 4] as n (n)}<option value={n}>Класс {n}</option>{/each}</select>
     <label class="chk"><input type="checkbox" bind:checked={f.garden} />С участком</label>
-    {#if view === 'list'}<select class="sort" aria-label="Порядок" bind:value={f.sort}><option value="id">По номеру</option><option value="cheap">Сначала дешёвые</option><option value="rich">Сначала дорогие</option></select>{/if}
+    {#if view === 'list'}<select class="sort" aria-label="Порядок" bind:value={f.sort}><option value="id">{f.status === 'soon' ? 'Сначала срочные' : 'По номеру'}</option><option value="cheap">Сначала дешёвые</option><option value="rich">Сначала дорогие</option></select>{/if}
   </div>
   <div class="tabs" role="group" aria-label="Статус">
-    {#each [['all', 'Все'], ['free', 'Свободные'], ['taken', 'Занятые'], ['family', 'Семейные'], ['auction', 'Аукцион'], ['sale', 'Продаются']] as const as [k, t] (k)}
+    {#each [['all', 'Все'], ['free', 'Свободные'], ['taken', 'Занятые'], ['family', 'Семейные'], ['auction', 'Аукцион'], ['soon', 'Скоро аукцион'], ['sale', 'Продаются']] as const as [k, t] (k)}
       <button class:on={f.status === k} aria-pressed={f.status === k} onclick={() => (f.status = k)}>{#if k !== 'all'}<i class="dot {k}"></i>{/if}{t}<span>{count[k].toLocaleString('ru-RU')}</span></button>
     {/each}
   </div>
+  {#if f.status === 'auction'}
+    <div class="tip"><Icon name="gavel" size={17} /><p>{#if deal.open}<b>Ставки принимают до {when(deal.at)}</b>, осталось {till(deal.at - now)}{:else}<b>Торги закончились</b>, следующие начнутся в {when(deal.at)}{/if}</p><span>Точная ставка — в телефоне: K → Аукцион</span></div>
+  {:else if f.status === 'soon'}
+    <div class="tip soon"><Icon name="calendar" size={17} /><p><b>Оплата кончается через 3 дня или раньше</b>, потом дом уйдёт на аукцион</p><span>Владелец ещё может его оплатить</span></div>
+  {/if}
 
   {#if view === 'map' && houses.list.length}
     <HousesMap list={found} {focus} query={f.q.trim()} onhover={(h, a) => open(h, () => a, true)} onleave={leave} />
@@ -106,11 +130,12 @@
       {#each found.slice(0, shown) as h (h.id)}
         {@const s = statusOf(h)}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-        <article tabindex="0" aria-label="{h.floor ? 'Квартира' : 'Дом'} #{h.id}" onpointerenter={(e) => enter(e, h)} onpointerleave={leave} onfocus={(e) => enter(e, h)} onblur={leave} onclick={() => showOnMap(h)} onkeydown={(e) => { if (e.key === 'Enter') showOnMap(h); }}>
+        <article tabindex="0" aria-label="{h.floor ? 'Квартира' : 'Дом'} #{h.id}" onpointermove={(e) => peek(e, h)} onpointerleave={() => { over = null; leave(); }} onfocus={(e) => enter(e, h)} onblur={leave} onclick={() => showOnMap(h)} onkeydown={(e) => { if (e.key === 'Enter') showOnMap(h); }}>
           <img src={h.image} alt="" loading="lazy" decoding="async" />
-          <div class="up"><span class={s}>{statusName(h)}</span></div>
+          <div class="up">{#if f.status === 'soon'}<span class="soon">{left(h.days!)}</span>{:else}<span class={s}>{statusName(h)}</span>{/if}</div>
+          <button class="bell" class:on={watch.has(h.id)} aria-pressed={watch.has(h.id)} aria-label="Следить за #{h.id}" title={watch.has(h.id) ? 'Не следить' : 'Следить: сообщим, если что-то изменится'} onclick={(e) => { e.stopPropagation(); watch.toggle(h.id); }} onkeydown={(e) => e.stopPropagation()}>{@render bell(watch.has(h.id))}</button>
           <div class="cap">
-            <div class="c1"><b>#{h.id}</b><b><small>Гос.</small> {money(h.state)}</b></div>
+            <div class="c1"><b>#{h.id}</b>{#if s === 'auction' && f.status === 'auction' && h.bid}<b><small>{h.bidder ? 'Ставка' : 'Старт'}</small> {short(h.bid)}</b>{:else}<b><small>Гос.</small> {money(h.state)}</b>{/if}</div>
             <div class="c2"><span class="own" class:fam={h.family && !h.free} title={owner(h)}>{#if h.family && !h.free}<Icon name="users" size={15} />{/if}<span>{owner(h)}</span></span>{@render stars(h.cls)}</div>
           </div>
         </article>
@@ -138,9 +163,12 @@
 </div>
 
 <style>
-  .hs { position: relative; --free: #ffffff; --auc: #ffc300; --sal: #0fe36b; flex: 1; min-height: 0; height: 100%; display: flex; flex-direction: column; padding: 0 16px; font-variant-numeric: tabular-nums; }
+  .hs { container-type: inline-size; position: relative; --free: #ffffff; --auc: #ffc300; --sal: #0fe36b; flex: 1; min-height: 0; height: 100%; display: flex; flex-direction: column; padding: 0 16px; font-variant-numeric: tabular-nums; }
   .hs { --surface: var(--w-card); --surface-2: #1c1c1c; --text-muted: var(--w-mf); --text-dim: rgba(255, 255, 255, 0.78); }
   .head { display: flex; align-items: center; gap: 12px; margin: 0 4px 12px; } .head h1 { margin: 0; font-size: 26px; font-weight: 700; line-height: 1.1; } .head span { font-size: 12.5px; color: var(--w-mf); } .head .upd { margin-left: auto; }
+  .mine { height: 30px; display: flex; align-items: center; gap: 7px; padding: 0 13px 0 10px; border-radius: 99px; background: var(--surface); border: 1px solid var(--border); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; } .mine em { font-style: normal; color: var(--w-mf); } .mine :global(svg) { color: var(--accent); } .mine.on { border-color: rgba(255, 195, 0, 0.55); }
+  .tip { display: flex; align-items: center; gap: 10px; flex-shrink: 0; margin: -4px 0 14px; padding: 11px 15px; border-radius: 14px; background: rgba(255, 195, 0, 0.09); color: var(--auc); font-size: 13px; } .tip p { margin: 0; color: rgba(255, 255, 255, 0.86); } .tip b { color: #fff; font-weight: 600; } .tip span { margin-left: auto; color: var(--text-muted); font-size: 12.5px; } .tip.soon { background: rgba(255, 138, 31, 0.1); }
+  .bell { position: absolute; top: 9px; right: 9px; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(12, 12, 13, 0.88); color: #fff; cursor: pointer; } .bell:hover, .bell.on { color: var(--accent); } .bell:focus-visible { outline: 2px solid var(--accent); }
   .bar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
   .find, select, .chk { height: 38px; display: flex; align-items: center; border-radius: 99px; background: var(--surface); border: 1px solid var(--border); color: var(--text-dim); font: inherit; font-size: 13px; font-weight: 500; }
   .find { flex: 0 1 236px; min-width: 150px; gap: 9px; padding: 0 12px; color: var(--text-muted); }
@@ -155,13 +183,13 @@
   .chk input { appearance: none; width: 16px; height: 16px; margin: 0; border-radius: 5px; border: 1.5px solid var(--text-muted); display: grid; place-items: center; cursor: pointer; }
   .chk input:checked { border-color: var(--accent); background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%231a1400' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 6.2 2.4 2.4 4.6-5'/%3E%3C/svg%3E") center / 12px no-repeat; }
   .chk:has(:checked) { color: var(--text); } .chk input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .tabs { display: flex; align-items: center; gap: 20px; flex-shrink: 0; margin: 10px 0 16px; border-bottom: 1px solid var(--border); }
+  .tabs { display: flex; align-items: center; gap: clamp(11px, 1.6cqw, 20px); white-space: nowrap; flex-shrink: 0; margin: 10px 0 16px; border-bottom: 1px solid var(--border); }
   .tabs button { flex: none; height: 40px; padding: 0; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--text-dim); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
   .tabs button span { margin-left: 7px; font-size: 12px; font-weight: 500; color: var(--text-muted); }
   .tabs button:hover { color: var(--text); } .tabs button.on { color: var(--text); border-color: var(--accent); }
   .scroll { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; margin: 0 -8px; padding: 2px 8px 28px; }
   .stars { display: inline-flex; gap: 1px; flex: none; } .stars path { fill: var(--accent); }
-  .taken { color: #ff2b3d; } .family { color: #a24dff; } .free { color: var(--free); } .auction { color: var(--auc); } .sale { color: var(--sal); }
+  .taken { color: #ff2b3d; } .family { color: #a24dff; } .free { color: var(--free); } .auction { color: var(--auc); } .soon { color: #ff8a1f; } .sale { color: var(--sal); }
 
   @keyframes grow { from { opacity: 0; transform: scale(0.72); } }
   dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; margin: 0; font-size: 12.5px; }

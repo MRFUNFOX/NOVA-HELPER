@@ -12,7 +12,7 @@ export interface House {
 }
 export type Kind = 'all' | 'house' | 'flat';
 export type Status = 'all' | 'free' | 'taken' | 'family' | 'auction' | 'sale';
-export interface Filter { q: string; kind: Kind; status: Status; cls: number; garden: boolean; sort: 'id' | 'cheap' | 'rich' }
+export interface Filter { q: string; kind: Kind; status: Status | 'soon'; cls: number; garden: boolean; sort: 'id' | 'cheap' | 'rich' }
 export interface RawHouses { refreshed_at: string; image_base: string; server?: { id?: number; name: string }; servers?: { id: number; name: string }[]; columns: Record<string, unknown[]> }
 
 /** Сайт отдаёт таблицу по столбцам — собираем обычные записи */
@@ -29,6 +29,17 @@ export function decode(raw: RawHouses): House[] {
 }
 /** Что с домом сейчас — этим цветом написан статус на карточке. Торги и продажа важнее того, кому дом принадлежит */
 export const statusOf = (h: House): Exclude<Status, 'all'> => (h.auction ? 'auction' : h.free ? 'free' : h.sale > 0 ? 'sale' : h.family ? 'family' : 'taken');
+/** Оплата вот-вот кончится, после этого дом уходит на аукцион (со слов владельца, 25.12.2026). Уже выставленные не считаем */
+export const SOON = 3;
+export const isSoon = (h: House) => !h.free && !h.auction && h.days !== undefined && h.days <= SOON;
+/** Торги NOVA: приём ставок с 4:00 до 20:30 по Москве, итоги в 20:30 (статья вики «Государственный аукцион») */
+export function trades(now: number): { open: boolean; at: number } {
+  const msk = now + 3 * 36e5, day = Math.floor(msk / 864e5) * 864e5, t = msk - day, from = 4 * 36e5, to = 20.5 * 36e5;
+  const open = t >= from && t < to;
+  return { open, at: day - 3 * 36e5 + (open ? to : t < from ? from : from + 864e5) };
+}
+/** «$12,5 млн» — на карточке полная сумма не помещается */
+export const short = (n: number) => (n < 1e6 ? money(n) : '$' + (Math.floor(n / 1e4) / 100).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' млн');
 const STATUS = { free: ['Свободен', 'Свободна'], taken: ['Занят', 'Занята'], family: ['Семейный', 'Семейная'], auction: ['Аукцион', 'Аукцион'], sale: ['Продаётся', 'Продаётся'] } as const;
 /** Квартира — «свободна», дом — «свободен» */
 export const statusName = (h: House) => STATUS[statusOf(h)][h.floor ? 1 : 0];
@@ -60,9 +71,9 @@ export function pick(all: House[], f: Filter): House[] {
   const named = !number && text.length > 1;
   const out = all.filter((h) =>
     (!q || String(h.id).startsWith(q)) && (!named || rank.has(h.id)) && (f.kind === 'all' || (f.kind === 'flat') === h.floor > 0)
-    && (f.status === 'all' || statusOf(h) === f.status) && (!f.cls || h.cls === f.cls) && (!f.garden || h.garden));
+    && (f.status === 'all' || (f.status === 'soon' ? isSoon(h) : statusOf(h) === f.status)) && (!f.cls || h.cls === f.cls) && (!f.garden || h.garden));
   // Точный номер — первым: «79» выше, чем «790»
-  return out.sort((a, b) => (named ? rank.get(b.id)! - rank.get(a.id)! : 0) || (f.sort === 'cheap' ? a.state - b.state : f.sort === 'rich' ? b.state - a.state : 0) || (q ? String(a.id).length - String(b.id).length : 0) || a.id - b.id);
+  return out.sort((a, b) => (named ? rank.get(b.id)! - rank.get(a.id)! : 0) || (f.sort === 'cheap' ? a.state - b.state : f.sort === 'rich' ? b.state - a.state : 0) || (q ? String(a.id).length - String(b.id).length : 0) || (f.status === 'soon' ? a.days! - b.days! : 0) || a.id - b.id);
 }
 
 /** Сервер по умолчанию — Horizon: по нему в программе законы и ИИ */
@@ -103,3 +114,19 @@ class Houses {
   }
 }
 export const houses = new Houses();
+
+/** Дома, за которыми следит игрок: «сервер:номер». Общие для Центра и меню в игре, хранятся на этом компьютере */
+const WATCH = 'nova.housesWatch';
+function loadWatch(): string[] { try { const v = JSON.parse(localStorage.getItem(WATCH) ?? '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } }
+class Watch {
+  keys = $state.raw<string[]>(loadWatch());
+  has(id: number, server = houses.server) { return this.keys.includes(`${server}:${id}`); }
+  toggle(id: number) {
+    const k = `${houses.server}:${id}`;
+    this.keys = this.keys.includes(k) ? this.keys.filter((x) => x !== k) : [...this.keys, k];
+    try { localStorage.setItem(WATCH, JSON.stringify(this.keys)); } catch { /* приватный режим */ }
+  }
+  get here() { return this.keys.filter((k) => k.startsWith(`${houses.server}:`)).length; }
+}
+export const watch = new Watch();
+if (typeof window !== 'undefined') window.addEventListener('storage', (e) => { if (e.key === WATCH) watch.keys = loadWatch(); });

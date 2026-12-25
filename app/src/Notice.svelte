@@ -29,6 +29,10 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 7v6" /><path d="M12 17h.01" /></svg>
         {:else if n.icon === 'info'}
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 11v6" /><path d="M12 7h.01" /></svg>
+        {:else if n.icon === 'gavel'}
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m11.2 3.6 5.2 5.2" /><path d="m9.4 5.4 5.2 5.2" /><path d="m10.3 4.5-3.6 3.6 5.2 5.2 3.6-3.6" /><path d="m8.4 9.8-5 5a1.4 1.4 0 0 0 2 2l5-5" /><path d="M11 17h6" /></svg>
+        {:else if n.icon === 'bell'}
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8.6a5 5 0 0 1 10 0c0 3.6 1.4 4.9 1.4 4.9H3.6S5 12.2 5 8.6Z" /><path d="M8.4 16.2a1.8 1.8 0 0 0 3.2 0" /></svg>
         {:else if n.icon === 'check'}
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
         {:else}
