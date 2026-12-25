@@ -1,6 +1,6 @@
 <script lang="ts">
   // Недвижимость: каталог домов и квартир с фото (просьба владельца 25.12.2026).
-  // Виды на выбор владельца (?hv=): a — витрина, b — список, v — карточки как в «Вики», g — широкие карточки, d — карта.
+  // Виды на выбор владельца (?hv=): a — витрина, b — список, v — карточки как в «Вики», g — широкие карточки, d — карта, e и j — всё внутри фото.
   import { MAP, houses, mapPoint, money, pick, statusName, statusOf, type Filter, type House } from '../houses.svelte';
   import { markSeen } from '../newmark.svelte';
   import Icon from './Icon.svelte';
@@ -134,6 +134,26 @@
         {#if !found.length}{@render empty()}{/if}
       </div>
     </div>
+  {:else if hv === 'e' || hv === 'j'}
+    <div class="scroll" bind:this={box} onscroll={scroll}>
+      <div class="tiles" class:plate={hv === 'j'}>
+        {#each found.slice(0, shown) as h (h.id)}
+          {@const s = statusOf(h)}
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+          <article tabindex="0" aria-label="{h.floor ? 'Квартира' : 'Дом'} #{h.id}" onpointerenter={() => (cur = h.id)} onpointerleave={() => (cur = null)} onfocus={() => (cur = h.id)} onblur={() => (cur = null)}>
+            <img src={h.image} alt="" loading="lazy" decoding="async" />
+            {#if cur === h.id}<div class="map" style={at(h)}><i></i></div>{/if}
+            <div class="up">{#if s !== 'taken'}<span class={s}>{statusName(h)}</span>{/if}{#if h.garden && cur !== h.id}<span class="gd">Участок</span>{/if}</div>
+            <div class="cap">
+              <div class="c1"><b>#{h.id}</b><b>{money(h.state)}</b></div>
+              {#if cur === h.id}<dl>{#each more(h) as [k, t] (k)}<dt>{k}</dt><dd>{t}</dd>{/each}</dl>
+              {:else}<div class="c2"><span class="own">{owner(h)}</span>{@render stars(h.cls)}</div>{/if}
+            </div>
+          </article>
+        {/each}
+      </div>
+      {#if !found.length}{@render empty()}{/if}
+    </div>
   {:else if hv === 'v' || hv === 'g'}
     <div class="scroll" bind:this={box} onscroll={scroll}>
       <div class={hv === 'v' ? 'wk' : 'wide'}>
@@ -240,6 +260,16 @@
   .wk .pic { --w: 188px; --h: 120px; border-radius: 13px; } .wk .tag { left: 7px; bottom: auto; top: 7px; border-radius: 99px; font-size: 11px; }
   .wk .l1 { align-items: center; margin: 10px 6px 0; } .wk .own { margin: 3px 6px 0; font-size: 12.5px; color: var(--w-mf); }
   .pills { display: flex; gap: 5px; margin: 9px 6px 0; } .pills span { padding: 5px 9px; border-radius: 99px; background: var(--w-muted); font-size: 11.5px; font-weight: 600; line-height: 1; white-space: nowrap; color: var(--text-dim); } .pills .y { color: var(--accent); }
+  /* Только фото, всё написано внутри: e — затемнение снизу, j — плашка */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(204px, 1fr)); gap: 10px; }
+  .tiles article { --w: 226px; --h: 150px; position: relative; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: var(--surface-2); }
+  .tiles article:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+  .tiles img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .tiles .map { position: absolute; inset: 0; border-radius: 0; animation: in 0.14s ease-out; }
+  .cap { position: absolute; inset: auto 0 0; padding: 52px 13px 12px; background: linear-gradient(transparent, rgba(8, 8, 9, 0.62) 38%, rgba(8, 8, 9, 0.92) 74%); }
+  .c1, .c2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .c1 b { font-size: 16px; font-weight: 700; line-height: 1.25; white-space: nowrap; } .c2 { margin-top: 3px; font-size: 13px; color: rgba(255, 255, 255, 0.86); }
+  .cap dl { margin-top: 5px; } .cap dt { color: rgba(255, 255, 255, 0.62); }
+  .up { position: absolute; inset: 9px 9px auto; display: flex; gap: 5px; } .up span { padding: 6px 9px; border-radius: 99px; background: rgba(12, 12, 13, 0.88); font-size: 11.5px; font-weight: 600; line-height: 1; } .up .gd { margin-left: auto; color: rgba(255, 255, 255, 0.86); }
+  .plate .cap { inset: auto 6px 6px; padding: 9px 11px 10px; border-radius: 11px; background: rgba(14, 14, 15, 0.93); }
   /* Широкие карточки: всё сразу */
   .wide { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
   .wide article { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 16px; padding: 8px 16px 8px 8px; border-radius: 20px; background: var(--w-card); } .wide article.act { background: #1c1c1c; }
