@@ -234,6 +234,7 @@ pub fn run() {
             wiki::wiki_load,
             wiki::wiki_sync,
             wiki::wiki_catalog_load,
+            wiki::houses_load,
             get_settings,
             save_settings,
             set_hotkey,

@@ -1,0 +1,48 @@
+name: Недвижимость NOVA
+
+# Раз в 30 минут забирает список домов с карты wiki.nova-rp.com (разрешение проекта есть) и кладёт
+# один подписанный файл в ветку `houses`. Ветка всегда из одного коммита: историю владельцев не копим.
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  push:
+    branches: [center]
+    paths: ['parser/src/houses-cli.ts', '.github/workflows/houses.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: houses
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: parser/package-lock.json
+      - name: Установка
+        working-directory: parser
+        run: npm ci
+      - name: Сбор
+        working-directory: parser
+        env:
+          NOVA_SIGNING_KEY: ${{ secrets.NOVA_SIGNING_KEY }}
+        run: npx vitest run test/houses.test.ts && npx tsx src/houses-cli.ts --out "$RUNNER_TEMP/houses"
+      - name: Публикация (без истории)
+        run: |
+          git config user.name "nova-helper-bot"
+          git config user.email "nova-helper-bot@users.noreply.github.com"
+          git checkout -q --orphan houses-new
+          git rm -rfq --cached .
+          cp "$RUNNER_TEMP/houses/houses.signed.json" houses.signed.json
+          git add -f houses.signed.json
+          git commit -q -m "Недвижимость $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q --force origin houses-new:refs/heads/houses

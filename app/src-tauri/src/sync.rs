@@ -98,11 +98,15 @@ fn client() -> reqwest::Client {
 
 /// Скачать файл базы, перебирая зеркала. Возвращает байты и номер сработавшего зеркала.
 pub(crate) async fn fetch(path: &str, prefer: usize) -> Result<(Vec<u8>, usize), String> {
+    fetch_from(&MIRRORS, path, prefer).await
+}
+
+pub(crate) async fn fetch_from(mirrors: &[&str], path: &str, prefer: usize) -> Result<(Vec<u8>, usize), String> {
     let http = client();
     let mut last = String::new();
-    for k in 0..MIRRORS.len() {
-        let i = (prefer + k) % MIRRORS.len();
-        let url = format!("{}{}", MIRRORS[i], path);
+    for k in 0..mirrors.len() {
+        let i = (prefer + k) % mirrors.len();
+        let url = format!("{}{}", mirrors[i], path);
         match http.get(&url).send().await {
             Ok(r) if r.status().is_success() => match r.bytes().await {
                 Ok(b) => return Ok((b.to_vec(), i)),

@@ -1,0 +1,11 @@
+import { describe, expect, it } from 'vitest';
+import { clean } from '../src/houses-cli.js';
+const names = ['id', 'x', 'y', 'owner', 'state_price', 'is_available', 'family', 'house_class', 'sale_price', 'sale_days', 'apartment_floor', 'is_garden', 'on_auction', 'auction_price', 'auction_bidder', 'image', 'days'];
+const raw = (over: object = {}) => ({ refreshed_at: '2026-12-25T16:00:01+03:00', image_base: 'https://cdn.nova-gamecloud.com/images/houses/', server: { id: 2, name: 'NewEra' }, columns: Object.fromEntries(names.map((k) => [k, [1, 2]])), ...over });
+describe('сбор недвижимости', () => {
+  it('оставляет только нужные столбцы', () => { const c = clean(raw(), 2); expect(c.columns.days).toBeUndefined(); expect(c.columns.id).toEqual([1, 2]); });
+  it('не публикует обрезанный или чужой ответ', () => {
+    expect(() => clean(raw(), 3)).toThrow(/мало/); expect(() => clean({}, 1)).toThrow();
+    expect(() => clean(raw({ columns: { id: [1, 2] } }), 2)).toThrow(/столбца/); expect(() => clean(raw({ image_base: 'https://x.example/' }), 2)).toThrow(/картинок/);
+  });
+});

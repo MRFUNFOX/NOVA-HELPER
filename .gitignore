@@ -13,4 +13,5 @@ app/dist/
 app/public/__*
 prices-worker/dist/
 app/public/wiki-mock.json
+app/public/houses-dev.json
 app/public/catalog-mock.json

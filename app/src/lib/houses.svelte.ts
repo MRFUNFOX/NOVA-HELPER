@@ -1,5 +1,9 @@
 // Недвижимость NOVA: дома и квартиры с карты wiki.nova-rp.com (разрешение проекта, 25.12.2026).
 // Поиск — только по номеру: искать «все дома игрока» намеренно нельзя.
+import { backend } from './backend';
+
+/** Как часто список обновляется у сборщика и в программе */
+export const EVERY = 30 * 60e3;
 export interface House {
   id: number; image: string; cls: number; owner: string; free: boolean; family: string; garden: boolean; floor: number;
   x: number; y: number; state: number; sale: number; saleDays: number; auction: boolean; bid: number; bidder: string;
@@ -44,15 +48,16 @@ class Houses {
   list = $state.raw<House[]>([]);
   updated = $state('');
   status = $state<'idle' | 'loading' | 'error'>('idle');
-  async start() {
-    if (this.list.length || this.status === 'loading') return;
+  #at = 0;
+  /** Загрузить список; пока раздел открыт — раз в 30 минут. Не вышло — остаётся прежний, время обновления видно в разделе */
+  async start(force = false) {
+    if (this.status === 'loading' || (!force && this.list.length && Date.now() - this.#at < EVERY)) return;
     this.status = 'loading';
     try {
-      const r = await fetch('/houses-dev.json');
-      if (!r.ok) throw new Error(String(r.status));
-      const raw = (await r.json()) as RawHouses;
+      const raw = JSON.parse(await backend.housesLoad()) as RawHouses;
       this.list = decode(raw);
       this.updated = raw.refreshed_at;
+      this.#at = Date.now();
       this.status = 'idle';
     } catch { this.status = 'error'; }
   }

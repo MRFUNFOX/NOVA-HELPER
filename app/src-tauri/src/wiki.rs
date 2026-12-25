@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 use std::{fs, path::PathBuf};
 use tauri::{AppHandle, Manager};
 
-use crate::sync::{fetch, verify_manifest};
+use crate::sync::{fetch, fetch_from, verify_manifest};
 
 #[derive(Deserialize)]
 struct Signed {
@@ -119,4 +119,38 @@ pub async fn wiki_catalog_load(app: AppHandle) -> Result<Option<String>, String>
         return Ok(None);
     }
     Ok(String::from_utf8(bytes).ok())
+}
+
+/// Ветка houses — отдельная: её каждый раз перезаписывают, чтобы не копить историю владельцев
+const HOUSES: [&str; 2] = [
+    "https://raw.githubusercontent.com/MRFUNFOX/NOVA-HELPER/houses/",
+    "https://cdn.jsdelivr.net/gh/MRFUNFOX/NOVA-HELPER@houses/",
+];
+
+/// Список недвижимости: один подписанный файл в ветке houses, обновляется раз в 30 минут.
+/// Нет сети или подпись не сошлась — отдаём последний сохранённый (в нём своё время обновления).
+#[tauri::command]
+pub async fn houses_load(app: AppHandle) -> Result<String, String> {
+    let d = dir(&app)?;
+    let file = d.join("houses.signed.json");
+    let open = |raw: &[u8]| -> Result<String, String> {
+        let s: Signed = serde_json::from_slice(raw).map_err(|e| format!("Список недвижимости не читается: {e}"))?;
+        verify_manifest(s.manifest.as_bytes(), &s.signature)?;
+        Ok(s.manifest)
+    };
+    let fresh = match fetch_from(&HOUSES, "houses.signed.json", 0).await {
+        Ok((raw, _)) => open(&raw).map(|m| (m, raw)),
+        Err(e) => Err(e),
+    };
+    match fresh {
+        Ok((m, raw)) => {
+            let _ = fs::create_dir_all(&d);
+            let tmp = d.join("houses.tmp");
+            if fs::write(&tmp, &raw).is_ok() {
+                let _ = fs::rename(&tmp, &file);
+            }
+            Ok(m)
+        }
+        Err(e) => fs::read(&file).ok().and_then(|raw| open(&raw).ok()).ok_or(e),
+    }
 }
