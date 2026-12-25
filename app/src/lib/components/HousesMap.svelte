@@ -1,0 +1,189 @@
+<script lang="ts">
+  // Карта недвижимости: чёрная карта штата, все найденные дома точками в цвет статуса, близкие — кружком с числом.
+  // Плитки грузятся с вики по мере просмотра; пока их нет — обзорная карта.
+  import { untrack } from 'svelte';
+  import { money, statusName, statusOf, type House } from '../houses.svelte';
+  import { LAND, OVERVIEW, WORLD, groups, sameSpot, tileUrl, tilesFor, world, type Group, type Pin } from '../housemap';
+  import island from '../../assets/island.webp';
+
+  let { list, focus = null, onhover, onleave }: { list: House[]; focus?: House | null; onhover: (h: House, rect: DOMRect) => void; onleave: () => void } = $props();
+  const COLOR = { free: '#ffffff', taken: '#ff6b6b', family: '#b48cff', auction: '#ffc300', sale: '#4fd68a' } as const;
+  const ORDER = ['auction', 'sale', 'free', 'family', 'taken'] as const;
+
+  let el: HTMLElement | undefined = $state();
+  let base: HTMLCanvasElement | undefined = $state();
+  let top: HTMLCanvasElement | undefined = $state();
+  let w = $state(0), h = $state(0);
+  let cx = $state(LAND.x + LAND.w / 2), cy = $state(LAND.y + LAND.h / 2), scale = $state(0);
+  const fit = $derived(w && h ? Math.min(w / LAND.w, h / LAND.h) : 0);
+  const MAX = 1.1;
+  const pins = $derived<Pin[]>(list.map((x) => ({ h: x, ...world(x) })));
+  const gr = $derived(scale ? groups(pins, 46 / scale) : []);
+  /** Дом, список квартир которого открыт */
+  let block = $state<Group | null>(null);
+  $effect(() => { void list; block = null; });
+
+  // ── Рисование ──
+  const cache = new Map<string, HTMLImageElement>();
+  let raf = 0;
+  /** Пока карту двигают, новые плитки не просим: промежуточные уровни не нужны, а сайту вики — лишние запросы */
+  let movedAt = 0;
+  let rest: ReturnType<typeof setTimeout> | undefined;
+  function pic(url: string, now = true) {
+    let i = cache.get(url);
+    if (!i && !now) return null;
+    if (!i) {
+      i = new Image(); i.decoding = 'async'; i.onload = ask; i.src = url; cache.set(url, i);
+      if (cache.size > 500) cache.delete([...cache.keys()].find((k) => k !== OVERVIEW && k !== island)!);
+    }
+    return i.complete && i.naturalWidth ? i : null;
+  }
+  function ask() { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); }
+  $effect(() => { void w; void h; void cx; void cy; void scale; movedAt = performance.now(); clearTimeout(rest); rest = setTimeout(ask, 170); ask(); });
+  $effect(() => { void gr; void focus; ask(); });
+  $effect(() => () => { cancelAnimationFrame(raf); cancelAnimationFrame(anim); clearTimeout(rest); });
+  const sx = (x: number) => (x - cx) * scale + w / 2, sy = (y: number) => (y - cy) * scale + h / 2;
+  function draw() {
+    if (!base || !top || !w || !scale) return;
+    const dpr = window.devicePixelRatio || 1;
+    for (const c of [base, top]) if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    const g = base.getContext('2d')!, t = top.getContext('2d')!;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); t.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    g.fillStyle = '#1f1f1f'; g.fillRect(0, 0, w, h);
+    const calm = performance.now() - movedAt > 150;
+    const o = pic(OVERVIEW); if (o) g.drawImage(o, sx(0), sy(0), WORLD * scale, WORLD * scale);
+    for (const q of tilesFor(cx, cy, w, h, scale, dpr)) { const i = pic(tileUrl(q.z, q.x, q.y), calm); if (i) g.drawImage(i, q.left, q.top, q.size + 0.6, q.size + 0.6); }
+    // Суша чуть светлее моря — остров читается сразу
+    const land = pic(island);
+    if (land) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.028 + 0.047 * Math.max(0, Math.min(1, 1 - Math.log2(scale / fit) / 3)); g.drawImage(land, sx(0), sy(0), WORLD * scale, WORLD * scale); }
+
+    t.clearRect(0, 0, w, h);
+    t.textAlign = 'center'; t.textBaseline = 'middle';
+    for (const x of gr) {
+      const px = sx(x.x), py = sy(x.y);
+      if (px < -40 || py < -40 || px > w + 40 || py > h + 40) continue;
+      if (x.pins.length === 1) dot(t, px, py, COLOR[statusOf(x.pins[0]!.h)], 5.5);
+      else {
+        const n = x.pins.length, r = n < 10 ? 13 : n < 100 ? 16 : 20;
+        t.beginPath(); t.arc(px, py, r + 3, 0, 7); t.fillStyle = 'rgba(14,14,15,.94)'; t.fill();
+        // Кольцо — доли статусов
+        let a = -Math.PI / 2;
+        for (const s of ORDER) {
+          const k = x.pins.filter((p) => statusOf(p.h) === s).length / n;
+          if (!k) continue;
+          t.beginPath(); t.arc(px, py, r + 0.5, a, a + k * Math.PI * 2); t.strokeStyle = COLOR[s]; t.lineWidth = 3; t.stroke(); a += k * Math.PI * 2;
+        }
+        t.fillStyle = '#fff'; t.font = `700 ${n < 1000 ? 12.5 : 11.5}px Geologica, sans-serif`; t.fillText(String(n), px, py + 0.5);
+      }
+    }
+    if (focus) { const p = world(focus); t.beginPath(); t.arc(sx(p.x), sy(p.y), 13, 0, 7); t.strokeStyle = '#ffc300'; t.lineWidth = 3; t.stroke(); dot(t, sx(p.x), sy(p.y), COLOR[statusOf(focus)], 6); }
+  }
+  function dot(t: CanvasRenderingContext2D, x: number, y: number, color: string, r: number) {
+    t.beginPath(); t.arc(x, y, r + 2.5, 0, 7); t.fillStyle = '#121213'; t.fill();
+    t.beginPath(); t.arc(x, y, r, 0, 7); t.fillStyle = color; t.fill();
+  }
+
+  // ── Движение и приближение ──
+  const limit = (s: number) => Math.max(fit * 0.9, Math.min(MAX, s));
+  function keep() { cx = Math.max(LAND.x, Math.min(LAND.x + LAND.w, cx)); cy = Math.max(LAND.y, Math.min(LAND.y + LAND.h, cy)); }
+  let anim = 0;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function fly(x: number, y: number, s: number) {
+    cancelAnimationFrame(anim); onleave();
+    s = limit(s);
+    if (still) { cx = x; cy = y; scale = s; keep(); return; }
+    const a = { cx, cy, l: Math.log(scale) }, l = Math.log(s), t0 = performance.now();
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / 380), e = 1 - (1 - k) ** 3;
+      // Точка назначения едет к центру вместе с приближением, а не после него
+      scale = Math.exp(a.l + (l - a.l) * e); const m = Math.abs(l - a.l) < 0.02 ? e : (1 / Math.exp(a.l) - 1 / scale) / (1 / Math.exp(a.l) - 1 / s);
+      cx = a.cx + (x - a.cx) * m; cy = a.cy + (y - a.cy) * m;
+      if (k < 1) anim = requestAnimationFrame(step); else { cx = x; cy = y; scale = s; keep(); }
+    };
+    anim = requestAnimationFrame(step);
+  }
+  function zoomAt(px: number, py: number, k: number) {
+    cancelAnimationFrame(anim); onleave(); block = null;
+    const s = limit(scale * k), x = (px - w / 2) / scale + cx, y = (py - h / 2) / scale + cy;
+    cx = x - (px - w / 2) / s; cy = y - (py - h / 2) / s; scale = s; keep();
+  }
+  function home() { block = null; fly(LAND.x + LAND.w / 2, LAND.y + LAND.h / 2, fit); }
+  function wheel(e: WheelEvent) { e.preventDefault(); const b = el!.getBoundingClientRect(); zoomAt(e.clientX - b.left, e.clientY - b.top, Math.exp(-Math.max(-160, Math.min(160, e.deltaY)) * 0.0022)); }
+  $effect(() => { el?.addEventListener('wheel', wheel, { passive: false }); return () => el?.removeEventListener('wheel', wheel); });
+  // Первый показ: весь остров или выбранный в каталоге дом
+  $effect(() => { if (fit && !untrack(() => scale)) { scale = fit; } });
+  $effect(() => { const f = focus; if (f && fit) untrack(() => { if (!scale) scale = fit; const p = world(f); fly(p.x, p.y, 0.32); }); });
+
+  let drag: { x: number; y: number; cx: number; cy: number; moved: boolean } | null = null;
+  let over = $state(false);
+  function hit(e: PointerEvent | MouseEvent): Group | null {
+    const b = el!.getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top;
+    let best: Group | null = null, bd = 1e9;
+    for (const g of gr) { const d = Math.hypot(sx(g.x) - px, sy(g.y) - py), r = g.pins.length === 1 ? 12 : g.pins.length < 100 ? 20 : 24; if (d < r && d < bd) { best = g; bd = d; } }
+    return best;
+  }
+  let hot: House | null = null;
+  function move(e: PointerEvent) {
+    if (drag) {
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
+      if (!drag.moved) { drag.moved = true; onleave(); hot = null; block = null; }
+      cx = drag.cx - (e.clientX - drag.x) / scale; cy = drag.cy - (e.clientY - drag.y) / scale; keep(); return;
+    }
+    const g = hit(e); over = !!g;
+    const x = g?.pins.length === 1 ? g.pins[0]!.h : null;
+    if (x === hot) return;
+    hot = x;
+    if (x && g) { const b = el!.getBoundingClientRect(); onhover(x, new DOMRect(b.left + sx(g.x) - 12, b.top + sy(g.y) - 12, 24, 24)); } else onleave();
+  }
+  function down(e: PointerEvent) { if (e.button) return; cancelAnimationFrame(anim); drag = { x: e.clientX, y: e.clientY, cx, cy, moved: false }; top!.setPointerCapture(e.pointerId); }
+  function up(e: PointerEvent) {
+    const d = drag; drag = null;
+    if (!d || d.moved) return;
+    const g = hit(e);
+    if (!g || g.pins.length === 1) { block = null; return; }
+    if (sameSpot(g)) { block = { ...g, pins: [...g.pins].sort((a, b) => a.h.id - b.h.id) }; return; }
+    // Приблизить так, чтобы группа распалась
+    const xs = g.pins.map((p) => p.x), ys = g.pins.map((p) => p.y);
+    const s = Math.min((w * 0.6) / Math.max(20, Math.max(...xs) - Math.min(...xs)), (h * 0.6) / Math.max(20, Math.max(...ys) - Math.min(...ys)));
+    fly((Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2, Math.max(scale * 1.6, s));
+  }
+  function key(e: KeyboardEvent) {
+    const d = 90 / scale;
+    if (e.key === '+' || e.key === '=') zoomAt(w / 2, h / 2, 1.5); else if (e.key === '-') zoomAt(w / 2, h / 2, 1 / 1.5);
+    else if (e.key === 'ArrowLeft') cx -= d; else if (e.key === 'ArrowRight') cx += d; else if (e.key === 'ArrowUp') cy -= d; else if (e.key === 'ArrowDown') cy += d; else return;
+    e.preventDefault(); keep();
+  }
+</script>
+
+<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+<div class="hm" bind:this={el} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label="Карта: {list.length} домов и квартир" tabindex="0" onkeydown={key}>
+  <canvas class="base" bind:this={base}></canvas>
+  <canvas class="top" class:over bind:this={top} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => (drag = null)} onpointerleave={() => { hot = null; over = false; onleave(); }}></canvas>
+  <div class="ctl">
+    <button aria-label="Приблизить" title="Приблизить" onclick={() => zoomAt(w / 2, h / 2, 1.7)}>+</button>
+    <button aria-label="Отдалить" title="Отдалить" onclick={() => zoomAt(w / 2, h / 2, 1 / 1.7)}>−</button>
+    <button aria-label="Весь остров" title="Весь остров" onclick={home}><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" /></svg></button>
+  </div>
+  {#if block}
+    <div class="blk">
+      <header><b>Квартиры в здании</b><span>{block.pins.length}</span><button aria-label="Закрыть" onclick={() => (block = null)}>×</button></header>
+      <ul>{#each block.pins as p (p.h.id)}<li><button onpointerenter={(e) => onhover(p.h, e.currentTarget.getBoundingClientRect())} onpointerleave={onleave} onfocus={(e) => onhover(p.h, e.currentTarget.getBoundingClientRect())} onblur={onleave}><i style:background={COLOR[statusOf(p.h)]}></i><b>#{p.h.id}</b><span>{statusName(p.h)}</span><em>{money(p.h.state)}</em></button></li>{/each}</ul>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .hm { position: relative; flex: 1; min-height: 0; margin-bottom: 18px; border-radius: 18px; overflow: hidden; background: #1f1f1f; outline: 0; }
+  .hm:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .base { filter: brightness(1.02) contrast(1.22); }
+  .top { cursor: grab; touch-action: none; } .top:active { cursor: grabbing; } .top.over { cursor: pointer; }
+  .ctl { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: rgba(18, 18, 19, 0.95); border: 1px solid rgba(255, 255, 255, 0.1); }
+  .ctl button { width: 38px; height: 38px; display: grid; place-items: center; border: 0; background: none; color: #fff; font: inherit; font-size: 20px; cursor: pointer; } .ctl button:hover { background: rgba(255, 255, 255, 0.08); } .ctl button + button { border-top: 1px solid rgba(255, 255, 255, 0.08); }
+  .blk { position: absolute; left: 14px; top: 14px; bottom: 14px; width: 262px; display: flex; flex-direction: column; border-radius: 16px; background: rgba(22, 22, 24, 0.97); border: 1px solid rgba(255, 255, 255, 0.1); }
+  .blk header { display: flex; align-items: center; gap: 8px; padding: 12px 10px 10px 16px; font-size: 14px; } .blk header span { color: var(--w-mf); font-size: 12.5px; } .blk header button { margin-left: auto; width: 30px; height: 30px; border: 0; border-radius: 8px; background: none; color: #fff; font-size: 20px; line-height: 1; cursor: pointer; }
+  .blk ul { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0 6px 8px; list-style: none; }
+  .blk li button { width: 100%; height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 0; border-radius: 9px; background: none; color: #fff; font: inherit; font-size: 13px; text-align: left; cursor: default; } .blk li button:hover { background: rgba(255, 255, 255, 0.07); }
+  .blk i { width: 8px; height: 8px; border-radius: 50%; flex: none; } .blk li span { color: var(--w-mf); } .blk em { margin-left: auto; font-style: normal; font-weight: 600; }
+</style>

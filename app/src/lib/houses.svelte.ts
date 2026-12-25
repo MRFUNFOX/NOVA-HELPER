@@ -27,10 +27,6 @@ export function decode(raw: RawHouses): House[] {
     auction: !!num('on_auction', i), bid: num('auction_price', i), bidder: str('auction_bidder', i),
   }));
 }
-/** Обзорная карта сайта: 2048×2048, одна на все дома */
-export const MAP = 'https://wiki.nova-rp.com/img/wiki/map/overview-atlas.webp';
-/** Место в игре → точка на обзорной карте (формула карты сайта, уменьшенная в 16 раз) */
-export const mapPoint = (h: { x: number; y: number }) => ({ x: (h.x * 1.9553 + 15382.28) / 16, y: (20634.8 - h.y * 1.9553) / 16 });
 /** Что с домом сейчас — этим цветом написан статус на карточке. Торги и продажа важнее того, кому дом принадлежит */
 export const statusOf = (h: House): Exclude<Status, 'all'> => (h.auction ? 'auction' : h.free ? 'free' : h.sale > 0 ? 'sale' : h.family ? 'family' : 'taken');
 const STATUS = { free: ['Свободен', 'Свободна'], taken: ['Занят', 'Занята'], family: ['Семейный', 'Семейная'], auction: ['Аукцион', 'Аукцион'], sale: ['Продаётся', 'Продаётся'] } as const;
