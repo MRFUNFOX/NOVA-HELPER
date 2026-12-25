@@ -166,7 +166,7 @@
   dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; margin: 0; font-size: 12.5px; }
   dt { color: var(--text-muted); } dd { margin: 0; text-align: right; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .zoom { position: absolute; z-index: 30; border-radius: 20px; overflow: hidden; background: #18181a; border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75); pointer-events: none; animation: grow 0.16s cubic-bezier(0.22, 1, 0.36, 1); }
-  .ban { position: relative; overflow: hidden; background: #1f1f1f; } .tls { position: absolute; inset: 0; filter: brightness(1.45) contrast(1.1); } .tls img { position: absolute; }
+  .ban { position: relative; overflow: hidden; background: #1f1f1f; } .tls { position: absolute; inset: 0; filter: brightness(1.08) contrast(1.2); } .tls img { position: absolute; }
   .pt { position: absolute; width: 13px; height: 13px; border-radius: 50%; transform: translate(-50%, -50%); background: var(--accent); box-shadow: 0 0 0 3px #141416, 0 0 0 9px rgba(255, 195, 0, 0.25); } .pt.sm { width: 7px; height: 7px; box-shadow: 0 0 0 2px #141416; }
   .ph { position: absolute; left: 10px; bottom: 10px; width: 90px; height: 90px; object-fit: cover; border-radius: 12px; box-shadow: 0 0 0 2px #18181a; }
   .isl { position: absolute; right: 10px; bottom: 10px; border-radius: 12px; overflow: hidden; background: #111113; box-shadow: 0 0 0 2px #18181a; } .isl img { position: absolute; max-width: none; opacity: 0.32; }
