@@ -9,7 +9,7 @@
 
   /** query — строка поиска: сменилась, значит показать найденное */
   let { list, focus = null, query = '', onhover, onleave }: { list: House[]; focus?: House | null; query?: string; onhover: (h: House, rect: DOMRect) => void; onleave: () => void } = $props();
-  const COLOR = { free: '#ffffff', taken: '#ff6b6b', family: '#b48cff', auction: '#ffc300', sale: '#4fd68a' } as const;
+  const COLOR = { free: '#ffffff', taken: '#ff2b3d', family: '#a24dff', auction: '#ffc300', sale: '#0fe36b' } as const;
   /** Кто поверх кого: редкое — сверху */
   const ORDER = ['auction', 'sale', 'free', 'family', 'taken'] as const;
   const LEVEL = { taken: 0, family: 1, free: 2, sale: 3, auction: 4 } as const;
@@ -24,11 +24,17 @@
   const pins = $derived<Pin[]>(list.map((x) => ({ h: x, ...world(x) })));
   const gr = $derived(spots(pins).sort((a, b) => a.pins.length - b.pins.length || LEVEL[statusOf(a.pins[0]!.h)] - LEVEL[statusOf(b.pins[0]!.h)]));
   /** Точка дома: издалека мелкая, вблизи крупная */
-  const radius = $derived(scale ? Math.max(1.9, Math.min(6.5, 6.5 + Math.log2(scale / 0.3) * 1.15)) : 2);
-  const bigR = (n: number) => (radius < 3.4 ? radius + 1.8 : n < 100 ? 12 : 14.5);
+  const radius = $derived(scale ? Math.max(1.9, Math.min(6.5, 5.2 + Math.log2(scale / 0.3) * 1.15)) : 2);
+  const bigR = (n: number) => (radius < 2.1 ? radius + 1.8 : n < 100 ? 12 : 14.5);
   const selR = $derived(Math.max(7, radius + 1.5));
   /** Радиус того, от чего идут волны: точка, выбранный дом или кольцо здания */
   const waveR = (n: number) => (n === 0 ? selR : n === 1 ? radius : bigR(n) + 1.5);
+  /** Волна: цвет — статус дома (у здания — самый заметный из найденных квартир), размер — чуть шире точки */
+  function wave(p: Group) {
+    const r = waveR(p.pins.length), m = r + 20;
+    const s = p.pins.length ? p.pins.map((x) => statusOf(x.h)).reduce((a, b) => (LEVEL[b] > LEVEL[a] ? b : a)) : statusOf(sel!);
+    return `--r:${r}px; --m:${m}px; --s:${r / m}; --c:${COLOR[s]}`;
+  }
   /** Выбранный дом: из каталога или щелчком на карте */
   let sel = $state.raw<House | null>(null);
   $effect(() => { sel = focus; });
@@ -81,7 +87,7 @@
       if (px < -20 || py < -20 || px > w + 20 || py > h + 20) continue;
       if (n === 1) { const s = statusOf(x.pins[0]!.h); dot(t, px, py, COLOR[s], LEVEL[s] > 2 ? R + 1 : R); continue; }
       const r = bigR(n);
-      t.beginPath(); t.arc(px, py, r + (r > 8 ? 3 : 1.4), 0, 7); t.fillStyle = '#121213'; t.fill();
+      t.beginPath(); t.arc(px, py, r, 0, 7); t.fillStyle = '#121213'; t.fill();
       // Кольцо — доли статусов квартир
       let a = -Math.PI / 2;
       for (const s of ORDER) {
@@ -91,10 +97,11 @@
       }
       if (r > 8) { t.fillStyle = '#fff'; t.font = `700 ${n < 100 ? 11.5 : 11}px Geologica, sans-serif`; t.fillText(String(n), px, py + 0.5); }
     }
+    // Выбран дом — соседи тише, иначе он теряется среди точек того же цвета
+    if (sel) { t.globalCompositeOperation = 'destination-in'; t.fillStyle = 'rgba(0,0,0,0.42)'; t.fillRect(0, 0, w, h); t.globalCompositeOperation = 'source-over'; }
     if (sel) { const p = world(sel); t.beginPath(); t.arc(sx(p.x), sy(p.y), selR, 0, 7); t.fillStyle = COLOR[statusOf(sel)]; t.fill(); }
   }
   function dot(t: CanvasRenderingContext2D, x: number, y: number, color: string, r: number) {
-    t.beginPath(); t.arc(x, y, r + (r < 3 ? 0.9 : 2), 0, 7); t.fillStyle = '#121213'; t.fill();
     t.beginPath(); t.arc(x, y, r, 0, 7); t.fillStyle = color; t.fill();
   }
 
@@ -184,7 +191,7 @@
 <div class="hm" bind:this={el} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label="Карта: {list.length} домов и квартир" tabindex="0" onkeydown={key}>
   <canvas class="base" bind:this={base}></canvas>
   <canvas class="top" class:over bind:this={top} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => (drag = null)} onpointerleave={() => { hot = null; over = false; onleave(); }}></canvas>
-  {#each pulse as p, i (`${p.x}:${p.y}`)}<span class="pls" style="transform:translate({sx(p.x)}px, {sy(p.y)}px); --d:{(i % 4) * -0.35}s; --r:{waveR(p.pins.length)}px; --s:{waveR(p.pins.length) / 52}" aria-hidden="true"><i></i><i></i></span>{/each}
+  {#each pulse as p, i (`${p.x}:${p.y}`)}<span class="pls" style="transform:translate({sx(p.x)}px, {sy(p.y)}px); --d:{(i % 4) * -0.35}s; {wave(p)}" aria-hidden="true"><i></i><i></i></span>{/each}
   <div class="ctl">
     <button aria-label="Приблизить" title="Приблизить" onclick={() => zoomAt(w / 2, h / 2, 1.7)}>+</button>
     <button aria-label="Отдалить" title="Отдалить" onclick={() => zoomAt(w / 2, h / 2, 1 / 1.7)}>−</button>
@@ -206,11 +213,11 @@
   .top { cursor: grab; touch-action: none; } .top:active { cursor: grabbing; } .top.over { cursor: pointer; }
   /* Расходящиеся круги вокруг нужного дома */
   /* Сплошные волны из-под точки; вырез в середине, чтобы сама точка всегда была видна */
-  .pls { position: absolute; left: -52px; top: -52px; width: 104px; height: 104px; pointer-events: none; -webkit-mask: radial-gradient(circle, transparent calc(var(--r) - 0.5px), #000 var(--r)); mask: radial-gradient(circle, transparent calc(var(--r) - 0.5px), #000 var(--r)); }
-  .pls i { position: absolute; inset: 0; border-radius: 50%; background: var(--accent); opacity: 0; transform: scale(var(--s, 0.13)); animation: wave 2s infinite; animation-delay: var(--d); }
+  .pls { position: absolute; left: calc(var(--m) * -1); top: calc(var(--m) * -1); width: calc(var(--m) * 2); height: calc(var(--m) * 2); pointer-events: none; -webkit-mask: radial-gradient(circle, transparent calc(var(--r) - 0.5px), #000 var(--r)); mask: radial-gradient(circle, transparent calc(var(--r) - 0.5px), #000 var(--r)); }
+  .pls i { position: absolute; inset: 0; border-radius: 50%; background: var(--c); opacity: 0; transform: scale(var(--s)); animation: wave 2s infinite; animation-delay: var(--d); }
   .pls i:nth-child(2) { animation-delay: calc(var(--d) - 1s); }
-  @keyframes wave { 0% { opacity: 0.95; transform: scale(var(--s, 0.13)); animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94); } 72%, 100% { opacity: 0; transform: scale(1); } }
-  @media (prefers-reduced-motion: reduce) { .pls i { animation: none; opacity: 0.45; transform: scale(0.5); } .pls i + i { display: none; } }
+  @keyframes wave { 0% { opacity: 0.95; transform: scale(var(--s)); animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94); } 72%, 100% { opacity: 0; transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) { .pls i { animation: none; opacity: 0.45; transform: scale(0.8); } .pls i + i { display: none; } }
   .ctl { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: rgba(18, 18, 19, 0.95); border: 1px solid rgba(255, 255, 255, 0.1); }
   .ctl button { width: 38px; height: 38px; display: grid; place-items: center; border: 0; background: none; color: #fff; font: inherit; font-size: 20px; cursor: pointer; } .ctl button:hover { background: rgba(255, 255, 255, 0.08); } .ctl button + button { border-top: 1px solid rgba(255, 255, 255, 0.08); }
   .blk { position: absolute; left: 14px; top: 14px; bottom: 14px; width: 262px; display: flex; flex-direction: column; border-radius: 16px; background: rgba(22, 22, 24, 0.97); border: 1px solid rgba(255, 255, 255, 0.1); }

@@ -138,7 +138,7 @@
 </div>
 
 <style>
-  .hs { position: relative; --free: #ffffff; --auc: #ffc300; --sal: #4fd68a; flex: 1; min-height: 0; height: 100%; display: flex; flex-direction: column; padding: 0 16px; font-variant-numeric: tabular-nums; }
+  .hs { position: relative; --free: #ffffff; --auc: #ffc300; --sal: #0fe36b; flex: 1; min-height: 0; height: 100%; display: flex; flex-direction: column; padding: 0 16px; font-variant-numeric: tabular-nums; }
   .hs { --surface: var(--w-card); --surface-2: #1c1c1c; --text-muted: var(--w-mf); --text-dim: rgba(255, 255, 255, 0.78); }
   .head { display: flex; align-items: center; gap: 12px; margin: 0 4px 12px; } .head h1 { margin: 0; font-size: 26px; font-weight: 700; line-height: 1.1; } .head span { font-size: 12.5px; color: var(--w-mf); } .head .upd { margin-left: auto; }
   .bar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
@@ -161,7 +161,7 @@
   .tabs button:hover { color: var(--text); } .tabs button.on { color: var(--text); border-color: var(--accent); }
   .scroll { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; margin: 0 -8px; padding: 2px 8px 28px; }
   .stars { display: inline-flex; gap: 1px; flex: none; } .stars path { fill: var(--accent); }
-  .taken { color: #ff6b6b; } .family { color: #b48cff; } .free { color: var(--free); } .auction { color: var(--auc); } .sale { color: var(--sal); }
+  .taken { color: #ff2b3d; } .family { color: #a24dff; } .free { color: var(--free); } .auction { color: var(--auc); } .sale { color: var(--sal); }
 
   @keyframes grow { from { opacity: 0; transform: scale(0.72); } }
   dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; margin: 0; font-size: 12.5px; }
