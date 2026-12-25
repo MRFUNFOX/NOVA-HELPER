@@ -42,7 +42,19 @@
   const pulse = $derived<Group[]>(sel ? [{ ...world(sel), pins: [] }] : query && gr.length <= 12 ? gr : []);
   /** Дом, список квартир которого открыт */
   let block = $state<Group | null>(null);
-  $effect(() => { void list; block = null; });
+  /** Здание под курсором: подсказка, что значит число в кольце */
+  let tip = $state.raw<Group | null>(null);
+  $effect(() => { void list; block = null; tip = null; });
+  const NAMES = { free: 'Свободно', taken: 'Занято', family: 'Семейные', sale: 'Продаются', auction: 'На аукционе' } as const;
+  const about = $derived.by(() => {
+    if (!tip) return null;
+    const x = sx(tip.x), y = sy(tip.y), gap = bigR(tip.pins.length) + 10, below = y < 170;
+    return {
+      title: tip.pins.every((p) => p.h.floor > 0) ? 'Квартиры в здании' : 'Дома и квартиры',
+      rows: (['free', 'sale', 'auction', 'family', 'taken'] as const).map((s) => ({ s, n: tip!.pins.filter((p) => statusOf(p.h) === s).length })).filter((q) => q.n),
+      left: Math.max(125, Math.min(w - 125, x)), top: below ? y + gap : y - gap, below,
+    };
+  });
 
   // ── Рисование ──
   const cache = new Map<string, HTMLImageElement>();
@@ -113,7 +125,7 @@
   let anim = 0;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function fly(x: number, y: number, s: number) {
-    cancelAnimationFrame(anim); onleave();
+    cancelAnimationFrame(anim); onleave(); tip = null;
     s = limit(s);
     if (still) { cx = x; cy = y; scale = s; keep(); return; }
     const a = { cx, cy, l: Math.log(scale) }, l = Math.log(s), t0 = performance.now();
@@ -127,7 +139,7 @@
     anim = requestAnimationFrame(step);
   }
   function zoomAt(px: number, py: number, k: number) {
-    cancelAnimationFrame(anim); onleave(); block = null;
+    cancelAnimationFrame(anim); onleave(); block = null; tip = null;
     const s = limit(scale * k), x = (px - w / 2) / scale + cx, y = (py - h / 2) / scale + cy;
     cx = x - (px - w / 2) / s; cy = y - (py - h / 2) / s; scale = s; keep();
   }
@@ -163,10 +175,11 @@
   function move(e: PointerEvent) {
     if (drag) {
       if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
-      if (!drag.moved) { drag.moved = true; onleave(); hot = null; block = null; }
+      if (!drag.moved) { drag.moved = true; onleave(); hot = null; block = null; tip = null; }
       cx = drag.cx - (e.clientX - drag.x) / scale; cy = drag.cy - (e.clientY - drag.y) / scale; keep(); return;
     }
     const g = hit(e); over = !!g;
+    tip = g && g.pins.length > 1 ? g : null;
     const x = g?.pins.length === 1 ? g.pins[0]!.h : null;
     if (x === hot) return;
     hot = x;
@@ -179,6 +192,7 @@
     const g = hit(e);
     if (!g) { block = null; sel = null; return; }
     if (g.pins.length === 1) { block = null; sel = g.pins[0]!.h; return; }
+    tip = null;
     block = { ...g, pins: [...g.pins].sort((a, b) => a.h.id - b.h.id) };
   }
   function key(e: KeyboardEvent) {
@@ -192,8 +206,15 @@
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <div class="hm" bind:this={el} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label="Карта: {list.length} домов и квартир" tabindex="0" onkeydown={key}>
   <canvas class="base" bind:this={base}></canvas>
-  <canvas class="top" class:over bind:this={top} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => (drag = null)} onpointerleave={() => { hot = null; over = false; onleave(); }}></canvas>
+  <canvas class="top" class:over bind:this={top} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => (drag = null)} onpointerleave={() => { hot = null; over = false; tip = null; onleave(); }}></canvas>
   {#each pulse as p, i (`${p.x}:${p.y}`)}<span class="pls" style="transform:translate({sx(p.x)}px, {sy(p.y)}px); --d:{(i % 4) * -0.35}s; {wave(p)}" aria-hidden="true"><i></i><i></i></span>{/each}
+  {#if tip && about}
+    <div class="tip" class:below={about.below} style="left:{about.left}px; top:{about.top}px">
+      <b>{about.title}<em>{tip.pins.length}</em></b>
+      {#each about.rows as q (q.s)}<span><i style:background={COLOR[q.s]}></i>{NAMES[q.s]}<em>{q.n}</em></span>{/each}
+      <small>Нажмите, чтобы открыть список</small>
+    </div>
+  {/if}
   <div class="ctl">
     <button aria-label="Приблизить" title="Приблизить" onclick={() => zoomAt(w / 2, h / 2, 1.7)}>+</button>
     <button aria-label="Отдалить" title="Отдалить" onclick={() => zoomAt(w / 2, h / 2, 1 / 1.7)}>−</button>
@@ -220,6 +241,8 @@
   .pls i:nth-child(2) { animation-delay: calc(var(--d) - 1s); }
   @keyframes wave { 0% { opacity: 0.95; transform: scale(var(--s)); animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94); } 72%, 100% { opacity: 0; transform: scale(1); } }
   @media (prefers-reduced-motion: reduce) { .pls i { animation: none; opacity: 0.45; transform: scale(0.8); } .pls i + i { display: none; } }
+  .tip { position: absolute; z-index: 2; width: 238px; box-sizing: border-box; transform: translate(-50%, -100%); padding: 11px 14px 12px; display: grid; gap: 6px; border-radius: 14px; background: rgba(22, 22, 24, 0.97); border: 1px solid rgba(255, 255, 255, 0.1); color: #fff; font-size: 13px; font-variant-numeric: tabular-nums; pointer-events: none; } .tip.below { transform: translate(-50%, 0); }
+  .tip b, .tip span { display: flex; align-items: center; gap: 8px; } .tip b { font-size: 13.5px; } .tip em { margin-left: auto; font-style: normal; font-weight: 600; } .tip i { width: 8px; height: 8px; border-radius: 50%; flex: none; } .tip small { margin-top: 2px; color: var(--w-mf); font-size: 12px; }
   .ctl { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: rgba(18, 18, 19, 0.95); border: 1px solid rgba(255, 255, 255, 0.1); }
   .ctl button { width: 38px; height: 38px; display: grid; place-items: center; border: 0; background: none; color: #fff; font: inherit; font-size: 20px; cursor: pointer; } .ctl button:hover { background: rgba(255, 255, 255, 0.08); } .ctl button + button { border-top: 1px solid rgba(255, 255, 255, 0.08); }
   .blk { position: absolute; left: 14px; top: 14px; bottom: 14px; width: 262px; display: flex; flex-direction: column; border-radius: 16px; background: rgba(22, 22, 24, 0.97); border: 1px solid rgba(255, 255, 255, 0.1); }
