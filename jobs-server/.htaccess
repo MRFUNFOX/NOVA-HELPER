@@ -1,0 +1,6 @@
+Options -Indexes
+RewriteEngine Off
+# Из браузера доступна только страница установки (после установки она удаляет себя)
+<FilesMatch "^(config|lib|houses)\.php$|\.txt$">
+  Require all denied
+</FilesMatch>
