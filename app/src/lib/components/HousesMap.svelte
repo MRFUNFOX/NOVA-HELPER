@@ -26,12 +26,12 @@
   /** Точка дома: издалека мелкая, вблизи крупная */
   const radius = $derived(scale ? Math.max(1.9, Math.min(6.5, 5.2 + Math.log2(scale / 0.3) * 1.15)) : 2);
   const bigR = (n: number) => (radius < 2.1 ? radius + 1.8 : n < 100 ? 12 : 14.5);
-  const selR = $derived(Math.max(7, radius + 1.5));
+  const selR = $derived(Math.max(4.2, radius + 1));
   /** Радиус того, от чего идут волны: точка, выбранный дом или кольцо здания */
   const waveR = (n: number) => (n === 0 ? selR : n === 1 ? radius : bigR(n) + 1.5);
   /** Волна: цвет — статус дома (у здания — самый заметный из найденных квартир), размер — чуть шире точки */
   function wave(p: Group) {
-    const r = waveR(p.pins.length), m = r + 20;
+    const r = waveR(p.pins.length), m = r + 18;
     const s = p.pins.length ? p.pins.map((x) => statusOf(x.h)).reduce((a, b) => (LEVEL[b] > LEVEL[a] ? b : a)) : statusOf(sel!);
     return `--r:${r}px; --m:${m}px; --s:${r / m}; --c:${COLOR[s]}`;
   }
@@ -99,9 +99,11 @@
     }
     // Выбран дом — соседи тише, иначе он теряется среди точек того же цвета
     if (sel) { t.globalCompositeOperation = 'destination-in'; t.fillStyle = 'rgba(0,0,0,0.42)'; t.fillRect(0, 0, w, h); t.globalCompositeOperation = 'source-over'; }
-    if (sel) { const p = world(sel); t.beginPath(); t.arc(sx(p.x), sy(p.y), selR, 0, 7); t.fillStyle = COLOR[statusOf(sel)]; t.fill(); }
+    if (sel) { const p = world(sel); dot(t, sx(p.x), sy(p.y), COLOR[statusOf(sel)], selR); }
   }
   function dot(t: CanvasRenderingContext2D, x: number, y: number, color: string, r: number) {
+    // Тонкая полупрозрачная обводка: разделяет соседние точки, но сама в глаза не бросается
+    t.beginPath(); t.arc(x, y, r + (r < 3 ? 0.6 : 1), 0, 7); t.fillStyle = 'rgba(12,12,13,0.6)'; t.fill();
     t.beginPath(); t.arc(x, y, r, 0, 7); t.fillStyle = color; t.fill();
   }
 
