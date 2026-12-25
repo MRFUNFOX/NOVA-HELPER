@@ -232,7 +232,7 @@
       <GameWindow id="laws" title={`Законы ${app.serverName}`} icon="scale"><GameDocs section="laws" /></GameWindow>
     {/if}
     {#if isOpen('wiki')}
-      <GameWindow id="wiki" title="Вики NOVA" icon="book"><WikiView bind:id={wikiArticle} /></GameWindow>
+      <GameWindow id="wiki" title="Вики NOVA" icon="book"><WikiView bind:id={wikiArticle} onhouses={() => { if (!isOpen('houses')) gm.toggle('houses'); }} /></GameWindow>
     {/if}
     {#if isOpen('buyers')}
       <GameWindow id="buyers" title="Скупщики" icon="chartline"><div class="pad"><BuyersView /></div></GameWindow>

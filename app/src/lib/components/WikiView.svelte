@@ -11,7 +11,11 @@
   import WikiEntry from './wiki/WikiEntry.svelte';
   import WikiChanges from './wiki/WikiChanges.svelte';
 
-  let { id = $bindable('') }: { id?: string } = $props();
+  import housesArt from '../../assets/houses.webp';
+  import { isNew } from '../newmark.svelte';
+
+  /** onhouses — открыть раздел программы «Недвижимость» */
+  let { id = $bindable(''), onhouses }: { id?: string; onhouses?: () => void } = $props();
 
   let query = $state('');
   let section = $state('');
@@ -244,6 +248,15 @@
                 {@render arrow()}
               </button>
             {/each}
+            {#if onhouses}
+              <button class="rt" onclick={onhouses}>
+                <img class="rt-bg" src={TILE_BG} alt="" loading="lazy" decoding="async" />
+                <span class="chip" class:more={isNew('houses')}>{isNew('houses') ? 'NEW' : 'Каталог'}</span>
+                <img class="rt-art own" src={housesArt} alt="" decoding="async" />
+                <span class="rt-b"><b>Недвижимость</b><small>Дома и квартиры</small></span>
+                {@render arrow()}
+              </button>
+            {/if}
           </div>
         {/if}
         {#if home?.catalogs.length}
@@ -464,12 +477,14 @@
   .chip.more { flex-shrink: 0; background: var(--w-y); color: var(--w-yf); font-weight: 700; }
   .arr { position: absolute; z-index: 2; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.8); transition: background-color 0.2s, color 0.2s; }
   button:hover > .arr { background: var(--w-y); color: var(--w-yf); }
-  .res { flex-shrink: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .res { flex-shrink: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; }
   .rt { position: relative; height: 190px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; overflow: hidden; padding: 20px 22px; border: 0; border-radius: 24px; background: var(--w-card); text-align: left; }
   .rt-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.6; pointer-events: none; }
   .rt .chip { position: relative; z-index: 2; background: rgba(31, 31, 31, 0.9); }
   .rt-art { position: absolute; right: 10px; top: 14px; height: 62%; max-width: 58%; object-fit: contain; object-position: top right; pointer-events: none; transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
   .rt:hover .rt-art, .sc:hover .sc-art, .ct:hover .ct-ic { transform: translateY(-6px) rotate(-2deg); }
+  .rt .chip.more { background: var(--w-y); }
+  .rt-art.own { height: 57%; top: 12px; right: 16px; }
   .rt-b { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 4px; padding-right: 36px; }
   .rt-b b { font-size: 22px; font-weight: 600; line-height: 1.15; }
   .rt-b small, .sc-b small { color: var(--w-mf); font-size: 13px; line-height: 1.45; }
@@ -497,7 +512,6 @@
   .sc.big .sc-art { right: 18px; top: 18px; height: 180px; max-width: 46%; }
   .sc.big .sc-b { max-width: 54%; padding-top: 60px; }
   @container (min-width: 940px) {
-    .res { grid-template-columns: repeat(2, 1fr); }
     .cat { grid-template-columns: repeat(8, 1fr); }
     .show { grid-template-columns: repeat(3, 1fr); }
   }

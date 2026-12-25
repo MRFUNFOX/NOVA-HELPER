@@ -51,7 +51,7 @@
 <div class="panel" class:c-card={kind === 'ai'} class:flat={kind === 'wiki' || kind === 'houses' || kind === 'earn'} class:docs={kind === 'rules' || kind === 'laws'} class:wide={kind === 'rules' || kind === 'laws' || kind === 'wiki'}>
   {#if kind === 'rules'}<GameDocs section="project" />
   {:else if kind === 'laws'}<GameDocs section="laws" />
-  {:else if kind === 'wiki'}<WikiView bind:id={wikiId} />
+  {:else if kind === 'wiki'}<WikiView bind:id={wikiId} onhouses={() => (app.view = { kind: 'houses' })} />
   {:else if kind === 'houses'}<HousesView />
   {:else if kind === 'earn'}
     {#if earn === 'ads'}<AdsView />{:else if earn === 'calc'}<CalcView />{:else}<div class="pad"><BuyersView /></div>{/if}
