@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decode, pick, statusOf, type Filter } from '../src/lib/houses.svelte';
-import { groups, sameSpot, tilesFor, world } from '../src/lib/housemap';
+import { spots, tilesFor, world } from '../src/lib/housemap';
 const list = decode({ refreshed_at: '', image_base: 'https://x/', columns: {
   id: [790, 79, 666, 5], image: ['a.png', 'b.png', null, 'd.png'], house_class: [0, 2, 3, 1], owner: ['A B', null, 'C D', 'E F'], is_available: [0, 1, 0, 0],
   is_garden: [1, 0, 1, 0], apartment_floor: [0, 0, 12, 0], state_price: [100, 300, 200, 50], on_auction: [0, 0, 0, 1], sale_price: [0, 0, 900, 0], x: [0, 0, 0, 0], y: [0, 0, 0, 0] } });
@@ -20,5 +20,5 @@ describe('недвижимость', () => {
   it('фильтры и порядок', () => { expect(ids({ kind: 'flat' })).toEqual([666]); expect(ids({ status: 'free' })).toEqual([79]); expect(ids({ garden: true, sort: 'rich' })).toEqual([666, 790]); });
   it('точка на карте', () => { const p = world({ x: -277.8, y: -936.5 }); expect(Math.round(p.x / 16)).toBe(927); expect(Math.round(p.y / 16)).toBe(1404); });
   it('плитки закрывают окно целиком', () => { const t = tilesFor(16000, 16000, 300, 200, 0.22); expect(Math.min(...t.map((q) => q.left))).toBeLessThanOrEqual(0); expect(Math.max(...t.map((q) => q.left + q.size))).toBeGreaterThanOrEqual(300); expect(Math.max(...t.map((q) => q.top + q.size))).toBeGreaterThanOrEqual(200); });
-  it('квартиры одного здания — одна группа', () => { const h = list[0]!; const g = groups([{ h, x: 100, y: 100 }, { h, x: 103, y: 101 }, { h, x: 900, y: 900 }], 50); expect(g.map((x) => x.pins.length)).toEqual([2, 1]); expect(sameSpot(g[0]!)).toBe(true); });
+  it('каждый дом — своя точка, квартиры здания — одна', () => { const d = { ...list[0]!, floor: 0 }, k = { ...list[0]!, floor: 3 }; const g = spots([{ h: d, x: 100, y: 100 }, { h: d, x: 101, y: 100 }, { h: k, x: 500, y: 500 }, { h: k, x: 503, y: 508 }, { h: k, x: 900, y: 500 }]); expect(g.map((x) => x.pins.length)).toEqual([1, 1, 2, 1]); });
 });

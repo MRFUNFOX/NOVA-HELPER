@@ -24,23 +24,18 @@ export function tilesFor(cx: number, cy: number, w: number, h: number, scale: nu
 
 export interface Pin { h: House; x: number; y: number }
 export interface Group { x: number; y: number; pins: Pin[] }
-/** Собрать близкие точки в кружки. cell — размер ячейки в точках мира */
-export function groups(pins: Pin[], cell: number): Group[] {
-  const m = new Map<string, Group>();
+/** Дома — по одному; квартиры одного здания (один подъезд — одна точка) — вместе */
+export function spots(pins: Pin[], near = 14): Group[] {
+  const out: Group[] = [], cells = new Map<string, Group[]>();
   for (const p of pins) {
-    const k = `${Math.floor(p.x / cell)}:${Math.floor(p.y / cell)}`;
-    const g = m.get(k);
-    if (g) g.pins.push(p); else m.set(k, { x: 0, y: 0, pins: [p] });
-  }
-  const mid = (g: Group) => { g.x = g.pins.reduce((n, p) => n + p.x, 0) / g.pins.length; g.y = g.pins.reduce((n, p) => n + p.y, 0) / g.pins.length; };
-  for (const g of m.values()) mid(g);
-  // Соседние ячейки могли дать кружки внахлёст — мелкий вливается в крупный
-  const out: Group[] = [];
-  for (const g of [...m.values()].sort((a, b) => b.pins.length - a.pins.length)) {
-    const near = out.find((o) => Math.hypot(o.x - g.x, o.y - g.y) < cell * (o.pins.length + g.pins.length < 4 ? 0.45 : 0.95));
-    if (near) { near.pins.push(...g.pins); mid(near); } else out.push(g);
+    const cx = Math.floor(p.x / near), cy = Math.floor(p.y / near);
+    let g: Group | undefined;
+    // Дом с участком — всегда отдельная точка, даже если соседний вплотную
+    if (p.h.floor) for (let dx = -1; dx <= 1 && !g; dx++) for (let dy = -1; dy <= 1 && !g; dy++) g = cells.get(`${cx + dx}:${cy + dy}`)?.find((o) => Math.abs(o.x - p.x) < near && Math.abs(o.y - p.y) < near);
+    if (g) { g.pins.push(p); continue; }
+    g = { x: p.x, y: p.y, pins: [p] };
+    out.push(g);
+    if (p.h.floor) { const k = `${cx}:${cy}`; const c = cells.get(k); if (c) c.push(g); else cells.set(k, [g]); }
   }
   return out;
 }
-/** Все точки группы — одно здание (подъезд): приближать дальше незачем */
-export const sameSpot = (g: Group) => g.pins.every((p) => Math.abs(p.x - g.pins[0]!.x) < 14 && Math.abs(p.y - g.pins[0]!.y) < 14);

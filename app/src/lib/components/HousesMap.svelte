@@ -1,15 +1,18 @@
 <script lang="ts">
-  // Карта недвижимости: чёрная карта штата, все найденные дома точками в цвет статуса, близкие — кружком с числом.
+  // Карта недвижимости: чёрная карта штата, каждый найденный дом — точка в цвет статуса, здание с квартирами — кольцо с числом.
+  // Нужный дом выделяют расходящиеся круги.
   // Плитки грузятся с вики по мере просмотра; пока их нет — обзорная карта.
   import { untrack } from 'svelte';
   import { money, statusName, statusOf, type House } from '../houses.svelte';
-  import { LAND, OVERVIEW, WORLD, groups, sameSpot, tileUrl, tilesFor, world, type Group, type Pin } from '../housemap';
+  import { LAND, OVERVIEW, WORLD, spots, tileUrl, tilesFor, world, type Group, type Pin } from '../housemap';
   import island from '../../assets/island.webp';
 
   /** query — строка поиска: сменилась, значит показать найденное */
   let { list, focus = null, query = '', onhover, onleave }: { list: House[]; focus?: House | null; query?: string; onhover: (h: House, rect: DOMRect) => void; onleave: () => void } = $props();
   const COLOR = { free: '#ffffff', taken: '#ff6b6b', family: '#b48cff', auction: '#ffc300', sale: '#4fd68a' } as const;
+  /** Кто поверх кого: редкое — сверху */
   const ORDER = ['auction', 'sale', 'free', 'family', 'taken'] as const;
+  const LEVEL = { taken: 0, family: 1, free: 2, sale: 3, auction: 4 } as const;
 
   let el: HTMLElement | undefined = $state();
   let base: HTMLCanvasElement | undefined = $state();
@@ -19,7 +22,15 @@
   const fit = $derived(w && h ? Math.min(w / LAND.w, h / LAND.h) : 0);
   const MAX = 1.1;
   const pins = $derived<Pin[]>(list.map((x) => ({ h: x, ...world(x) })));
-  const gr = $derived(scale ? groups(pins, 46 / scale) : []);
+  const gr = $derived(spots(pins).sort((a, b) => a.pins.length - b.pins.length || LEVEL[statusOf(a.pins[0]!.h)] - LEVEL[statusOf(b.pins[0]!.h)]));
+  /** Точка дома: издалека мелкая, вблизи крупная */
+  const radius = $derived(scale ? Math.max(1.9, Math.min(6.5, 6.5 + Math.log2(scale / 0.3) * 1.15)) : 2);
+  const bigR = (n: number) => (radius < 3.4 ? radius + 1.8 : n < 100 ? 12 : 14.5);
+  /** Выбранный дом: из каталога или щелчком на карте */
+  let sel = $state.raw<House | null>(null);
+  $effect(() => { sel = focus; });
+  /** Что выделять кругами: выбранный дом или найденное поиском, если его немного */
+  const pulse = $derived<Group[]>(sel ? [{ ...world(sel), pins: [] }] : query && gr.length <= 12 ? gr : []);
   /** Дом, список квартир которого открыт */
   let block = $state<Group | null>(null);
   $effect(() => { void list; block = null; });
@@ -41,7 +52,7 @@
   }
   function ask() { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); }
   $effect(() => { void w; void h; void cx; void cy; void scale; movedAt = performance.now(); clearTimeout(rest); rest = setTimeout(ask, 170); ask(); });
-  $effect(() => { void gr; void focus; ask(); });
+  $effect(() => { void gr; void sel; ask(); });
   $effect(() => () => { cancelAnimationFrame(raf); cancelAnimationFrame(anim); clearTimeout(rest); });
   const sx = (x: number) => (x - cx) * scale + w / 2, sy = (y: number) => (y - cy) * scale + h / 2;
   function draw() {
@@ -61,27 +72,26 @@
 
     t.clearRect(0, 0, w, h);
     t.textAlign = 'center'; t.textBaseline = 'middle';
+    const R = radius;
     for (const x of gr) {
-      const px = sx(x.x), py = sy(x.y);
-      if (px < -40 || py < -40 || px > w + 40 || py > h + 40) continue;
-      if (x.pins.length === 1) dot(t, px, py, COLOR[statusOf(x.pins[0]!.h)], 5.5);
-      else {
-        const n = x.pins.length, r = n < 10 ? 13 : n < 100 ? 16 : 20;
-        t.beginPath(); t.arc(px, py, r + 3, 0, 7); t.fillStyle = 'rgba(14,14,15,.94)'; t.fill();
-        // Кольцо — доли статусов
-        let a = -Math.PI / 2;
-        for (const s of ORDER) {
-          const k = x.pins.filter((p) => statusOf(p.h) === s).length / n;
-          if (!k) continue;
-          t.beginPath(); t.arc(px, py, r + 0.5, a, a + k * Math.PI * 2); t.strokeStyle = COLOR[s]; t.lineWidth = 3; t.stroke(); a += k * Math.PI * 2;
-        }
-        t.fillStyle = '#fff'; t.font = `700 ${n < 1000 ? 12.5 : 11.5}px Geologica, sans-serif`; t.fillText(String(n), px, py + 0.5);
+      const px = sx(x.x), py = sy(x.y), n = x.pins.length;
+      if (px < -20 || py < -20 || px > w + 20 || py > h + 20) continue;
+      if (n === 1) { const s = statusOf(x.pins[0]!.h); dot(t, px, py, COLOR[s], LEVEL[s] > 2 ? R + 1 : R); continue; }
+      const r = bigR(n);
+      t.beginPath(); t.arc(px, py, r + (r > 8 ? 3 : 1.4), 0, 7); t.fillStyle = '#121213'; t.fill();
+      // Кольцо — доли статусов квартир
+      let a = -Math.PI / 2;
+      for (const s of ORDER) {
+        const k = x.pins.filter((p) => statusOf(p.h) === s).length / n;
+        if (!k) continue;
+        t.beginPath(); t.arc(px, py, r > 8 ? r : r * 0.65, a, a + k * Math.PI * 2); t.strokeStyle = COLOR[s]; t.lineWidth = r > 8 ? 3 : r * 0.7; t.stroke(); a += k * Math.PI * 2;
       }
+      if (r > 8) { t.fillStyle = '#fff'; t.font = `700 ${n < 100 ? 11.5 : 11}px Geologica, sans-serif`; t.fillText(String(n), px, py + 0.5); }
     }
-    if (focus) { const p = world(focus); t.beginPath(); t.arc(sx(p.x), sy(p.y), 13, 0, 7); t.strokeStyle = '#ffc300'; t.lineWidth = 3; t.stroke(); dot(t, sx(p.x), sy(p.y), COLOR[statusOf(focus)], 6); }
+    if (sel) { const p = world(sel); dot(t, sx(p.x), sy(p.y), COLOR[statusOf(sel)], Math.max(6, R + 1.5)); t.beginPath(); t.arc(sx(p.x), sy(p.y), Math.max(6, R + 1.5) + 1.5, 0, 7); t.strokeStyle = '#ffc300'; t.lineWidth = 2; t.stroke(); }
   }
   function dot(t: CanvasRenderingContext2D, x: number, y: number, color: string, r: number) {
-    t.beginPath(); t.arc(x, y, r + 2.5, 0, 7); t.fillStyle = '#121213'; t.fill();
+    t.beginPath(); t.arc(x, y, r + (r < 3 ? 0.9 : 2), 0, 7); t.fillStyle = '#121213'; t.fill();
     t.beginPath(); t.arc(x, y, r, 0, 7); t.fillStyle = color; t.fill();
   }
 
@@ -134,7 +144,7 @@
   function hit(e: PointerEvent | MouseEvent): Group | null {
     const b = el!.getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top;
     let best: Group | null = null, bd = 1e9;
-    for (const g of gr) { const d = Math.hypot(sx(g.x) - px, sy(g.y) - py), r = g.pins.length === 1 ? 12 : g.pins.length < 100 ? 20 : 24; if (d < r && d < bd) { best = g; bd = d; } }
+    for (const g of gr) { const d = Math.hypot(sx(g.x) - px, sy(g.y) - py), r = Math.max(7, (g.pins.length === 1 ? radius : bigR(g.pins.length)) + 4); if (d < r && d < bd) { best = g; bd = d; } }
     return best;
   }
   let hot: House | null = null;
@@ -155,12 +165,9 @@
     const d = drag; drag = null;
     if (!d || d.moved) return;
     const g = hit(e);
-    if (!g || g.pins.length === 1) { block = null; return; }
-    if (sameSpot(g)) { block = { ...g, pins: [...g.pins].sort((a, b) => a.h.id - b.h.id) }; return; }
-    // Приблизить так, чтобы группа распалась
-    const xs = g.pins.map((p) => p.x), ys = g.pins.map((p) => p.y);
-    const s = Math.min((w * 0.6) / Math.max(20, Math.max(...xs) - Math.min(...xs)), (h * 0.6) / Math.max(20, Math.max(...ys) - Math.min(...ys)));
-    fly((Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2, Math.max(scale * 1.6, s));
+    if (!g) { block = null; sel = null; return; }
+    if (g.pins.length === 1) { block = null; sel = g.pins[0]!.h; return; }
+    block = { ...g, pins: [...g.pins].sort((a, b) => a.h.id - b.h.id) };
   }
   function key(e: KeyboardEvent) {
     const d = 90 / scale;
@@ -174,6 +181,7 @@
 <div class="hm" bind:this={el} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label="Карта: {list.length} домов и квартир" tabindex="0" onkeydown={key}>
   <canvas class="base" bind:this={base}></canvas>
   <canvas class="top" class:over bind:this={top} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => (drag = null)} onpointerleave={() => { hot = null; over = false; onleave(); }}></canvas>
+  {#each pulse as p, i (`${p.x}:${p.y}`)}<span class="pls" style="transform:translate({sx(p.x)}px, {sy(p.y)}px); --d:{(i % 4) * -0.35}s" aria-hidden="true"><i></i><i></i><i></i></span>{/each}
   <div class="ctl">
     <button aria-label="Приблизить" title="Приблизить" onclick={() => zoomAt(w / 2, h / 2, 1.7)}>+</button>
     <button aria-label="Отдалить" title="Отдалить" onclick={() => zoomAt(w / 2, h / 2, 1 / 1.7)}>−</button>
@@ -193,6 +201,12 @@
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .base { filter: brightness(1.02) contrast(1.22); }
   .top { cursor: grab; touch-action: none; } .top:active { cursor: grabbing; } .top.over { cursor: pointer; }
+  /* Расходящиеся круги вокруг нужного дома */
+  .pls { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .pls i { position: absolute; left: -44px; top: -44px; width: 88px; height: 88px; border-radius: 50%; border: 3px solid var(--accent); box-sizing: border-box; opacity: 0; transform: scale(0.14); animation: wave 2.4s cubic-bezier(0.2, 0.6, 0.4, 1) infinite; animation-delay: var(--d); }
+  .pls i:nth-child(2) { animation-delay: calc(var(--d) + 0.8s); } .pls i:nth-child(3) { animation-delay: calc(var(--d) + 1.6s); }
+  @keyframes wave { 0% { opacity: 0; transform: scale(0.14); } 10% { opacity: 1; } 60% { opacity: 0.75; } 100% { opacity: 0; transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) { .pls i { animation: none; opacity: 0.9; transform: scale(0.42); } .pls i + i { display: none; } }
   .ctl { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: rgba(18, 18, 19, 0.95); border: 1px solid rgba(255, 255, 255, 0.1); }
   .ctl button { width: 38px; height: 38px; display: grid; place-items: center; border: 0; background: none; color: #fff; font: inherit; font-size: 20px; cursor: pointer; } .ctl button:hover { background: rgba(255, 255, 255, 0.08); } .ctl button + button { border-top: 1px solid rgba(255, 255, 255, 0.08); }
   .blk { position: absolute; left: 14px; top: 14px; bottom: 14px; width: 262px; display: flex; flex-direction: column; border-radius: 16px; background: rgba(22, 22, 24, 0.97); border: 1px solid rgba(255, 255, 255, 0.1); }
