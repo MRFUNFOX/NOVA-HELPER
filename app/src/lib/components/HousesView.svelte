@@ -20,7 +20,7 @@
   let cur = $state<number | null>(null);
   // Сменили фильтр — к началу списка. Обновились данные — остаёмся, где были
   $effect(() => { void JSON.stringify(f); shown = STEP; cur = null; if (box) box.scrollTop = 0; });
-  const count = $derived.by(() => { const c = { all: houses.list.length, free: 0, auction: 0, sale: 0, taken: 0 }; for (const h of houses.list) c[statusOf(h)]++; return c; });
+  const count = $derived.by(() => { const c = { all: houses.list.length, free: 0, taken: 0, family: 0, auction: 0, sale: 0 }; for (const h of houses.list) c[statusOf(h)]++; return c; });
   const time = $derived(houses.updated ? new Date(houses.updated).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '');
   function reset() { f.q = ''; f.kind = 'all'; f.status = 'all'; f.cls = 0; f.garden = false; }
   function scroll(e: Event) {
@@ -36,7 +36,7 @@
     const r: [string, string][] = [];
     if (h.auction) { r.push(['Ставка', h.bid ? money(h.bid) : 'Нет']); if (h.bidder) r.push(['Лидер', h.bidder.replace(/_/g, ' ')]); }
     else if (h.sale) { r.push(['Просят', money(h.sale)]); if (h.saleDays) r.push(['Объявление', `ещё ${days(h.saleDays)}`]); }
-    if (h.family && !h.free) r.push(['Владелец', player(h)]);
+    if (h.family && !h.free) r.push(['Семья', h.family], ['Владелец', player(h)]);
     if (h.floor) r.push(['Этаж', String(h.floor)]);
     return r;
   }
@@ -55,7 +55,7 @@
 {/snippet}
 
 <div class="hs">
-  <div class="head"><h1>Недвижимость</h1><span>{found.length < houses.list.length ? `${found.length.toLocaleString('ru-RU')} из ` : ''}{houses.list.length.toLocaleString('ru-RU')}</span></div>
+  <div class="head"><h1>Недвижимость</h1><span>{found.length < houses.list.length ? `${found.length.toLocaleString('ru-RU')} из ` : ''}{houses.list.length.toLocaleString('ru-RU')}</span>{#if time}<span class="upd">Обновлено {time}</span>{/if}</div>
   <div class="bar">
     <label class="find"><Icon name="search" size={16} /><input type="search" inputmode="numeric" placeholder="Номер" aria-label="Номер дома" bind:value={f.q} /></label>
     <select aria-label="Тип" class:set={f.kind !== 'all'} bind:value={f.kind}><option value="all">Дома и квартиры</option><option value="house">Дома</option><option value="flat">Квартиры</option></select>
@@ -64,10 +64,9 @@
     <select class="sort" aria-label="Порядок" bind:value={f.sort}><option value="id">По номеру</option><option value="cheap">Сначала дешёвые</option><option value="rich">Сначала дорогие</option></select>
   </div>
   <div class="tabs" role="group" aria-label="Статус">
-    {#each [['all', 'Все'], ['free', 'Свободные'], ['auction', 'Аукцион'], ['sale', 'Продаются']] as const as [k, t] (k)}
-      <button class:on={f.status === k} aria-pressed={f.status === k} onclick={() => (f.status = k)}>{t}<span>{count[k].toLocaleString('ru-RU')}</span></button>
+    {#each [['all', 'Все'], ['free', 'Свободные'], ['taken', 'Занятые'], ['family', 'Семейные'], ['auction', 'Аукцион'], ['sale', 'Продаются']] as const as [k, t] (k)}
+      <button class:on={f.status === k} aria-pressed={f.status === k} onclick={() => (f.status = k)}>{#if k !== 'all'}<i class="dot {k}"></i>{/if}{t}<span>{count[k].toLocaleString('ru-RU')}</span></button>
     {/each}
-    {#if time}<small>Обновлено {time}</small>{/if}
   </div>
 
   <div class="scroll" bind:this={box} onscroll={scroll}>
@@ -78,8 +77,8 @@
         <article tabindex="0" aria-label="{h.floor ? 'Квартира' : 'Дом'} #{h.id}" onpointerenter={() => (cur = h.id)} onpointerleave={() => (cur = null)} onfocus={() => (cur = h.id)} onblur={() => (cur = null)}>
           <img src={h.image} alt="" loading="lazy" decoding="async" />
           {#if cur === h.id}<div class="map" style={at(h)}><i></i></div>{/if}
-          <div class="up">{#if s !== 'taken'}<span class={s}>{statusName(h)}</span>{/if}{#if h.garden && cur !== h.id}<span class="gd">Участок</span>{/if}</div>
-          <div class="cap">
+          <div class="up">{#if cur === h.id || !(s === 'taken' || s === 'family')}<span class={s}>{statusName(h)}</span>{/if}{#if h.garden && cur !== h.id}<span class="gd">Участок</span>{/if}</div>
+          <div class="cap {s}" style:color="#fff">
             <div class="c1"><b>#{h.id}</b><b>{money(h.state)}</b></div>
             {#if cur === h.id && more(h).length}<dl>{#each more(h) as [k, t] (k)}<dt>{k}</dt><dd>{t}</dd>{/each}</dl>
             {:else}<div class="c2"><span class="own" class:fam={h.family && !h.free} title={owner(h)}>{#if h.family && !h.free}<Icon name="users" size={15} />{/if}<span>{owner(h)}</span></span>{@render stars(h.cls)}</div>{/if}
@@ -94,7 +93,7 @@
 <style>
   .hs { --free: #4fd68a; --auc: #ffc300; --sal: #82bfff; flex: 1; min-height: 0; height: 100%; display: flex; flex-direction: column; padding: 0 16px; font-variant-numeric: tabular-nums; }
   .hs { --surface: var(--w-card); --surface-2: #1c1c1c; --text-muted: var(--w-mf); --text-dim: rgba(255, 255, 255, 0.78); }
-  .head { display: flex; align-items: baseline; gap: 12px; margin: 0 4px 12px; } .head h1 { margin: 0; font-size: 26px; font-weight: 700; line-height: 1.1; } .head span { font-size: 12.5px; color: var(--w-mf); }
+  .head { display: flex; align-items: baseline; gap: 12px; margin: 0 4px 12px; } .head h1 { margin: 0; font-size: 26px; font-weight: 700; line-height: 1.1; } .head span { font-size: 12.5px; color: var(--w-mf); } .head .upd { margin-left: auto; }
   .bar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
   .find, select, .chk { height: 38px; display: flex; align-items: center; border-radius: 99px; background: var(--surface); border: 1px solid var(--border); color: var(--text-dim); font: inherit; font-size: 13px; font-weight: 500; }
   .find { width: 190px; gap: 9px; padding: 0 12px; color: var(--text-muted); }
@@ -108,14 +107,13 @@
   .chk input { appearance: none; width: 16px; height: 16px; margin: 0; border-radius: 5px; border: 1.5px solid var(--text-muted); display: grid; place-items: center; cursor: pointer; }
   .chk input:checked { border-color: var(--accent); background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%231a1400' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 6.2 2.4 2.4 4.6-5'/%3E%3C/svg%3E") center / 12px no-repeat; }
   .chk:has(:checked) { color: var(--text); } .chk input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .tabs { display: flex; align-items: center; gap: 24px; flex-shrink: 0; margin: 10px 0 16px; border-bottom: 1px solid var(--border); }
-  .tabs button { height: 40px; padding: 0; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--text-dim); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+  .tabs { display: flex; align-items: center; gap: 20px; flex-shrink: 0; margin: 10px 0 16px; border-bottom: 1px solid var(--border); }
+  .tabs button { flex: none; height: 40px; padding: 0; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--text-dim); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
   .tabs button span { margin-left: 7px; font-size: 12px; font-weight: 500; color: var(--text-muted); }
   .tabs button:hover { color: var(--text); } .tabs button.on { color: var(--text); border-color: var(--accent); }
-  .tabs small { margin-left: auto; font-size: 12px; color: var(--text-muted); }
   .scroll { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; margin: 0 -8px; padding: 2px 8px 28px; }
   .stars { display: inline-flex; gap: 1px; flex: none; } .stars path { fill: var(--accent); }
-  .free { color: var(--free); } .auction { color: var(--auc); } .sale { color: var(--sal); }
+  .taken { color: #ff6b6b; } .family { color: #b48cff; } .free { color: var(--free); } .auction { color: var(--auc); } .sale { color: var(--sal); }
 
   @keyframes in { from { opacity: 0; } }
   dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; margin: 0; font-size: 12.5px; }
@@ -128,10 +126,13 @@
   .tiles article { --w: 226px; --h: 150px; position: relative; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: var(--surface-2); }
   .tiles article:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
   .tiles img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .tiles .map { position: absolute; inset: 0; border-radius: 0; animation: in 0.14s ease-out; }
-  .cap { position: absolute; inset: auto 0 0; padding: 52px 13px 12px; background: linear-gradient(transparent, rgba(8, 8, 9, 0.62) 38%, rgba(8, 8, 9, 0.92) 74%); }
+  .cap { position: absolute; inset: auto 0 0; padding: 52px 13px 12px; background: linear-gradient(transparent, color-mix(in srgb, var(--t) 72%, transparent) 42%, color-mix(in srgb, var(--t) 95%, transparent) 78%); }
+  /* Цвет карточки = статус дома (решение владельца) */
+  .cap.taken { --t: #5e1016; } .cap.free { --t: #0b4d28; } .cap.family { --t: #43207a; } .cap.auction { --t: #5a4100; } .cap.sale { --t: #11406e; }
+  .dot { display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
   .c1, .c2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .c1 b { font-size: 16px; font-weight: 700; line-height: 1.25; white-space: nowrap; } .c2 { margin-top: 3px; font-size: 13px; color: rgba(255, 255, 255, 0.86); }
   .own { display: flex; align-items: center; gap: 6px; min-width: 0; } .own span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fam { font-weight: 600; color: #fff; }
-  .cap dl { margin-top: 5px; } .cap dt { color: rgba(255, 255, 255, 0.62); }
+  .cap dl { margin-top: 5px; } .cap dt { color: rgba(255, 255, 255, 0.78); }
   .up { position: absolute; inset: 9px 9px auto; display: flex; gap: 5px; } .up span { padding: 6px 9px; border-radius: 99px; background: rgba(12, 12, 13, 0.88); font-size: 11.5px; font-weight: 600; line-height: 1; } .up .gd { margin-left: auto; color: rgba(255, 255, 255, 0.86); }
   .none { padding: 70px 0; text-align: center; } .none b { font-size: 16px; } .none p { margin: 6px 0 16px; color: var(--text-dim); }
   @media (prefers-reduced-motion: reduce) { .tiles .map { animation: none; } }

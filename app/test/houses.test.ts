@@ -9,6 +9,7 @@ describe('недвижимость', () => {
   it('статус и класс', () => { expect(list.map(statusOf)).toEqual(['taken', 'free', 'sale', 'auction']); expect(list[1]!.cls).toBe(3); expect(list[2]!.image).toBe(''); });
   it('номер: точный — первым, решётка не мешает', () => { expect(ids({ q: '#79' })).toEqual([79, 790]); });
   it('по имени владельца не ищет', () => { expect(ids({ q: 'A B' })).toEqual(ids({})); });
+  it('семейный дом: торги важнее семьи', () => { const h = list[0]!; expect(statusOf({ ...h, family: 'X' })).toBe('family'); expect(statusOf({ ...h, family: 'X', auction: true })).toBe('auction'); expect(statusOf({ ...h, family: 'X', sale: 5 })).toBe('sale'); });
   it('фильтры и порядок', () => { expect(ids({ kind: 'flat' })).toEqual([666]); expect(ids({ status: 'free' })).toEqual([79]); expect(ids({ garden: true, sort: 'rich' })).toEqual([666, 790]); });
   it('точка на карте', () => { const p = mapPoint({ x: -277.8, y: -936.5 }); expect(Math.round(p.x)).toBe(927); expect(Math.round(p.y)).toBe(1404); });
 });

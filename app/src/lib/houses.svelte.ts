@@ -9,7 +9,7 @@ export interface House {
   x: number; y: number; state: number; sale: number; saleDays: number; auction: boolean; bid: number; bidder: string;
 }
 export type Kind = 'all' | 'house' | 'flat';
-export type Status = 'all' | 'free' | 'auction' | 'sale';
+export type Status = 'all' | 'free' | 'taken' | 'family' | 'auction' | 'sale';
 export interface Filter { q: string; kind: Kind; status: Status; cls: number; garden: boolean; sort: 'id' | 'cheap' | 'rich' }
 export interface RawHouses { refreshed_at: string; image_base: string; server?: { name: string }; columns: Record<string, unknown[]> }
 
@@ -29,10 +29,11 @@ export function decode(raw: RawHouses): House[] {
 export const MAP = 'https://wiki.nova-rp.com/img/wiki/map/overview-atlas.webp';
 /** Место в игре → точка на обзорной карте (формула карты сайта, уменьшенная в 16 раз) */
 export const mapPoint = (h: { x: number; y: number }) => ({ x: (h.x * 1.9553 + 15382.28) / 16, y: (20634.8 - h.y * 1.9553) / 16 });
-export const statusOf = (h: House): Exclude<Status, 'all'> | 'taken' => (h.auction ? 'auction' : h.free ? 'free' : h.sale > 0 ? 'sale' : 'taken');
-export const STATUS = { free: 'Свободен', auction: 'Аукцион', sale: 'Продаётся', taken: 'Занят' } as const;
+/** Что с домом сейчас — по этому и цвет карточки. Торги и продажа важнее того, кому дом принадлежит */
+export const statusOf = (h: House): Exclude<Status, 'all'> => (h.auction ? 'auction' : h.free ? 'free' : h.sale > 0 ? 'sale' : h.family ? 'family' : 'taken');
+const STATUS = { free: ['Свободен', 'Свободна'], taken: ['Занят', 'Занята'], family: ['Семейный', 'Семейная'], auction: ['Аукцион', 'Аукцион'], sale: ['Продаётся', 'Продаётся'] } as const;
 /** Квартира — «свободна», дом — «свободен» */
-export const statusName = (h: House) => { const s = statusOf(h); return h.floor && (s === 'free' || s === 'taken') ? (s === 'free' ? 'Свободна' : 'Занята') : STATUS[s]; };
+export const statusName = (h: House) => STATUS[statusOf(h)][h.floor ? 1 : 0];
 export const money = (n: number) => '$' + n.toLocaleString('ru-RU').replace(/\s/g, ' ');
 
 export function pick(all: House[], f: Filter): House[] {
