@@ -26,6 +26,9 @@
   /** Точка дома: издалека мелкая, вблизи крупная */
   const radius = $derived(scale ? Math.max(1.9, Math.min(6.5, 6.5 + Math.log2(scale / 0.3) * 1.15)) : 2);
   const bigR = (n: number) => (radius < 3.4 ? radius + 1.8 : n < 100 ? 12 : 14.5);
+  const selR = $derived(Math.max(7, radius + 1.5));
+  /** Радиус того, от чего идут волны: точка, выбранный дом или кольцо здания */
+  const waveR = (n: number) => (n === 0 ? selR : n === 1 ? radius : bigR(n) + 1.5);
   /** Выбранный дом: из каталога или щелчком на карте */
   let sel = $state.raw<House | null>(null);
   $effect(() => { sel = focus; });
@@ -88,7 +91,7 @@
       }
       if (r > 8) { t.fillStyle = '#fff'; t.font = `700 ${n < 100 ? 11.5 : 11}px Geologica, sans-serif`; t.fillText(String(n), px, py + 0.5); }
     }
-    if (sel) { const p = world(sel); dot(t, sx(p.x), sy(p.y), COLOR[statusOf(sel)], Math.max(6, R + 1.5)); t.beginPath(); t.arc(sx(p.x), sy(p.y), Math.max(6, R + 1.5) + 1.5, 0, 7); t.strokeStyle = '#ffc300'; t.lineWidth = 2; t.stroke(); }
+    if (sel) { const p = world(sel); t.beginPath(); t.arc(sx(p.x), sy(p.y), selR, 0, 7); t.fillStyle = COLOR[statusOf(sel)]; t.fill(); }
   }
   function dot(t: CanvasRenderingContext2D, x: number, y: number, color: string, r: number) {
     t.beginPath(); t.arc(x, y, r + (r < 3 ? 0.9 : 2), 0, 7); t.fillStyle = '#121213'; t.fill();
@@ -181,7 +184,7 @@
 <div class="hm" bind:this={el} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label="Карта: {list.length} домов и квартир" tabindex="0" onkeydown={key}>
   <canvas class="base" bind:this={base}></canvas>
   <canvas class="top" class:over bind:this={top} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => (drag = null)} onpointerleave={() => { hot = null; over = false; onleave(); }}></canvas>
-  {#each pulse as p, i (`${p.x}:${p.y}`)}<span class="pls" style="transform:translate({sx(p.x)}px, {sy(p.y)}px); --d:{(i % 4) * -0.35}s" aria-hidden="true"><i></i><i></i><i></i></span>{/each}
+  {#each pulse as p, i (`${p.x}:${p.y}`)}<span class="pls" style="transform:translate({sx(p.x)}px, {sy(p.y)}px); --d:{(i % 4) * -0.35}s; --r:{waveR(p.pins.length)}px; --s:{waveR(p.pins.length) / 52}" aria-hidden="true"><i></i><i></i></span>{/each}
   <div class="ctl">
     <button aria-label="Приблизить" title="Приблизить" onclick={() => zoomAt(w / 2, h / 2, 1.7)}>+</button>
     <button aria-label="Отдалить" title="Отдалить" onclick={() => zoomAt(w / 2, h / 2, 1 / 1.7)}>−</button>
@@ -202,11 +205,12 @@
   .base { filter: brightness(1.02) contrast(1.22); }
   .top { cursor: grab; touch-action: none; } .top:active { cursor: grabbing; } .top.over { cursor: pointer; }
   /* Расходящиеся круги вокруг нужного дома */
-  .pls { position: absolute; left: 0; top: 0; pointer-events: none; }
-  .pls i { position: absolute; left: -44px; top: -44px; width: 88px; height: 88px; border-radius: 50%; border: 3px solid var(--accent); box-sizing: border-box; opacity: 0; transform: scale(0.14); animation: wave 2.4s cubic-bezier(0.2, 0.6, 0.4, 1) infinite; animation-delay: var(--d); }
-  .pls i:nth-child(2) { animation-delay: calc(var(--d) + 0.8s); } .pls i:nth-child(3) { animation-delay: calc(var(--d) + 1.6s); }
-  @keyframes wave { 0% { opacity: 0; transform: scale(0.14); } 10% { opacity: 1; } 60% { opacity: 0.75; } 100% { opacity: 0; transform: scale(1); } }
-  @media (prefers-reduced-motion: reduce) { .pls i { animation: none; opacity: 0.9; transform: scale(0.42); } .pls i + i { display: none; } }
+  /* Сплошные волны из-под точки; вырез в середине, чтобы сама точка всегда была видна */
+  .pls { position: absolute; left: -52px; top: -52px; width: 104px; height: 104px; pointer-events: none; -webkit-mask: radial-gradient(circle, transparent calc(var(--r) - 0.5px), #000 var(--r)); mask: radial-gradient(circle, transparent calc(var(--r) - 0.5px), #000 var(--r)); }
+  .pls i { position: absolute; inset: 0; border-radius: 50%; background: var(--accent); opacity: 0; transform: scale(var(--s, 0.13)); animation: wave 2s infinite; animation-delay: var(--d); }
+  .pls i:nth-child(2) { animation-delay: calc(var(--d) - 1s); }
+  @keyframes wave { 0% { opacity: 0.95; transform: scale(var(--s, 0.13)); animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94); } 72%, 100% { opacity: 0; transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) { .pls i { animation: none; opacity: 0.45; transform: scale(0.5); } .pls i + i { display: none; } }
   .ctl { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: rgba(18, 18, 19, 0.95); border: 1px solid rgba(255, 255, 255, 0.1); }
   .ctl button { width: 38px; height: 38px; display: grid; place-items: center; border: 0; background: none; color: #fff; font: inherit; font-size: 20px; cursor: pointer; } .ctl button:hover { background: rgba(255, 255, 255, 0.08); } .ctl button + button { border-top: 1px solid rgba(255, 255, 255, 0.08); }
   .blk { position: absolute; left: 14px; top: 14px; bottom: 14px; width: 262px; display: flex; flex-direction: column; border-radius: 16px; background: rgba(22, 22, 24, 0.97); border: 1px solid rgba(255, 255, 255, 0.1); }
