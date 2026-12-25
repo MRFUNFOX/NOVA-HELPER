@@ -18,7 +18,7 @@
   import { backend } from '../../backend';
   import { keys } from '../../hotkey';
 
-  type Tab = 'home' | 'rules' | 'laws' | 'earn' | 'ai' | 'wiki' | 'houses' | 'changes' | 'plugins' | 'settings' | 'admin';
+  type Tab = 'home' | 'rules' | 'laws' | 'earn' | 'ai' | 'wiki' | 'changes' | 'plugins' | 'settings' | 'admin';
   const v = $derived(app.view);
   const tab = $derived<Tab>(
     v.kind === 'changes' || v.kind === 'plugins' || v.kind === 'settings' ? v.kind
@@ -26,7 +26,7 @@
       : v.kind === 'doc' || v.kind === 'category' ? (app.section === 'laws' ? 'laws' : 'rules')
       : (v.kind === 'buyers' && app.buyersEnabled) || (v.kind === 'calc' && app.calcEnabled) || v.kind === 'ads' ? 'earn'
       : v.kind === 'ai' && app.aiEnabled ? 'ai'
-      : v.kind === 'wiki' ? 'wiki' : v.kind === 'houses' ? 'houses' : 'home',
+      : v.kind === 'wiki' ? 'wiki' : 'home',
   );
   /** Последний открытый раздел «Заработка» — туда и возвращаемся */
   let lastEarn: 'buyers' | 'calc' | 'ads' = 'buyers';
@@ -36,22 +36,23 @@
     if (kind === 'earn') { app.view = { kind: lastEarn === 'ads' ? 'ads' : app.buyersEnabled && (lastEarn === 'buyers' || !app.calcEnabled) ? 'buyers' : 'calc' }; return; }
     app.view = { kind } as typeof app.view;
   }
-  const tool = $derived(tab === 'rules' || tab === 'laws' || tab === 'earn' || tab === 'ai' || tab === 'wiki' || tab === 'houses');
+  const tool = $derived(tab === 'rules' || tab === 'laws' || tab === 'earn' || tab === 'ai' || tab === 'wiki');
 
   // ── Выпадающее меню «Инструменты» ──
-  type ToolId = 'rules' | 'laws' | 'wiki' | 'houses' | 'buyers' | 'calc' | 'ads' | 'ai';
-  const TOOL_NAME: Record<ToolId, string> = { rules: 'Правила', laws: 'Законы', wiki: 'Вики', houses: 'Недвижимость', buyers: 'Скупщики', calc: 'Учёт', ads: 'Объявления', ai: 'ИИ-помощник' };
-  const curTool = $derived<ToolId>(tab === 'earn' ? (v.kind === 'calc' ? 'calc' : v.kind === 'ads' ? 'ads' : 'buyers') : tab === 'laws' ? 'laws' : tab === 'ai' ? 'ai' : tab === 'wiki' ? 'wiki' : tab === 'houses' ? 'houses' : 'rules');
+  type ToolId = 'rules' | 'laws' | 'wiki' | 'buyers' | 'calc' | 'ads' | 'ai';
+  const TOOL_NAME: Record<ToolId, string> = { rules: 'Правила', laws: 'Законы', wiki: 'Вики', buyers: 'Скупщики', calc: 'Учёт', ads: 'Объявления', ai: 'ИИ-помощник' };
+  const curTool = $derived<ToolId>(tab === 'earn' ? (v.kind === 'calc' ? 'calc' : v.kind === 'ads' ? 'ads' : 'buyers') : tab === 'laws' ? 'laws' : tab === 'ai' ? 'ai' : tab === 'wiki' ? 'wiki' : 'rules');
   const tools = $derived([
     ...(app.ready ? [{ id: 'rules' as ToolId, name: 'Правила', text: 'Правила проекта с поиском', icon: 'scroll' as const }] : []),
     ...(app.ready && app.hasLaws ? [{ id: 'laws' as ToolId, name: 'Законы', text: 'Кодексы и законы сервера', icon: 'scale' as const }] : []),
     { id: 'wiki' as ToolId, name: 'Вики', text: 'Гайды: работы, бизнес, транспорт', icon: 'book' as const },
-    { id: 'houses' as ToolId, name: 'Недвижимость', text: 'Дома и квартиры с фото', icon: 'house' as const },
     ...(app.buyersEnabled ? [{ id: 'buyers' as ToolId, name: 'Скупщики', text: 'Цены, цели и сигнал', icon: 'chartline' as const }] : []),
     ...(app.calcEnabled ? [{ id: 'calc' as ToolId, name: 'Учёт', text: 'Деньги и склад', icon: 'calc' as const }] : []),
     { id: 'ads' as ToolId, name: 'Объявления', text: 'Баннер для Discord', icon: 'megaphone' as const },
     ...(app.aiEnabled ? [{ id: 'ai' as ToolId, name: 'ИИ-помощник', text: 'Вопрос своими словами', icon: 'spark' as const }] : []),
   ]);
+  /** Новое в «Вики» — раздел «Недвижимость» */
+  const fresh = (id: ToolId) => isNew(id) || (id === 'wiki' && isNew('houses'));
   let ddOpen = $state(false);
   let ddBox: HTMLElement | undefined = $state();
   function pick(id: ToolId) {
@@ -97,14 +98,14 @@
       <!-- Всё из меню в игре — одним выпадающим списком (предложение владельца 10.12.2026) -->
       <div class="dd" bind:this={ddBox}>
         <button class="ddb" class:on={tool} aria-haspopup="menu" aria-expanded={ddOpen} onclick={() => (ddOpen = !ddOpen)}>
-          {tool ? TOOL_NAME[curTool] : 'Инструменты'}{#if !tool && tools.some((t) => isNew(t.id))}<i class="newdot" title="Есть новое"></i>{/if}<svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class:up={ddOpen}><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
+          {tool ? TOOL_NAME[curTool] : 'Инструменты'}{#if !tool && tools.some((t) => fresh(t.id))}<i class="newdot" title="Есть новое"></i>{/if}<svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class:up={ddOpen}><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
         </button>
         {#if ddOpen}
           <div class="ddm" role="menu">
             {#each tools as t (t.id)}
               <button role="menuitem" class:on={curTool === t.id && tool} onclick={() => pick(t.id)}>
                 <span class="c-tile sm"><Icon name={t.icon} size={16} /></span>
-                <span><b>{t.name}{#if isNew(t.id)}<i class="new">NEW</i>{/if}</b><small>{t.text}</small></span>
+                <span><b>{t.name}{#if fresh(t.id)}<i class="new">NEW</i>{/if}</b><small>{t.text}</small></span>
               </button>
             {/each}
           </div>
@@ -139,7 +140,7 @@
     </div>
     <div class="content" class:fill={tool}>
       {#if tab === 'home'}<Home />
-      {:else if tab === 'rules' || tab === 'laws' || tab === 'earn' || tab === 'ai' || tab === 'wiki' || tab === 'houses'}<Tools kind={tab} />
+      {:else if tab === 'rules' || tab === 'laws' || tab === 'earn' || tab === 'ai' || tab === 'wiki'}<Tools kind={tab} />
       {:else if tab === 'changes'}<Updates />
       {:else if tab === 'plugins'}<Plugins />
       {:else if tab === 'settings'}<CenterSettings />

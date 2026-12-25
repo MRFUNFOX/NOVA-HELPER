@@ -18,8 +18,6 @@ export type View =
   | { kind: 'calc' }
   /** Объявления: баннер для Discord (макет 19.12.2026) */
   | { kind: 'ads' }
-  /** Недвижимость: каталог домов и квартир (25.12.2026) */
-  | { kind: 'houses' }
   | { kind: 'settings' }
   /** Центр (основное окно с 0.9.14): вкладка «Плагины» */
   | { kind: 'plugins' }
@@ -364,7 +362,7 @@ class AppState {
     if (import.meta.env.DEV) {
       const p = new URLSearchParams(location.search);
       if (p.get('q')) this.query = p.get('q')!;
-      if (p.get('view') === 'changes' || p.get('view') === 'settings' || p.get('view') === 'buyers' || p.get('view') === 'admin' || p.get('view') === 'calc' || p.get('view') === 'wiki' || p.get('view') === 'ads' || p.get('view') === 'houses') this.view = { kind: p.get('view') as 'changes' };
+      if (p.get('view') === 'changes' || p.get('view') === 'settings' || p.get('view') === 'buyers' || p.get('view') === 'admin' || p.get('view') === 'calc' || p.get('view') === 'wiki' || p.get('view') === 'ads') this.view = { kind: p.get('view') as 'changes' };
       if (p.get('doc')) { const d = this.db.docs.find((x) => x.title.includes(p.get('doc')!)); if (d) this.open(d.id, this.index.entries.find((e) => e.doc.id === d.id && e.node.number === p.get('focus'))?.node.id); }
       if (p.get('wiki')) this.view = { kind: 'wiki', article: p.get('wiki')! };
       if (p.has('laws')) this.setSection('laws');
