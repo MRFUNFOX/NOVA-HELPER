@@ -38,6 +38,7 @@
     else if (h.sale) { r.push(['Просят', money(h.sale)]); if (h.saleDays) r.push(['Объявление', `ещё ${days(h.saleDays)}`]); }
     if (h.family && !h.free) r.push(['Семья', h.family], ['Владелец', player(h)]);
     if (h.floor) r.push(['Этаж', String(h.floor)]);
+    else r.push(['Участок', h.garden ? 'Есть' : 'Нет']);
     return r;
   }
   const at = (h: House) => { const m = mapPoint(h); return `background-image:url(${MAP}); background-position:calc(var(--w) / 2 - ${m.x}px) calc(var(--h) / 2 - ${m.y}px)`; };
@@ -77,9 +78,9 @@
         <article tabindex="0" aria-label="{h.floor ? 'Квартира' : 'Дом'} #{h.id}" onpointerenter={() => (cur = h.id)} onpointerleave={() => (cur = null)} onfocus={() => (cur = h.id)} onblur={() => (cur = null)}>
           <img src={h.image} alt="" loading="lazy" decoding="async" />
           {#if cur === h.id}<div class="map" style={at(h)}><i></i></div>{/if}
-          <div class="up"><span class={s}>{statusName(h)}</span>{#if h.garden && cur !== h.id}<span class="gd">Участок</span>{/if}</div>
+          <div class="up"><span class={s}>{statusName(h)}</span></div>
           <div class="cap">
-            <div class="c1"><b>#{h.id}</b><b>{money(h.state)}</b></div>
+            <div class="c1"><b>#{h.id}</b><b><small>Гос.</small> {money(h.state)}</b></div>
             {#if cur === h.id && more(h).length}<dl>{#each more(h) as [k, t] (k)}<dt>{k}</dt><dd>{t}</dd>{/each}</dl>
             {:else}<div class="c2"><span class="own" class:fam={h.family && !h.free} title={owner(h)}>{#if h.family && !h.free}<Icon name="users" size={15} />{/if}<span>{owner(h)}</span></span>{@render stars(h.cls)}</div>{/if}
           </div>
@@ -128,10 +129,10 @@
   .tiles img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .tiles .map { position: absolute; inset: 0; border-radius: 0; animation: in 0.14s ease-out; }
   .cap { position: absolute; inset: auto 0 0; padding: 52px 13px 12px; background: linear-gradient(transparent, rgba(8, 8, 9, 0.62) 38%, rgba(8, 8, 9, 0.92) 74%); }
   .dot { display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
-  .c1, .c2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .c1 b { font-size: 16px; font-weight: 700; line-height: 1.25; white-space: nowrap; } .c2 { margin-top: 3px; font-size: 13px; color: rgba(255, 255, 255, 0.86); }
+  .c1, .c2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .c1 { gap: 4px; } .c1 small { font-size: 11.5px; font-weight: 500; color: rgba(255, 255, 255, 0.78); } .c1 b { font-size: 15px; font-weight: 700; line-height: 1.25; white-space: nowrap; } .c2 { margin-top: 3px; font-size: 13px; color: rgba(255, 255, 255, 0.86); }
   .own { display: flex; align-items: center; gap: 6px; min-width: 0; } .own span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fam { font-weight: 600; color: #fff; }
   .cap dl { margin-top: 5px; } .cap dt { color: rgba(255, 255, 255, 0.78); }
-  .up { position: absolute; inset: 9px 9px auto; display: flex; gap: 5px; } .up span { padding: 6px 9px; border-radius: 99px; background: rgba(12, 12, 13, 0.88); font-size: 11.5px; font-weight: 600; line-height: 1; } .up .gd { margin-left: auto; color: rgba(255, 255, 255, 0.86); }
+  .up { position: absolute; inset: 9px 9px auto; display: flex; gap: 5px; } .up span { padding: 6px 9px; border-radius: 99px; background: rgba(12, 12, 13, 0.88); font-size: 11.5px; font-weight: 600; line-height: 1; }
   .none { padding: 70px 0; text-align: center; } .none b { font-size: 16px; } .none p { margin: 6px 0 16px; color: var(--text-dim); }
   @media (prefers-reduced-motion: reduce) { .tiles .map { animation: none; } }
 </style>
