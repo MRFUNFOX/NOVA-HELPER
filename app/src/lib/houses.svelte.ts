@@ -6,6 +6,8 @@ import { backend } from './backend';
 export const EVERY = 30 * 60e3;
 export interface House {
   id: number; image: string; cls: number; owner: string; free: boolean; family: string; garden: boolean; floor: number;
+  /** На сколько дней оплачен (сверено владельцем в игре, 25.12.2026); undefined — в списке нет такого поля */
+  days?: number;
   x: number; y: number; state: number; sale: number; saleDays: number; auction: boolean; bid: number; bidder: string;
 }
 export type Kind = 'all' | 'house' | 'flat';
@@ -21,7 +23,7 @@ export function decode(raw: RawHouses): House[] {
   return (c.id ?? []).map((id, i) => ({
     id: Number(id), image: c.image?.[i] ? raw.image_base + str('image', i) : '', cls: num('house_class', i) + 1,
     owner: str('owner', i), free: !!num('is_available', i), family: str('family', i), garden: !!num('is_garden', i), floor: num('apartment_floor', i),
-    x: num('x', i), y: num('y', i), state: num('state_price', i), sale: num('sale_price', i), saleDays: num('sale_days', i),
+    days: c.days ? num('days', i) : undefined, x: num('x', i), y: num('y', i), state: num('state_price', i), sale: num('sale_price', i), saleDays: num('sale_days', i),
     auction: !!num('on_auction', i), bid: num('auction_price', i), bidder: str('auction_bidder', i),
   }));
 }

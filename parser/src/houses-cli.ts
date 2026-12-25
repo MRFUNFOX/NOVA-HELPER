@@ -11,7 +11,7 @@ import { join } from 'node:path';
 const API = 'https://wiki.nova-rp.com/api/proxy';
 const UA = 'NovaHelperWiki/1.0 (+https://github.com/MRFUNFOX/NOVA-HELPER)';
 /** Только то, что показывает программа */
-const NEED = ['id', 'x', 'y', 'owner', 'state_price', 'is_available', 'family', 'house_class', 'sale_price', 'sale_days', 'apartment_floor', 'is_garden', 'on_auction', 'auction_price', 'auction_bidder', 'image'] as const;
+const NEED = ['id', 'x', 'y', 'owner', 'state_price', 'is_available', 'family', 'house_class', 'sale_price', 'sale_days', 'apartment_floor', 'is_garden', 'on_auction', 'auction_price', 'auction_bidder', 'image', 'days'] as const;
 const MIN = 1000;
 
 export interface Server { id: number; name: string }
