@@ -1,5 +1,5 @@
 // Недвижимость NOVA: дома и квартиры с карты wiki.nova-rp.com (разрешение проекта, 25.12.2026).
-// Поиск — только по номеру: искать «все дома игрока» намеренно нельзя.
+// Поиск — по номеру, нику владельца и названию семьи (решение владельца; на карте вики такой поиск тоже есть).
 import { backend } from './backend';
 
 /** Как часто список обновляется у сборщика и в программе */
@@ -34,13 +34,35 @@ const STATUS = { free: ['Свободен', 'Свободна'], taken: ['Зан
 export const statusName = (h: House) => STATUS[statusOf(h)][h.floor ? 1 : 0];
 export const money = (n: number) => '$' + n.toLocaleString('ru-RU').replace(/\s/g, ' ');
 
+const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е').replace(/[_\s]+/g, ' ').trim();
+/** Насколько дом подходит к запросу: 0 — нет, 3 — точное имя, 2 — имя начинается так, 1 — все слова встретились */
+function byName(h: House, q: string): number {
+  if (h.free) return 0;
+  let best = 0;
+  for (const n of [norm(h.owner), norm(h.family)]) {
+    if (!n) continue;
+    if (n === q) return 3;
+    if (n.startsWith(q)) best = 2;
+    else if (!best && q.split(' ').every((w) => n.includes(w))) best = 1;
+  }
+  return best;
+}
+/** «семья Stone» и «Stone» — один и тот же запрос */
+const nameQuery = (s: string) => norm(s).replace(/^семь[яи] (?=.)/, '');
+
 export function pick(all: House[], f: Filter): House[] {
-  const q = f.q.replace(/\D/g, '');
+  const text = nameQuery(f.q);
+  const number = /^[#№\s\d]*$/.test(text);
+  const q = number ? text.replace(/\D/g, '') : '';
+  // Одна буква подошла бы почти всем — ждём вторую
+  const rank = new Map<number, number>();
+  if (!number && text.length > 1) for (const h of all) { const r = byName(h, text); if (r) rank.set(h.id, r); }
+  const named = !number && text.length > 1;
   const out = all.filter((h) =>
-    (!q || String(h.id).startsWith(q)) && (f.kind === 'all' || (f.kind === 'flat') === h.floor > 0)
+    (!q || String(h.id).startsWith(q)) && (!named || rank.has(h.id)) && (f.kind === 'all' || (f.kind === 'flat') === h.floor > 0)
     && (f.status === 'all' || statusOf(h) === f.status) && (!f.cls || h.cls === f.cls) && (!f.garden || h.garden));
   // Точный номер — первым: «79» выше, чем «790»
-  return out.sort((a, b) => (f.sort === 'cheap' ? a.state - b.state : f.sort === 'rich' ? b.state - a.state : 0) || (q ? String(a.id).length - String(b.id).length : 0) || a.id - b.id);
+  return out.sort((a, b) => (named ? rank.get(b.id)! - rank.get(a.id)! : 0) || (f.sort === 'cheap' ? a.state - b.state : f.sort === 'rich' ? b.state - a.state : 0) || (q ? String(a.id).length - String(b.id).length : 0) || a.id - b.id);
 }
 
 /** Сервер по умолчанию — Horizon: по нему в программе законы и ИИ */

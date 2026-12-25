@@ -6,7 +6,8 @@
   import { LAND, OVERVIEW, WORLD, groups, sameSpot, tileUrl, tilesFor, world, type Group, type Pin } from '../housemap';
   import island from '../../assets/island.webp';
 
-  let { list, focus = null, onhover, onleave }: { list: House[]; focus?: House | null; onhover: (h: House, rect: DOMRect) => void; onleave: () => void } = $props();
+  /** query — строка поиска: сменилась, значит показать найденное */
+  let { list, focus = null, query = '', onhover, onleave }: { list: House[]; focus?: House | null; query?: string; onhover: (h: House, rect: DOMRect) => void; onleave: () => void } = $props();
   const COLOR = { free: '#ffffff', taken: '#ff6b6b', family: '#b48cff', auction: '#ffc300', sale: '#4fd68a' } as const;
   const ORDER = ['auction', 'sale', 'free', 'family', 'taken'] as const;
 
@@ -114,6 +115,19 @@
   // Первый показ: весь остров или выбранный в каталоге дом
   $effect(() => { if (fit && !untrack(() => scale)) { scale = fit; } });
   $effect(() => { const f = focus; if (f && fit) untrack(() => { if (!scale) scale = fit; const p = world(f); fly(p.x, p.y, 0.32); }); });
+
+  // Искали — показать все найденные дома разом
+  let asked = untrack(() => query);
+  $effect(() => {
+    if (query === asked) return;
+    asked = query;
+    untrack(() => { if (query && pins.length && pins.length < 400) near(pins, 0.32); else if (!query) home(); });
+  });
+  /** Подъехать так, чтобы все точки были видны */
+  function near(p: Pin[], most: number) {
+    const xs = p.map((q) => q.x), ys = p.map((q) => q.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    fly((x0 + x1) / 2, (y0 + y1) / 2, Math.min(most, (w * 0.75) / Math.max(20, x1 - x0), (h * 0.75) / Math.max(20, y1 - y0)));
+  }
 
   let drag: { x: number; y: number; cx: number; cy: number; moved: boolean } | null = null;
   let over = $state(false);

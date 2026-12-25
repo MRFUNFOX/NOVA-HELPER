@@ -79,14 +79,14 @@
   {#if houses.status === 'error' && !houses.list.length}
     <div class="none"><b>Список не загрузился</b><p>Проверьте интернет и попробуйте снова.</p><button class="btn" onclick={() => houses.start(true)}>Загрузить снова</button></div>
   {:else if houses.list.length}
-    <div class="none"><b>Ничего не нашлось</b><p>Измените номер или уберите фильтры.</p><button class="btn" onclick={reset}>Сбросить фильтры</button></div>
+    <div class="none"><b>Ничего не нашлось</b><p>Проверьте номер, ник или семью. Возможно, мешают фильтры.</p><button class="btn" onclick={reset}>Сбросить фильтры</button></div>
   {:else}<div class="none"><p>Загружаем список…</p></div>{/if}
 {/snippet}
 
 <div class="hs" bind:this={root}>
   <div class="head"><h1>Недвижимость</h1><span class="vw" role="group" aria-label="Вид"><button class:on={view === 'list'} aria-pressed={view === 'list'} onclick={() => { leave(); view = 'list'; focus = null; }}>Каталог</button><button class:on={view === 'map'} aria-pressed={view === 'map'} onclick={() => { leave(); view = 'map'; }}>Карта</button></span><select aria-label="Сервер" class="srv" value={houses.server} onchange={(e) => houses.setServer(Number(e.currentTarget.value))}>{#each houses.servers as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select><span>{found.length < houses.list.length ? `${found.length.toLocaleString('ru-RU')} из ` : ''}{houses.list.length.toLocaleString('ru-RU')}</span>{#if time}<span class="upd">Обновлено {time}</span>{/if}</div>
   <div class="bar">
-    <label class="find"><Icon name="search" size={16} /><input type="search" inputmode="numeric" placeholder="Номер" aria-label="Номер дома" bind:value={f.q} /></label>
+    <label class="find"><Icon name="search" size={16} /><input type="search" placeholder="Номер, ник или семья" aria-label="Номер дома, ник владельца или семья" bind:value={f.q} /></label>
     <select aria-label="Тип" class:set={f.kind !== 'all'} bind:value={f.kind}><option value="all">Дома и квартиры</option><option value="house">Дома</option><option value="flat">Квартиры</option></select>
     <select aria-label="Класс" class:set={f.cls > 0} bind:value={f.cls}><option value={0}>Любой класс</option>{#each [1, 2, 3, 4] as n (n)}<option value={n}>Класс {n}</option>{/each}</select>
     <label class="chk"><input type="checkbox" bind:checked={f.garden} />С участком</label>
@@ -99,7 +99,7 @@
   </div>
 
   {#if view === 'map' && houses.list.length}
-    <HousesMap list={found} {focus} onhover={(h, a) => open(h, () => a, true)} onleave={leave} />
+    <HousesMap list={found} {focus} query={f.q.trim()} onhover={(h, a) => open(h, () => a, true)} onleave={leave} />
   {:else}
   <div class="scroll" bind:this={box} onscroll={scroll}>
     <div class="tiles">
@@ -143,13 +143,14 @@
   .head { display: flex; align-items: center; gap: 12px; margin: 0 4px 12px; } .head h1 { margin: 0; font-size: 26px; font-weight: 700; line-height: 1.1; } .head span { font-size: 12.5px; color: var(--w-mf); } .head .upd { margin-left: auto; }
   .bar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
   .find, select, .chk { height: 38px; display: flex; align-items: center; border-radius: 99px; background: var(--surface); border: 1px solid var(--border); color: var(--text-dim); font: inherit; font-size: 13px; font-weight: 500; }
-  .find { width: 190px; gap: 9px; padding: 0 12px; color: var(--text-muted); }
+  .find { flex: 0 1 236px; min-width: 150px; gap: 9px; padding: 0 12px; color: var(--text-muted); }
   .find:focus-within, select:focus-visible { border-color: var(--accent); outline: 0; }
   .find input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 14px; }
   select { padding: 0 32px 0 13px; cursor: pointer; appearance: none; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' fill='none' stroke='%2388878e' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 3.5 3 3 3-3'/%3E%3C/svg%3E") no-repeat right 13px center; }
   select option { background: #1c1c1f; color: #f2f1ee; }
   select:hover, select.set { color: var(--text); } select.set { border-color: rgba(255, 195, 0, 0.55); }
   .sort { margin-left: auto; } .vw { display: flex; gap: 2px; padding: 3px; border-radius: 99px; background: var(--surface); border: 1px solid var(--border); } .vw button { height: 26px; padding: 0 13px; border: 0; border-radius: 99px; background: none; color: var(--text-dim); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; } .vw button.on { background: var(--accent); color: var(--on-accent); } .srv { height: 30px; padding: 0 28px 0 12px; background-position: right 11px center; color: var(--text); font-weight: 600; }
+  .bar select, .chk { flex: none; white-space: nowrap; }
   .chk { gap: 9px; padding: 0 14px 0 12px; cursor: pointer; }
   .chk input { appearance: none; width: 16px; height: 16px; margin: 0; border-radius: 5px; border: 1.5px solid var(--text-muted); display: grid; place-items: center; cursor: pointer; }
   .chk input:checked { border-color: var(--accent); background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%231a1400' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 6.2 2.4 2.4 4.6-5'/%3E%3C/svg%3E") center / 12px no-repeat; }
