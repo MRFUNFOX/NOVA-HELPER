@@ -92,7 +92,7 @@
 </div>
 
 <style>
-  .hs { --free: #4fd68a; --auc: #ffc300; --sal: #82bfff; flex: 1; min-height: 0; height: 100%; display: flex; flex-direction: column; padding: 0 16px; font-variant-numeric: tabular-nums; }
+  .hs { --free: #ffffff; --auc: #ffc300; --sal: #4fd68a; flex: 1; min-height: 0; height: 100%; display: flex; flex-direction: column; padding: 0 16px; font-variant-numeric: tabular-nums; }
   .hs { --surface: var(--w-card); --surface-2: #1c1c1c; --text-muted: var(--w-mf); --text-dim: rgba(255, 255, 255, 0.78); }
   .head { display: flex; align-items: baseline; gap: 12px; margin: 0 4px 12px; } .head h1 { margin: 0; font-size: 26px; font-weight: 700; line-height: 1.1; } .head span { font-size: 12.5px; color: var(--w-mf); } .head .upd { margin-left: auto; }
   .bar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
