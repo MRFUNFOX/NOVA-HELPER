@@ -2,7 +2,7 @@
   export type IconName =
     | 'search' | 'close' | 'minus' | 'square' | 'squares' | 'settings' | 'spark' | 'menu' | 'book' | 'history'
     | 'refresh' | 'external' | 'copy' | 'check' | 'chevron' | 'alert' | 'keyboard' | 'download' | 'window' | 'shield'
-    | 'gavel' | 'info' | 'users' | 'building' | 'calendar' | 'mask' | 'chat' | 'collapse' | 'list' | 'ban' | 'layers' | 'exception' | 'pin' | 'lock' | 'unlock' | 'contrast' | 'scale' | 'scroll' | 'chartline' | 'calc' | 'coin' | 'compass' | 'map' | 'idcard' | 'question' | 'route' | 'mic' | 'speaker' | 'thumbup' | 'thumbdown' | 'idcheck' | 'megaphone';
+    | 'gavel' | 'info' | 'users' | 'building' | 'house' | 'calendar' | 'mask' | 'chat' | 'collapse' | 'list' | 'ban' | 'layers' | 'exception' | 'pin' | 'lock' | 'unlock' | 'contrast' | 'scale' | 'scroll' | 'chartline' | 'calc' | 'coin' | 'compass' | 'map' | 'idcard' | 'question' | 'route' | 'mic' | 'speaker' | 'thumbup' | 'thumbdown' | 'idcheck' | 'megaphone';
 </script>
 
 <script lang="ts">
@@ -55,6 +55,7 @@
   {:else if name === 'info'}<circle cx="10" cy="10" r="7" /><path d="M10 9v4.5M10 6.4v.1" />
   {:else if name === 'exception'}<circle cx="10" cy="10" r="7" /><path d="m7 10.3 2 2 4-4.3" />
   {:else if name === 'users'}<circle cx="7.5" cy="7" r="2.6" /><path d="M2.8 16c.5-2.5 2.4-4 4.7-4s4.2 1.5 4.7 4" /><path d="M12.8 4.6a2.6 2.6 0 0 1 0 4.8" /><path d="M14.4 12.2c1.5.5 2.5 1.8 2.8 3.8" />
+  {:else if name === 'house'}<path d="M3 9.5 10 3.5l7 6" /><path d="M5 8.2v8.3h10V8.2" /><path d="M8.3 16.5v-4.3h3.4v4.3" />
   {:else if name === 'building'}<path d="M3 7.5 10 3.5l7 4" /><path d="M4.5 8v6.5M8 8v6.5M12 8v6.5M15.5 8v6.5" /><path d="M2.8 16.5h14.4" />
   {:else if name === 'calendar'}<rect x="3" y="4.5" width="14" height="12" rx="2" /><path d="M3 8.5h14M7 3v3M13 3v3" /><path d="M7 12h2" />
   {:else if name === 'mask'}<path d="M2.8 7.2c2.3-.9 4.7-.9 7.2.4 2.5-1.3 4.9-1.3 7.2-.4-.2 3.9-1.9 6.3-4.2 6.3-1.3 0-2.2-.8-3-2-.8 1.2-1.7 2-3 2-2.3 0-4-2.4-4.2-6.3Z" /><path d="M6 9.6h1.6M12.4 9.6H14" />

@@ -9,6 +9,7 @@
   import GamePins from './lib/components/game/GamePins.svelte';
   import BuyersView from './lib/components/BuyersView.svelte';
   import CalcView from './lib/components/CalcView.svelte';
+  import HousesView from './lib/components/HousesView.svelte';
   import AdsView from './lib/components/AdsView.svelte';
   import CalcQuick from './lib/components/game/CalcQuick.svelte';
   import { CALC_W, PIN_W } from './lib/pins';
@@ -101,7 +102,7 @@
   function items1(): Item[] {
     const out: Item[] = [{ id: 'rules', label: 'Правила', icon: 'scroll' }];
     if (app.hasLaws) out.push({ id: 'laws', label: 'Законы', icon: 'scale' });
-    out.push({ id: 'wiki', label: 'Вики', icon: 'book' });
+    out.push({ id: 'wiki', label: 'Вики', icon: 'book' }, { id: 'houses', label: 'Недвижимость', icon: 'house' });
     // «Заработок»: скупщики и калькулятор под одной кнопкой (пока калькулятор — только в режиме разработчика)
     {
       const kids: Kid[] = [];
@@ -250,6 +251,9 @@
     {#if isOpen('ads')}
       <GameWindow id="ads" title="Объявления" icon="megaphone"><AdsView /></GameWindow>
     {/if}
+    {#if isOpen('houses')}
+      <GameWindow id="houses" title="Недвижимость" icon="house"><HousesView /></GameWindow>
+    {/if}
     {#if isOpen('ai')}
       <GameWindow id="ai" title="ИИ-помощник" icon="spark">
         {#snippet tools()}
@@ -328,6 +332,7 @@
         <button class="nb" class:icon class:on={isOpen(it.id)} class:ai={it.id === 'ai'} aria-label={it.label} aria-pressed={isOpen(it.id)} onclick={() => gm.toggle(it.id)}>
           <Icon name={it.icon} size={18} />
           {#if !icon}<span>{it.label}</span>{/if}
+          {#if isNew(it.id)}<span class="newdot" title="Новый раздел"></span>{/if}
           {#if it.badge}<span class="badge" class:yellow={it.yellow}>{it.badge}</span>{/if}
           {#if icon}<span class="tip">{it.label}</span>{/if}
         </button>

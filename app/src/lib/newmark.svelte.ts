@@ -2,7 +2,7 @@
 // Чтобы пометить новое — добавьте сюда id раздела и дату выпуска.
 const KEY = 'nova.newSeen';
 const DAYS = 14;
-export const NEW_SINCE: Record<string, string> = { calc: '2026-12-17', ads: '2026-12-19' };
+export const NEW_SINCE: Record<string, string> = { calc: '2026-12-17', ads: '2026-12-19', houses: '2026-12-25' };
 
 function load(): Record<string, true> {
   try { const v = JSON.parse(localStorage.getItem(KEY) ?? '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }

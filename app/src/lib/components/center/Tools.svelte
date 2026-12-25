@@ -8,28 +8,30 @@
   import AdsView from '../AdsView.svelte';
   import AiPanel from '../AiPanel.svelte';
   import WikiView from '../WikiView.svelte';
+  import HousesView from '../HousesView.svelte';
   import Icon from '../Icon.svelte';
   import { app } from '../../state.svelte';
   import { ai } from '../../ai.svelte';
 
-  let { kind }: { kind: 'rules' | 'laws' | 'earn' | 'ai' | 'wiki' } = $props();
+  let { kind }: { kind: 'rules' | 'laws' | 'earn' | 'ai' | 'wiki' | 'houses' } = $props();
   let aiView = $state<'chat' | 'history'>('chat');
   // Открытая статья вики живёт в app.view — кнопка «назад» и переходы между вкладками её не теряют
   let wikiId = $state(app.view.kind === 'wiki' ? (app.view.article ?? '') : '');
   $effect(() => { if (kind === 'wiki' && app.view.kind === 'wiki' && (app.view.article ?? '') !== wikiId) app.view = { kind: 'wiki', article: wikiId || undefined }; });
   const earn = $derived(app.view.kind === 'ads' ? 'ads' : app.view.kind === 'calc' && app.calcEnabled ? 'calc' : 'buyers');
 
-  const TITLE = { rules: 'Правила', laws: 'Законы', earn: 'Заработок', ai: 'ИИ-помощник', wiki: 'Вики' } as const;
+  const TITLE = { rules: 'Правила', laws: 'Законы', earn: 'Заработок', ai: 'ИИ-помощник', wiki: 'Вики', houses: 'Недвижимость' } as const;
   const LEAD = {
     rules: 'Правила проекта NOVA с форума — поиск понимает сленг: «дм», «пг», номер пункта.',
     laws: 'Законы штата: «ук 12.1», «арест», «штраф за маску».',
     earn: 'Цены скупщиков с целями и учёт денег и склада.',
     wiki: 'Гайды, предметы, транспорт и каталоги с wiki.nova-rp.com.',
+    houses: 'Дома и квартиры штата: наведите на карточку, чтобы увидеть подробности.',
     ai: 'Спросите своими словами — помощник ответит по правилам и законам с номерами пунктов.',
   } as const;
 </script>
 
-<header class="c-head" class:small={kind === 'wiki'}>
+<header class="c-head" class:small={kind === 'wiki' || kind === 'houses'}>
   <h1 class="c-h1">{kind === 'laws' && app.serverName ? `Законы ${app.serverName}` : TITLE[kind]}</h1>
   <p>{LEAD[kind]}</p>
   {#if kind === 'earn' && (app.buyersEnabled || app.calcEnabled)}
@@ -46,10 +48,11 @@
   {/if}
 </header>
 
-<div class="panel" class:c-card={kind === 'ai'} class:flat={kind === 'wiki' || kind === 'earn'} class:docs={kind === 'rules' || kind === 'laws'} class:wide={kind === 'rules' || kind === 'laws' || kind === 'wiki'}>
+<div class="panel" class:c-card={kind === 'ai'} class:flat={kind === 'wiki' || kind === 'houses' || kind === 'earn'} class:docs={kind === 'rules' || kind === 'laws'} class:wide={kind === 'rules' || kind === 'laws' || kind === 'wiki'}>
   {#if kind === 'rules'}<GameDocs section="project" />
   {:else if kind === 'laws'}<GameDocs section="laws" />
   {:else if kind === 'wiki'}<WikiView bind:id={wikiId} />
+  {:else if kind === 'houses'}<HousesView />
   {:else if kind === 'earn'}
     {#if earn === 'ads'}<AdsView />{:else if earn === 'calc'}<CalcView />{:else}<div class="pad"><BuyersView /></div>{/if}
   {:else}

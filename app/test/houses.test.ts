@@ -1,0 +1,14 @@
+import { describe, expect, it } from 'vitest';
+import { decode, mapPoint, pick, statusOf, type Filter } from '../src/lib/houses.svelte';
+const list = decode({ refreshed_at: '', image_base: 'https://x/', columns: {
+  id: [790, 79, 666, 5], image: ['a.png', 'b.png', null, 'd.png'], house_class: [0, 2, 3, 1], owner: ['A B', null, 'C D', 'E F'], is_available: [0, 1, 0, 0],
+  is_garden: [1, 0, 1, 0], apartment_floor: [0, 0, 12, 0], state_price: [100, 300, 200, 50], on_auction: [0, 0, 0, 1], sale_price: [0, 0, 900, 0], x: [0, 0, 0, 0], y: [0, 0, 0, 0] } });
+const f: Filter = { q: '', kind: 'all', status: 'all', cls: 0, garden: false, sort: 'id' };
+const ids = (p: Partial<Filter>) => pick(list, { ...f, ...p }).map((h) => h.id);
+describe('недвижимость', () => {
+  it('статус и класс', () => { expect(list.map(statusOf)).toEqual(['taken', 'free', 'sale', 'auction']); expect(list[1]!.cls).toBe(3); expect(list[2]!.image).toBe(''); });
+  it('номер: точный — первым, решётка не мешает', () => { expect(ids({ q: '#79' })).toEqual([79, 790]); });
+  it('по имени владельца не ищет', () => { expect(ids({ q: 'A B' })).toEqual(ids({})); });
+  it('фильтры и порядок', () => { expect(ids({ kind: 'flat' })).toEqual([666]); expect(ids({ status: 'free' })).toEqual([79]); expect(ids({ garden: true, sort: 'rich' })).toEqual([666, 790]); });
+  it('точка на карте', () => { const p = mapPoint({ x: -277.8, y: -936.5 }); expect(Math.round(p.x)).toBe(927); expect(Math.round(p.y)).toBe(1404); });
+});
