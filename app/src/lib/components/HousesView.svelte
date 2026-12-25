@@ -77,8 +77,8 @@
         <article tabindex="0" aria-label="{h.floor ? 'Квартира' : 'Дом'} #{h.id}" onpointerenter={() => (cur = h.id)} onpointerleave={() => (cur = null)} onfocus={() => (cur = h.id)} onblur={() => (cur = null)}>
           <img src={h.image} alt="" loading="lazy" decoding="async" />
           {#if cur === h.id}<div class="map" style={at(h)}><i></i></div>{/if}
-          <div class="up">{#if cur === h.id || !(s === 'taken' || s === 'family')}<span class={s}>{statusName(h)}</span>{/if}{#if h.garden && cur !== h.id}<span class="gd">Участок</span>{/if}</div>
-          <div class="cap {s}" style:color="#fff">
+          <div class="up"><span class={s}>{statusName(h)}</span>{#if h.garden && cur !== h.id}<span class="gd">Участок</span>{/if}</div>
+          <div class="cap">
             <div class="c1"><b>#{h.id}</b><b>{money(h.state)}</b></div>
             {#if cur === h.id && more(h).length}<dl>{#each more(h) as [k, t] (k)}<dt>{k}</dt><dd>{t}</dd>{/each}</dl>
             {:else}<div class="c2"><span class="own" class:fam={h.family && !h.free} title={owner(h)}>{#if h.family && !h.free}<Icon name="users" size={15} />{/if}<span>{owner(h)}</span></span>{@render stars(h.cls)}</div>{/if}
@@ -126,9 +126,7 @@
   .tiles article { --w: 226px; --h: 150px; position: relative; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: var(--surface-2); }
   .tiles article:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
   .tiles img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .tiles .map { position: absolute; inset: 0; border-radius: 0; animation: in 0.14s ease-out; }
-  .cap { position: absolute; inset: auto 0 0; padding: 52px 13px 12px; background: linear-gradient(transparent, color-mix(in srgb, var(--t) 72%, transparent) 42%, color-mix(in srgb, var(--t) 95%, transparent) 78%); }
-  /* Цвет карточки = статус дома (решение владельца) */
-  .cap.taken { --t: #5e1016; } .cap.free { --t: #0b4d28; } .cap.family { --t: #43207a; } .cap.auction { --t: #5a4100; } .cap.sale { --t: #11406e; }
+  .cap { position: absolute; inset: auto 0 0; padding: 52px 13px 12px; background: linear-gradient(transparent, rgba(8, 8, 9, 0.62) 38%, rgba(8, 8, 9, 0.92) 74%); }
   .dot { display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
   .c1, .c2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .c1 b { font-size: 16px; font-weight: 700; line-height: 1.25; white-space: nowrap; } .c2 { margin-top: 3px; font-size: 13px; color: rgba(255, 255, 255, 0.86); }
   .own { display: flex; align-items: center; gap: 6px; min-width: 0; } .own span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fam { font-weight: 600; color: #fff; }
