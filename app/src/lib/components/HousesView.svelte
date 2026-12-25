@@ -17,13 +17,31 @@
   const STEP = 60;
   let shown = $state(STEP);
   let box: HTMLElement | undefined = $state();
-  let cur = $state<number | null>(null);
+  // ── При наведении карточка увеличивается: фото, карта и подробности. Окошко лежит поверх сетки и не вылезает за её края ──
+  const W = 312;
+  let root: HTMLElement | undefined = $state();
+  let big = $state<{ h: House; x: number; y: number; top: number } | null>(null);
+  let bigH = $state(0);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  function enter(e: Event, h: House) {
+    const el = e.currentTarget as HTMLElement;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!root || !box || !el.isConnected) return;
+      const a = el.getBoundingClientRect(), b = root.getBoundingClientRect(), c = box.getBoundingClientRect();
+      big = { h, x: Math.max(16, Math.min(a.left - b.left + a.width / 2 - W / 2, b.width - W - 16)), y: a.top - b.top + a.height / 2, top: c.top - b.top };
+    }, big ? 40 : 110);
+  }
+  function leave() { clearTimeout(timer); big = null; }
+  const bigY = $derived(big && root ? Math.max(big.top, Math.min(big.y - bigH / 2, root.clientHeight - bigH - 10)) : 0);
+  $effect(() => () => clearTimeout(timer));
   // Сменили фильтр — к началу списка. Обновились данные — остаёмся, где были
-  $effect(() => { void JSON.stringify(f); shown = STEP; cur = null; if (box) box.scrollTop = 0; });
+  $effect(() => { void JSON.stringify(f); shown = STEP; leave(); if (box) box.scrollTop = 0; });
   const count = $derived.by(() => { const c = { all: houses.list.length, free: 0, taken: 0, family: 0, auction: 0, sale: 0 }; for (const h of houses.list) c[statusOf(h)]++; return c; });
   const time = $derived(houses.updated ? new Date(houses.updated).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '');
   function reset() { f.q = ''; f.kind = 'all'; f.status = 'all'; f.cls = 0; f.garden = false; }
   function scroll(e: Event) {
+    leave();
     const t = e.currentTarget as HTMLElement;
     if (t.scrollTop + t.clientHeight > t.scrollHeight - 700 && shown < found.length) shown += STEP;
   }
@@ -34,7 +52,7 @@
   /** То, чего нет на карточке */
   function more(h: House): [string, string][] {
     const r: [string, string][] = [];
-    if (h.auction) { r.push(['Ставка', h.bid ? money(h.bid) : 'Нет']); if (h.bidder) r.push(['Лидер', h.bidder.replace(/_/g, ' ')]); }
+    if (h.auction) { r.push(['Текущая ставка', h.bid ? money(h.bid) : 'Нет']); if (h.bidder) r.push(['Лидер торгов', h.bidder.replace(/_/g, ' ')]); }
     else if (h.sale) { r.push(['Просят', money(h.sale)]); if (h.saleDays) r.push(['Объявление', `ещё ${days(h.saleDays)}`]); }
     if (h.family && !h.free) r.push(['Семья', h.family], ['Владелец', player(h)]);
     if (h.floor) r.push(['Этаж', String(h.floor)]);
@@ -42,7 +60,6 @@
     if (!h.free && h.days !== undefined) r.push([h.floor ? 'Оплачена на' : 'Оплачен на', `${h.days.toLocaleString('ru-RU')} д.`]);
     return r;
   }
-  const at = (h: House) => { const m = mapPoint(h); return `background-image:url(${MAP}); background-position:calc(var(--w) / 2 - ${m.x}px) calc(var(--h) / 2 - ${m.y}px)`; };
 </script>
 
 {#snippet stars(n: number)}
@@ -56,7 +73,7 @@
   {:else}<div class="none"><p>Загружаем список…</p></div>{/if}
 {/snippet}
 
-<div class="hs">
+<div class="hs" bind:this={root}>
   <div class="head"><h1>Недвижимость</h1><select aria-label="Сервер" class="srv" value={houses.server} onchange={(e) => houses.setServer(Number(e.currentTarget.value))}>{#each houses.servers as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select><span>{found.length < houses.list.length ? `${found.length.toLocaleString('ru-RU')} из ` : ''}{houses.list.length.toLocaleString('ru-RU')}</span>{#if time}<span class="upd">Обновлено {time}</span>{/if}</div>
   <div class="bar">
     <label class="find"><Icon name="search" size={16} /><input type="search" inputmode="numeric" placeholder="Номер" aria-label="Номер дома" bind:value={f.q} /></label>
@@ -76,24 +93,37 @@
       {#each found.slice(0, shown) as h (h.id)}
         {@const s = statusOf(h)}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-        <article tabindex="0" aria-label="{h.floor ? 'Квартира' : 'Дом'} #{h.id}" onpointerenter={() => (cur = h.id)} onpointerleave={() => (cur = null)} onfocus={() => (cur = h.id)} onblur={() => (cur = null)}>
+        <article tabindex="0" aria-label="{h.floor ? 'Квартира' : 'Дом'} #{h.id}" onpointerenter={(e) => enter(e, h)} onpointerleave={leave} onfocus={(e) => enter(e, h)} onblur={leave}>
           <img src={h.image} alt="" loading="lazy" decoding="async" />
-          {#if cur === h.id}<div class="map" style={at(h)}><i></i></div>{/if}
           <div class="up"><span class={s}>{statusName(h)}</span></div>
           <div class="cap">
             <div class="c1"><b>#{h.id}</b><b><small>Гос.</small> {money(h.state)}</b></div>
-            {#if cur === h.id && more(h).length}<dl>{#each more(h) as [k, t] (k)}<dt>{k}</dt><dd>{t}</dd>{/each}</dl>
-            {:else}<div class="c2"><span class="own" class:fam={h.family && !h.free} title={owner(h)}>{#if h.family && !h.free}<Icon name="users" size={15} />{/if}<span>{owner(h)}</span></span>{@render stars(h.cls)}</div>{/if}
+            <div class="c2"><span class="own" class:fam={h.family && !h.free} title={owner(h)}>{#if h.family && !h.free}<Icon name="users" size={15} />{/if}<span>{owner(h)}</span></span>{@render stars(h.cls)}</div>
           </div>
         </article>
       {/each}
     </div>
     {#if !found.length}{@render empty()}{/if}
   </div>
+
+  {#if big}
+    {@const h = big.h}{@const s = statusOf(h)}{@const m = mapPoint(h)}
+    <div class="zoom" style="left:{big.x}px; top:{bigY}px; width:{W}px" bind:clientHeight={bigH} role="tooltip">
+      <div class="pair">
+        <div class="shot"><img src={h.image} alt="" /></div>
+        <div class="map" role="img" aria-label="Место на карте" style="background-image:url({MAP}); background-position:{W / 4 - m.x}px {W / 4 - m.y}px"><i></i></div>
+        <span class="chip {s}">{statusName(h)}</span>
+      </div>
+      <div class="txt">
+        <div class="c1"><b>{h.floor ? 'Квартира' : 'Дом'} #{h.id}</b>{@render stars(h.cls)}</div>
+        <dl><dt>Гос. цена</dt><dd>{money(h.state)}</dd>{#if !(h.family && !h.free)}<dt>Владелец</dt><dd>{owner(h)}</dd>{/if}{#each more(h) as [k, t] (k)}<dt>{k}</dt><dd>{t}</dd>{/each}</dl>
+      </div>
+    </div>
+  {/if}
 </div>
 
 <style>
-  .hs { --free: #ffffff; --auc: #ffc300; --sal: #4fd68a; flex: 1; min-height: 0; height: 100%; display: flex; flex-direction: column; padding: 0 16px; font-variant-numeric: tabular-nums; }
+  .hs { position: relative; --free: #ffffff; --auc: #ffc300; --sal: #4fd68a; flex: 1; min-height: 0; height: 100%; display: flex; flex-direction: column; padding: 0 16px; font-variant-numeric: tabular-nums; }
   .hs { --surface: var(--w-card); --surface-2: #1c1c1c; --text-muted: var(--w-mf); --text-dim: rgba(255, 255, 255, 0.78); }
   .head { display: flex; align-items: center; gap: 12px; margin: 0 4px 12px; } .head h1 { margin: 0; font-size: 26px; font-weight: 700; line-height: 1.1; } .head span { font-size: 12.5px; color: var(--w-mf); } .head .upd { margin-left: auto; }
   .bar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
@@ -117,23 +147,26 @@
   .stars { display: inline-flex; gap: 1px; flex: none; } .stars path { fill: var(--accent); }
   .taken { color: #ff6b6b; } .family { color: #b48cff; } .free { color: var(--free); } .auction { color: var(--auc); } .sale { color: var(--sal); }
 
-  @keyframes in { from { opacity: 0; } }
+  @keyframes grow { from { opacity: 0; transform: scale(0.72); } }
   dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; margin: 0; font-size: 12.5px; }
   dt { color: var(--text-muted); } dd { margin: 0; text-align: right; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .map { position: relative; overflow: hidden; border-radius: 10px; background-color: #1f1f21; background-size: 2048px; }
+  .zoom { position: absolute; z-index: 30; border-radius: 20px; overflow: hidden; background: #18181a; border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75); pointer-events: none; animation: grow 0.16s cubic-bezier(0.22, 1, 0.36, 1); }
+  .pair { position: relative; display: grid; grid-template-columns: 1fr 1fr; aspect-ratio: 2; } .shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .chip { position: absolute; left: 10px; top: 10px; padding: 6px 10px; border-radius: 99px; background: rgba(12, 12, 13, 0.88); font-size: 12px; font-weight: 600; line-height: 1; }
+  .map { position: relative; overflow: hidden; background-color: #1f1f21; background-size: 2048px; }
   .map::before { content: ''; position: absolute; inset: 0; background: inherit; filter: brightness(1.45); }
-  .map i { position: absolute; left: calc(var(--w) / 2); top: calc(var(--h) / 2); width: 12px; height: 12px; margin: -6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px #141416; }
+  .map i { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px #141416; }
+  .txt { padding: 14px 16px 16px; } .zoom .c1 b { font-size: 18px; } .zoom dl { margin-top: 10px; gap: 7px 14px; font-size: 13.5px; } .zoom dt { color: rgba(255, 255, 255, 0.62); }
 
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(204px, 1fr)); gap: 10px; }
-  .tiles article { --w: 226px; --h: 100px; position: relative; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: var(--surface-2); }
+  .tiles article { position: relative; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: var(--surface-2); }
   .tiles article:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
-  .tiles img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .tiles .map { position: absolute; inset: 0; border-radius: 0; animation: in 0.14s ease-out; }
+  .tiles img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .cap { position: absolute; inset: auto 0 0; padding: 52px 13px 12px; background: linear-gradient(transparent, rgba(8, 8, 9, 0.62) 38%, rgba(8, 8, 9, 0.92) 74%); }
   .dot { display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
   .c1, .c2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .c1 { gap: 4px; } .c1 small { font-size: 11.5px; font-weight: 500; color: rgba(255, 255, 255, 0.78); } .c1 b { font-size: 15px; font-weight: 700; line-height: 1.25; white-space: nowrap; } .c2 { margin-top: 3px; font-size: 13px; color: rgba(255, 255, 255, 0.86); }
   .own { display: flex; align-items: center; gap: 6px; min-width: 0; } .own span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fam { font-weight: 600; color: #fff; }
-  .cap dl { margin-top: 5px; } .cap dt { color: rgba(255, 255, 255, 0.78); }
   .up { position: absolute; inset: 9px 9px auto; display: flex; gap: 5px; } .up span { padding: 6px 9px; border-radius: 99px; background: rgba(12, 12, 13, 0.88); font-size: 11.5px; font-weight: 600; line-height: 1; }
   .none { padding: 70px 0; text-align: center; } .none b { font-size: 16px; } .none p { margin: 6px 0 16px; color: var(--text-dim); }
-  @media (prefers-reduced-motion: reduce) { .tiles .map { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .zoom { animation: none; } }
 </style>
