@@ -19,6 +19,14 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.61',
+    date: '2026-12-26',
+    test: true,
+    items: [
+      'Управление: вход больше не сбрасывается после открытия меню в игре',
+    ],
+  },
+  {
     version: '0.9.60',
     date: '2026-12-25',
     test: true,
