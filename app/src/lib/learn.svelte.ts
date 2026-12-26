@@ -96,7 +96,7 @@ class Learn {
   /** Вошёл ли на этом компьютере Dev/Admin — можно спрашивать и до init() (при запуске программы) */
   get staffHere() { return !!this.me || !!store.get('nh-staff-me'); }
   /** Токен входа — для нашего сборщика статистики, который сам проверяет флаги на сервере команды */
-  get bearer() { return this.token; }
+  get bearer() { this.sync(); return this.token; }
   get isDev() { return this.me?.role === 'dev'; }
   /** Есть ли у вошедшего этот доступ. Dev может всё; у старых админов без флагов — набор по умолчанию. */
   can(p: Perm) {
@@ -171,30 +171,48 @@ class Learn {
     return this.me;
   }
 
+  /** Память у окон программы общая: войти или выйти могли в другом окне — берём то, что сохранено */
+  private sync() {
+    const t = store.get('nh-staff-token');
+    if (t === this.token) return;
+    this.token = t;
+    try { this.me = t ? JSON.parse(store.get('nh-staff-me') || 'null') : null; } catch { this.me = null; }
+    if (!t) this.pending = 0;
+  }
+
   /** Вход ещё действует? Если Dev отозвал его — выходим. Без связи ничего не меняем. */
   async checkSession() {
+    this.sync();
+    const t = this.token;
+    if (!t) return;
     try {
-      const r = await api<Me & { learning: boolean }>('me', { token: this.token });
+      const r = await api<Me & { learning: boolean }>('me', { token: t });
+      if (store.get('nh-staff-token') !== t) return this.sync();
       this.me = { id: r.id, role: r.role, name: r.name, perms: r.perms }; this.learning = r.learning;
       store.set('nh-staff-me', JSON.stringify(this.me));
       void this.queue().then((q) => (this.pending = q.length)).catch(() => {});
-    } catch (e) { if (e instanceof LearnError && e.status === 401) this.forget(); }
+    } catch (e) { if (e instanceof LearnError && e.status === 401) this.forget(t); }
   }
 
   async logout() {
+    this.sync();
     try { await api('logout', { method: 'POST', body: {}, token: this.token }); } catch { /* всё равно выходим */ }
     this.forget();
   }
 
-  private forget() {
+  /** denied — какому входу отказал сервер. Если в другом окне уже вошли заново, новый вход не трогаем */
+  private forget(denied?: string | null) {
+    if (denied !== undefined && store.get('nh-staff-token') !== denied) return this.sync();
     this.token = null; this.me = null; this.pending = 0;
     store.set('nh-staff-token', null); store.set('nh-staff-me', null);
   }
 
   /** Запрос от имени команды; если вход закрыли — выходим */
   async staffApi<T>(path: string, body?: unknown): Promise<T> {
-    try { return await api<T>(path, { body, token: this.token }); } catch (e) {
-      if (e instanceof LearnError && e.status === 401) this.forget();
+    this.sync();
+    const t = this.token;
+    try { return await api<T>(path, { body, token: t }); } catch (e) {
+      if (e instanceof LearnError && e.status === 401) this.forget(t);
       throw e;
     }
   }
