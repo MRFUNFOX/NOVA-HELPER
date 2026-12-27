@@ -19,6 +19,13 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.63',
+    date: '2026-12-27',
+    items: [
+      'Скупщики: свежие цены приходят быстрее — сразу после обновления, а не с задержкой до пяти минут',
+    ],
+  },
+  {
     version: '0.9.62',
     date: '2026-12-27',
     items: [

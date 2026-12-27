@@ -8,7 +8,7 @@
 import { app } from './state.svelte';
 import { backend } from './backend';
 import { BUYER_LIMIT, type Pin } from './pins';
-import { buyerKey, buyerPin, nextCheckIn, PRICES_FALLBACK, PRICES_URL, rowsOf, timeLabel, type PricesFile, type Row } from './prices';
+import { buyerKey, buyerPin, inFreshWindow, nextCheckIn, PRICES_API, PRICES_FALLBACK, PRICES_URL, reserveApiCall, rowsOf, timeLabel, type ApiUse, type PricesFile, type Row } from './prices';
 import { reportError, used } from './stats';
 
 const read = <T,>(key: string, fallback: T): T => {
@@ -23,6 +23,9 @@ const VOLUME = 'nova.buyerVolume';
 const GUIDE = 'nova.buyerGuide';
 /** Когда любое окно программы последний раз ходило за ценами */
 const FETCH_AT = 'nova.pricesFetchAt';
+/** «Живой» GitHub API: когда последний раз ходили и сколько раз за час — общий счётчик на оба окна (лимит 60/час) */
+const API_AT = 'nova.pricesApiAt';
+const API_USED = 'nova.pricesApiUsed';
 
 export interface GuideState { hidden: boolean; editor: boolean }
 
@@ -118,6 +121,13 @@ class Prices {
     this.timer = setTimeout(() => void this.tick(), nextCheckIn(this.file));
   }
 
+  /** Зарезервировать поход в «живой» API (общий лимит на оба окна). true — можно, и счётчик уже увеличен. */
+  private reserveApi(now = Date.now()): boolean {
+    const r = reserveApiCall(read<number>(API_AT, 0), read<ApiUse>(API_USED, { h: 0, n: 0 }), now);
+    if (r.ok) { write(API_AT, r.apiAt); write(API_USED, r.used); }
+    return r.ok;
+  }
+
   async fetchNow(force = false) {
     if (this.loading) return;
     // Основное окно и меню в игре — два окна программы с общим кэшем: если другое окно только что
@@ -129,14 +139,19 @@ class Prices {
     this.loading = true;
     try {
       // Основной адрес — CDN raw.githubusercontent; если не ответил, пробуем запасной (jsDelivr).
+      // В первые минуты часа (пока raw отдаёт прошлый час из 5-мин кэша) сначала дёргаем «живой» API —
+      // он свежий сразу. Ходим в него редко и по счётчику, чтобы не упереться в лимит 60/час.
+      const useApi = inFreshWindow(this.file, Date.now()) && this.reserveApi();
+      const urls = useApi ? [PRICES_API, PRICES_URL, PRICES_FALLBACK] : [PRICES_URL, PRICES_FALLBACK];
       let r: Response | null = null;
       let fromMain = false;
       let lastErr: unknown = null;
-      for (const url of [PRICES_URL, PRICES_FALLBACK]) {
+      for (const url of urls) {
         const main = url === PRICES_URL;
         try {
           const headers: Record<string, string> = {};
-          // If-None-Match — только у основного адреса (у запасного свой ETag)
+          // «Живому» API говорим отдать файл как есть; If-None-Match — только у основного raw (у остальных свой ETag)
+          if (url === PRICES_API) headers['Accept'] = 'application/vnd.github.raw';
           if (main && this.etag && this.file) headers['If-None-Match'] = this.etag;
           const res = await fetch(url, { headers, cache: 'no-store' });
           if (res.status === 304) { this.error = ''; return; }

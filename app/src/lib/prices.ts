@@ -3,14 +3,45 @@
  *
  * Цены раз в час (в :05 по Москве) публикуются в Discord. Сборщик (prices-worker, Cloudflare)
  * каждую минуту забирает новое сообщение и кладёт файл prices.json в репозиторий MRFUNFOX/nova-prices.
- * Программа читает этот файл с CDN (raw.githubusercontent, Fastly) — без лимита 60/час, как у GitHub API,
- * и с правильным CORS. Cloudflare в России работает с перебоями, поэтому не через него.
+ * Программа читает этот файл с CDN (raw.githubusercontent, Fastly) — без лимита 60/час и с правильным CORS.
+ * Минус CDN: кэш 5 минут, поэтому сразу после :05 он ещё отдаёт прошлый час. Чтобы свежие цены приходили
+ * за минуту, в первые минуты часа пару раз ходим в «живой» GitHub API (мимо кэша), но редко и по счётчику,
+ * чтобы не упереться в его лимит 60/час (PRICES_API, reserveApiCall). Cloudflare в России работает с
+ * перебоями, поэтому воркер напрямую не дёргаем — только через GitHub.
  */
 import type { Pin } from './pins';
 
 export const PRICES_URL = 'https://raw.githubusercontent.com/MRFUNFOX/nova-prices/main/prices.json';
 /** Запасной адрес (CDN jsDelivr) — если основной недоступен; может немного отставать. Содержимое то же. */
 export const PRICES_FALLBACK = 'https://cdn.jsdelivr.net/gh/MRFUNFOX/nova-prices@main/prices.json';
+/**
+ * «Живой» адрес GitHub API — отдаёт файл сразу, минуя 5-минутный кэш CDN (raw держит `max-age=300`).
+ * Нужен только в первые минуты часа: сразу после :05 raw ещё отдаёт прошлый час (с прошлыми товарами),
+ * и это выглядит как сбой. Лимит без входа — 60 запросов/час с компьютера, поэтому ходим сюда редко
+ * и со строгим счётчиком (см. reserveApiCall), общим на оба окна. В остальное время — обычный raw без лимита.
+ */
+export const PRICES_API = 'https://api.github.com/repos/MRFUNFOX/nova-prices/contents/prices.json';
+
+/** Окно свежести: новые цены уже должны были выйти (:05), но у нас всё ещё прошлый час — первые 12 минут. */
+export function inFreshWindow(file: PricesFile | null, now = Date.now()): boolean {
+  const due = expectedTime(now);
+  if (file && Date.parse(file.time) >= due) return false; // уже свежие — API не нужен
+  const late = now - due;
+  return late >= 0 && late < 12 * 60e3;
+}
+
+/** Строгий лимит на «живой» API: не чаще раза в 25 с и не больше 12 раз в час (запас под лимит 60/час). */
+export const API_MIN_GAP = 25e3;
+export const API_MAX_PER_HOUR = 12;
+export interface ApiUse { h: number; n: number }
+/** Чистое решение «можно ли сходить в API сейчас» + новое состояние счётчика (общего на оба окна). */
+export function reserveApiCall(apiAt: number, used: ApiUse, now = Date.now()): { ok: boolean; apiAt: number; used: ApiUse } {
+  if (now - apiAt < API_MIN_GAP) return { ok: false, apiAt, used };
+  const hour = Math.floor(now / 3600e3);
+  const n = used.h === hour ? used.n : 0;
+  if (n >= API_MAX_PER_HOUR) return { ok: false, apiAt, used: { h: hour, n } };
+  return { ok: true, apiAt: now, used: { h: hour, n: n + 1 } };
+}
 
 export interface PricesFile {
   v: number;
