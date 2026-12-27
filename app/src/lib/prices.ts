@@ -3,11 +3,14 @@
  *
  * Цены раз в час (в :05 по Москве) публикуются в Discord. Сборщик (prices-worker, Cloudflare)
  * каждую минуту забирает новое сообщение и кладёт файл prices.json в репозиторий MRFUNFOX/nova-prices.
- * Программа читает этот файл через GitHub API — без Cloudflare, он в России работает с перебоями.
+ * Программа читает этот файл с CDN (raw.githubusercontent, Fastly) — без лимита 60/час, как у GitHub API,
+ * и с правильным CORS. Cloudflare в России работает с перебоями, поэтому не через него.
  */
 import type { Pin } from './pins';
 
-export const PRICES_URL = 'https://api.github.com/repos/MRFUNFOX/nova-prices/contents/prices.json';
+export const PRICES_URL = 'https://raw.githubusercontent.com/MRFUNFOX/nova-prices/main/prices.json';
+/** Запасной адрес (CDN jsDelivr) — если основной недоступен; может немного отставать. Содержимое то же. */
+export const PRICES_FALLBACK = 'https://cdn.jsdelivr.net/gh/MRFUNFOX/nova-prices@main/prices.json';
 
 export interface PricesFile {
   v: number;
