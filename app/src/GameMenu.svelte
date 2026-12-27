@@ -215,7 +215,7 @@
   function closeUpdateNews(go: boolean) {
     markNewsSeen(); newsUnseen = false;
     track('news', { id: NEWS_ID, go: go ? 1 : 0, where: 'game' });
-    if (go && !isOpen('rules')) gm.toggle('rules');
+    if (go) { wikiArticle = 'houses'; if (!isOpen('wiki')) gm.toggle('wiki'); }
   }
 </script>
 

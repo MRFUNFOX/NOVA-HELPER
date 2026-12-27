@@ -94,7 +94,7 @@
   function closeUpdateNews(go: boolean) {
     markNewsSeen(); newsUnseen = false;
     track('news', { id: NEWS_ID, go: go ? 1 : 0 });
-    if (go) { app.setSection('project'); app.open(app.mainDocId('project')); }
+    if (go) app.view = { kind: 'wiki', article: 'houses' };
   }
 
   function onKeydown(e: KeyboardEvent) {
