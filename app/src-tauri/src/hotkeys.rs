@@ -161,6 +161,7 @@ pub fn taken(app: &AppHandle, combo: &str, me: &str) -> Option<String> {
     let mut all: Vec<(&str, String, String)> = vec![
         ("menu", "Открыть меню".into(), s.hotkey.clone()),
         ("editor", "Редактор окон".into(), s.editor_hotkey.clone()),
+        ("hide", "Скрыть окна".into(), s.hide_hotkey.clone()),
         ("ask", "Вопрос голосом".into(), s.ask_hotkey.clone()),
     ];
     for (id, name, c) in crate::recorder::configured_keys(app) {

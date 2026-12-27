@@ -76,6 +76,8 @@ pub struct Settings {
     pub stats_id: String,
     /// Клавиша редактора закреплённых окон
     pub editor_hotkey: String,
+    /// Клавиша «скрыть/показать все окна поверх игры»; пустая — не назначена (по умолчанию)
+    pub hide_hotkey: String,
     pub window: Option<WindowGeom>,
     /// Подсказку в углу передвинули в редакторе окон
     pub hint_pos: Option<HintPos>,
@@ -112,6 +114,7 @@ impl Default for Settings {
             analytics_v: 0,
             stats_id: String::new(),
             editor_hotkey: "Alt+Shift+Z".into(),
+            hide_hotkey: String::new(),
             window: None,
             hint_pos: None,
             ask_on: false,

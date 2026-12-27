@@ -24,6 +24,8 @@ const LAYOUT: &[&str] = &["x", "y", "w", "bg", "font", "locked"];
 static EDITOR: AtomicBool = AtomicBool::new(false);
 /// Какая клавиша редактора сейчас зарегистрирована (пусто — никакая)
 static KEY_ON: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+/// Действующая клавиша «скрыть/показать все окна» (пустая — не назначена/не стоит)
+static KEY_HIDE_ON: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 /// Окно, активное до открытия редактора (обычно игра), — вернём ему фокус
 static PREVIOUS: AtomicIsize = AtomicIsize::new(0);
 /// Чем открыли редактор в последний раз: клавишами или кнопкой в программе (для статистики)
@@ -251,6 +253,32 @@ fn set_editor_key(app: &AppHandle, on: bool) {
     }
 }
 
+/// Поставить клавишу «скрыть/показать все окна»: по нажатию шлёт событие, фронт прячет/возвращает окна
+fn register_hide_key(app: &AppHandle, key: &str) -> Result<(), String> {
+    crate::hotkeys::bind(app, "hide", key, |app, pressed| {
+        if pressed {
+            let _ = app.emit("pins-toggle-hidden", ());
+        }
+    })
+    .map(|_| ())
+}
+
+/// Включить клавишу «скрыть окна» (сочетание из настроек) или снять её
+fn set_hide_key(app: &AppHandle, on: bool) {
+    let want = if on { settings::load(app).hide_hotkey } else { String::new() };
+    let old = std::mem::take(&mut *KEY_HIDE_ON.lock().unwrap());
+    if old == want {
+        *KEY_HIDE_ON.lock().unwrap() = old;
+        return;
+    }
+    if !old.is_empty() {
+        crate::hotkeys::unbind(app, "hide");
+    }
+    if !want.is_empty() && register_hide_key(app, &want).is_ok() {
+        *KEY_HIDE_ON.lock().unwrap() = want;
+    }
+}
+
 /// Какая клавиша редактора действует сейчас — для подсказки в углу экрана (None — окон нет)
 pub fn active_editor_key(app: &AppHandle) -> Option<String> {
     let _ = app;
@@ -268,12 +296,14 @@ pub fn sync(app: &AppHandle) {
             editor(app, false);
         }
         set_editor_key(app, false);
+        set_hide_key(app, false);
         if let Some(w) = app.get_webview_window(LABEL) {
             let _ = w.emit("pins-changed", &pins);
             hide_window(&w);
         }
     } else if let Some(w) = layer(app) {
         set_editor_key(app, true);
+        set_hide_key(app, true);
         cover(&w);
         let _ = w.emit("pins-changed", &pins);
         if !w.is_visible().unwrap_or(false) {
@@ -449,6 +479,29 @@ pub async fn set_editor_hotkey(app: AppHandle, hotkey: String) -> Result<setting
     }
     let _ = app.emit("settings-changed", s.clone());
     crate::overlay::show_hint_if_hidden(&app);
+    Ok(s)
+}
+
+/// Сменить клавишу «скрыть/показать все окна». Пустая строка — убрать. Проверяем на конфликт, ставим сразу, если окна видны.
+#[tauri::command]
+pub async fn set_hide_hotkey(app: AppHandle, hotkey: String) -> Result<settings::Settings, String> {
+    let mut s = settings::load(&app);
+    if s.hide_hotkey == hotkey {
+        return Ok(s);
+    }
+    if !hotkey.is_empty() {
+        crate::hotkeys::check(&app, &hotkey, "hide")?;
+    }
+    if !KEY_HIDE_ON.lock().unwrap().is_empty() {
+        set_hide_key(&app, false);
+    }
+    s.hide_hotkey = hotkey;
+    settings::save(&app, &s)?;
+    // Клавиша действует, когда окна видны (в игре или открыт редактор); иначе встанет сама при входе в игру
+    if crate::game::in_game() || EDITOR.load(Ordering::Relaxed) {
+        set_hide_key(&app, true);
+    }
+    let _ = app.emit("settings-changed", s.clone());
     Ok(s)
 }
 

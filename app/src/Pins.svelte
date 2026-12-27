@@ -70,7 +70,8 @@
   }
   /** Что рисуем: закреплённые окна, а в редакторе — ещё и образец окна ответа */
   // Образец — под настоящими окнами: закреплённый ответ встаёт на то же место, и его крестик должен оставаться доступным
-  const shown = $derived(editor && askPin ? [askPin, ...pins] : pins);
+  // Скрытые окна поверх игры не рисуем; в редакторе показываем полупрозрачными, чтобы и их можно было расставить
+  const shown = $derived((editor && askPin ? [askPin, ...pins] : pins).filter((p) => editor || !p.hidden));
 
   /** Новые окна — слева под чатом игры, стопкой; не влезли — следующей колонкой */
   function place() {
@@ -133,6 +134,14 @@
       else if (!editor && was) sessionEnd();
     }).then((u) => offs.push(u));
     backend.on('settings-changed', (s) => { const k = (s as { editorHotkey?: string }).editorHotkey; if (k) editorKey = k; }).then((u) => offs.push(u));
+    // Горячая клавиша «скрыть/показать все»: если хоть одно видно — прячем все, иначе показываем все
+    backend.on('pins-toggle-hidden', () => {
+      if (!pins.length) return;
+      const anyVisible = pins.some((p) => !p.hidden);
+      const next = pins.map((p) => ({ ...p, hidden: anyVisible }));
+      pins = next;
+      void backend.pinsSet(next).catch(() => {});
+    }).then((u) => offs.push(u));
     const resize = () => { vw = window.innerWidth; vh = window.innerHeight; pins.forEach(clamp); };
     window.addEventListener('resize', resize);
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && editor) void backend.pinsEditor(false); };
@@ -297,6 +306,7 @@
       class:sel={editor && selected === p.key}
       class:locked={editor && p.locked}
       class:moving={moving === p.key}
+      class:hid={p.hidden}
       style:left="{p.x ?? -9999}px"
       style:top="{p.y ?? -9999}px"
       style:width={W(p) ? `${W(p)}px` : 'max-content'}
@@ -433,6 +443,7 @@
   .foot kbd { padding: 0 6px; font-size: 11px; background: rgba(255, 255, 255, 0.08); }
   .plus { color: var(--text-muted); font-size: 10px; }
 
+  .pin.hid { opacity: 0.45; }
   .pin {
     position: absolute;
     padding: 12px 14px 13px;

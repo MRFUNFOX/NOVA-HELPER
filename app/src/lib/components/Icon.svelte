@@ -2,7 +2,7 @@
   export type IconName =
     | 'search' | 'close' | 'minus' | 'square' | 'squares' | 'settings' | 'spark' | 'menu' | 'book' | 'history'
     | 'refresh' | 'external' | 'copy' | 'check' | 'chevron' | 'alert' | 'keyboard' | 'download' | 'window' | 'shield'
-    | 'gavel' | 'info' | 'users' | 'building' | 'house' | 'calendar' | 'mask' | 'chat' | 'collapse' | 'list' | 'ban' | 'layers' | 'exception' | 'pin' | 'lock' | 'unlock' | 'contrast' | 'scale' | 'scroll' | 'chartline' | 'calc' | 'coin' | 'compass' | 'map' | 'idcard' | 'question' | 'route' | 'mic' | 'speaker' | 'thumbup' | 'thumbdown' | 'idcheck' | 'megaphone';
+    | 'gavel' | 'info' | 'users' | 'building' | 'house' | 'calendar' | 'mask' | 'chat' | 'collapse' | 'list' | 'ban' | 'layers' | 'exception' | 'pin' | 'lock' | 'unlock' | 'contrast' | 'scale' | 'scroll' | 'chartline' | 'calc' | 'coin' | 'compass' | 'map' | 'idcard' | 'question' | 'route' | 'mic' | 'speaker' | 'thumbup' | 'thumbdown' | 'idcheck' | 'megaphone' | 'eye' | 'eyeoff';
 </script>
 
 <script lang="ts">
@@ -13,6 +13,8 @@
 <svg width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   {#if name === 'search'}<circle cx="9" cy="9" r="5.5" /><path d="m13.2 13.2 3.8 3.8" />
   {:else if name === 'close'}<path d="m5 5 10 10M15 5 5 15" />
+  {:else if name === 'eye'}<path d="M2 10s2.8-5.5 8-5.5S18 10 18 10s-2.8 5.5-8 5.5S2 10 2 10Z" /><circle cx="10" cy="10" r="2.4" />
+  {:else if name === 'eyeoff'}<path d="M8.3 4.7A7.5 7.5 0 0 1 10 4.5c5.2 0 8 5.5 8 5.5a13 13 0 0 1-1.8 2.4M5.1 5.1A11 11 0 0 0 2 10s2.8 5.5 8 5.5a7.5 7.5 0 0 0 3.3-.75" /><path d="m3 3 14 14" />
   {:else if name === 'minus'}<path d="M5 10h10" />
   {:else if name === 'square'}<rect x="5" y="5" width="10" height="10" rx="1.5" />
   {:else if name === 'squares'}<rect x="4.5" y="7" width="8.5" height="8.5" rx="1.5" /><path d="M7.5 4.5h6.5a1.5 1.5 0 0 1 1.5 1.5v6.5" />
