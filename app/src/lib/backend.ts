@@ -28,6 +28,8 @@ export interface Settings {
   statsId?: string;
   /** Клавиша редактора закреплённых окон */
   editorHotkey?: string;
+  /** Клавиша «скрыть/показать все окна поверх игры»; пустая — не назначена (по умолчанию) */
+  hideHotkey?: string;
   /** Сервер, с которым игрок играет (на будущее — законы серверов) */
   window?: { x: number; y: number; width: number; height: number } | null;
   /** Вопрос помощнику голосом в игре: включён ли */
@@ -125,6 +127,8 @@ export const backend = {
   /** Пока игрок записывает новое сочетание — клавиши хелпера не срабатывают и не перехватываются */
   pauseHotkeys: (on: boolean) => invoke<void>('hotkeys_pause', { on }),
   setEditorHotkey: (hotkey: string) => invoke<Settings>('set_editor_hotkey', { hotkey }),
+  /** Клавиша «скрыть/показать все окна поверх игры»; пустая строка — убрать */
+  setHideHotkey: (hotkey: string) => invoke<Settings>('set_hide_hotkey', { hotkey }),
 
   // ── Закреплённые пункты поверх игры ──
   pinsGet: () => invoke<PinsState>('pins_get'),
@@ -692,6 +696,10 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
     case 'set_editor_hotkey':
       if (args!.hotkey === mockState.settings.hotkey) throw 'Это сочетание уже открывает саму программу. Выберите другое.';
       mockState.settings = { ...mockState.settings, editorHotkey: String(args!.hotkey) };
+      return { ...mockState.settings };
+    case 'set_hide_hotkey':
+      if (args!.hotkey && (args!.hotkey === mockState.settings.hotkey || args!.hotkey === mockState.settings.editorHotkey || args!.hotkey === mockState.settings.askHotkey)) throw 'Это сочетание уже занято другой клавишей программы. Выберите другое.';
+      mockState.settings = { ...mockState.settings, hideHotkey: String(args!.hotkey) };
       return { ...mockState.settings };
     case 'hotkeys_pause':
       return;

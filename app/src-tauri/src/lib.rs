@@ -92,7 +92,7 @@ fn get_settings(app: AppHandle) -> Settings {
 fn save_settings(app: AppHandle, new: Settings) -> Result<Settings, String> {
     let old = settings::load(&app);
     // Клавишу меняем через set_hotkey; здесь сохраняем остальное, не трогая геометрию окна
-    let merged = Settings { hotkey: old.hotkey.clone(), editor_hotkey: old.editor_hotkey.clone(), window: old.window.clone(), hint_pos: old.hint_pos,
+    let merged = Settings { hotkey: old.hotkey.clone(), editor_hotkey: old.editor_hotkey.clone(), hide_hotkey: old.hide_hotkey.clone(), window: old.window.clone(), hint_pos: old.hint_pos,
         ask_hotkey: old.ask_hotkey.clone(), ask_on: old.ask_on, ask_layout: old.ask_layout, ..new };
     settings::save(&app, &merged)?;
     let _ = app.emit("settings-changed", merged.clone());
@@ -278,6 +278,7 @@ pub fn run() {
             gamemenu::game_menu_save,
             gamemenu::game_menu_hide,
             pins::set_editor_hotkey,
+            pins::set_hide_hotkey,
             overlay::hint_move,
             ai::ai_complete,
             ai::ai_chat,
