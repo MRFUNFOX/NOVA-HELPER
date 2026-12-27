@@ -8,7 +8,7 @@
 import { app } from './state.svelte';
 import { backend } from './backend';
 import { BUYER_LIMIT, type Pin } from './pins';
-import { buyerKey, buyerPin, nextCheckIn, PRICES_URL, rowsOf, timeLabel, type PricesFile, type Row } from './prices';
+import { buyerKey, buyerPin, nextCheckIn, PRICES_FALLBACK, PRICES_URL, rowsOf, timeLabel, type PricesFile, type Row } from './prices';
 import { reportError, used } from './stats';
 
 const read = <T,>(key: string, fallback: T): T => {
@@ -122,21 +122,34 @@ class Prices {
     if (this.loading) return;
     // Основное окно и меню в игре — два окна программы с общим кэшем: если другое окно только что
     // сходило за ценами, второй запрос не нужен (новые цены придут через событие storage). Так меньше
-    // запросов к GitHub, у которого лимит 60 в час на компьютер.
+    // запросов к серверу цен.
     const last = read<number>(FETCH_AT, 0);
     if (!force && Date.now() - last < 8e3) return;
     write(FETCH_AT, Date.now());
     this.loading = true;
     try {
-      const headers: Record<string, string> = { Accept: 'application/vnd.github.raw+json' };
-      if (this.etag && this.file) headers['If-None-Match'] = this.etag;
-      const r = await fetch(PRICES_URL, { headers, cache: 'no-store' });
-      if (r.status === 304) { this.error = ''; return; }
-      if (!r.ok) throw new Error(r.status === 403 ? 'GitHub временно ограничил запросы — попробую позже' : `Ошибка ${r.status}`);
+      // Основной адрес — CDN raw.githubusercontent; если не ответил, пробуем запасной (jsDelivr).
+      let r: Response | null = null;
+      let fromMain = false;
+      let lastErr: unknown = null;
+      for (const url of [PRICES_URL, PRICES_FALLBACK]) {
+        const main = url === PRICES_URL;
+        try {
+          const headers: Record<string, string> = {};
+          // If-None-Match — только у основного адреса (у запасного свой ETag)
+          if (main && this.etag && this.file) headers['If-None-Match'] = this.etag;
+          const res = await fetch(url, { headers, cache: 'no-store' });
+          if (res.status === 304) { this.error = ''; return; }
+          if (res.ok) { r = res; fromMain = main; break; }
+          lastErr = new Error(`Ошибка ${res.status}`);
+        } catch (e) { lastErr = e; }
+      }
+      if (!r) throw lastErr ?? new Error('Нет связи с сервером цен');
       const f = (await r.json()) as PricesFile;
       if (!f?.time || !Array.isArray(f.raw)) throw new Error('Файл цен повреждён');
       this.error = '';
-      this.etag = r.headers.get('ETag') ?? '';
+      // ETag запоминаем только у основного адреса — для него и шлём If-None-Match
+      this.etag = fromMain ? (r.headers.get('ETag') ?? '') : '';
       if (!this.file || this.file.time !== f.time || this.file.updatedAt !== f.updatedAt) {
         this.file = f;
         write(CACHE, f);
