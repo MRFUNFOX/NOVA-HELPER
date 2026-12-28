@@ -49,7 +49,7 @@
     ...(app.buyersEnabled ? [{ id: 'buyers' as ToolId, name: 'Скупщики', text: 'Цены, цели и сигнал', icon: 'chartline' as const }] : []),
     ...(app.calcEnabled ? [{ id: 'calc' as ToolId, name: 'Учёт', text: 'Деньги и склад', icon: 'calc' as const }] : []),
     { id: 'ads' as ToolId, name: 'Объявления', text: 'Баннер для Discord', icon: 'megaphone' as const },
-    ...(app.aiEnabled ? [{ id: 'ai' as ToolId, name: 'ИИ-помощник', text: 'Вопрос своими словами', icon: 'spark' as const }] : []),
+    ...(app.aiEnabled ? [{ id: 'ai' as ToolId, name: 'ИИ-помощник', text: app.aiPaused ? 'Технические работы' : 'Вопрос своими словами', icon: 'spark' as const }] : []),
   ]);
   /** Новое в «Вики» — раздел «Недвижимость» */
   const fresh = (id: ToolId) => isNew(id) || (id === 'wiki' && isNew('houses'));

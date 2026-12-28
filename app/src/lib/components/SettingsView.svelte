@@ -144,8 +144,10 @@
   {#if only === 'keys' && app.aiEnabled}
   <section>
     <h2>Вопрос голосом</h2>
+    {#if app.aiPaused}<p class="hint">Голосовой помощник временно недоступен.</p>{:else}
     <p class="hint">{app.settings?.askOn ? 'Зажми, задай вопрос и отпусти — ответ появится поверх игры. Работает только в игре.' : 'Сейчас выключено — включить можно в разделе «ИИ-помощник».'}</p>
     <HotkeyField kind="ask" />
+    {/if}
   </section>
   {/if}
   {/if}
@@ -228,7 +230,18 @@
   </section>
   {/if}
 
-  {#if app.aiEnabled && show('ai')}
+  {#if app.aiEnabled && app.aiPaused && show('ai')}
+  <section>
+    <h2>ИИ-помощник</h2>
+    <p class="value">Технические работы</p>
+    <p class="hint">Помощник временно недоступен. Ключ и история вопросов сохранятся.</p>
+  </section>
+  <section>
+    <h2>Вопрос голосом в игре</h2>
+    <p class="hint">Голосовой помощник временно недоступен.</p>
+  </section>
+  {/if}
+  {#if app.aiEnabled && !app.aiPaused && show('ai')}
   <section>
     <h2>ИИ-помощник</h2>
     <div class="row">
@@ -259,7 +272,7 @@
   </section>
   {/if}
 
-  {#if app.aiEnabled && show('ai')}
+  {#if app.aiEnabled && !app.aiPaused && show('ai')}
   <section>
     <label class="toggle">
       <input type="checkbox" checked={!!app.settings?.askOn} onchange={(e) => setAskOn(e.currentTarget.checked)} />

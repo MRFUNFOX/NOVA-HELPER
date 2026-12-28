@@ -41,7 +41,7 @@
         // Через минуту: к этому времени «Управление» уже знает, кто вошёл
         if (ai.exam.unfinished && ai.examOpts.resume) setTimeout(() => { if (learn.can('exam') && ai.ready) void ai.runExam(); }, 60_000);
         // Программа стояла до появления помощника: один раз предлагаем его настроить
-        if (app.aiEnabled && app.settings?.firstRunDone && !app.settings.aiSetupDone && !ai.ready) ai.setupOpen = true;
+        if (app.aiEnabled && !app.aiPaused && app.settings?.firstRunDone && !app.settings.aiSetupDone && !ai.ready) ai.setupOpen = true;
         else if (ai.ready) app.markAiSetupDone();
       })
       .catch((e) => { started = true; app.loaded = true; app.notify(String(e), 'error'); });
@@ -54,6 +54,7 @@
     else if (app.pins.some((p) => p.kind === 'buyer')) void prices.stop();
   });
 
+  $effect(() => { if (started) void backend.askPaused(app.aiPaused).catch(() => {}); });
   // Вопрос о статистике — один раз, после первого запуска и после окна настройки помощника
   /** Разрешал по старым условиям — показываем обновлённые (кто отказался, не спрашиваем) */
   const consentAgain = $derived(app.settings?.analytics === true && (app.settings.analyticsV ?? 0) < CONSENT_V);

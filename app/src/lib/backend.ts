@@ -203,6 +203,8 @@ export const backend = {
   // ── Вопрос голосом прямо в игре: окно ответа поверх игры ──
   askShow: (state: AskState) => invoke<void>('ask_show', { state }),
   askHide: () => invoke<void>('ask_hide'),
+  /** Голосовой вопрос на паузе: клавиша не включает микрофон, а сразу говорит, что помощник недоступен */
+  askPaused: (on: boolean) => invoke<void>('ask_paused', { on }),
   askSize: (height: number) => invoke<void>('ask_size', { height }),
   askLayout: () => invoke<AskInfo>('ask_layout'),
   askLayoutSave: (layout: AskLayout) => invoke<void>('ask_layout_save', { layout }),
@@ -706,6 +708,7 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
     case 'ask_show':
       mockEmit('ask-state', args!.state);
       return;
+    case 'ask_paused':
     case 'ask_hide':
     case 'ask_size':
     case 'ask_layout':

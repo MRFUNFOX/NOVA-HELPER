@@ -500,7 +500,7 @@ class Assistant {
   /** Вопрос игрока по выбранному в помощнике разделу. other — тот же вопрос по другому разделу («Ответить по законам») */
   ask(question: string, as?: Section): Promise<Turn | undefined> {
     const q = question.trim();
-    if (!q || this.busy) return Promise.resolve(undefined);
+    if (!q || this.busy || app.aiPaused) return Promise.resolve(undefined);
     if (as && as !== this.scope) this.setScope(as);
     const nick = nickIn(q);
     const scope: Section = nick ? 'project' : app.hasLaws ? this.scope : 'project';
