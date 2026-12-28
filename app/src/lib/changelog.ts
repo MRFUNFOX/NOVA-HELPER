@@ -19,6 +19,15 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.68',
+    date: '2026-12-28',
+    test: true,
+    items: [
+      '«Объявления»: вернулись новые дизайны из теста 0.9.66 — 9 готовых тем, 13 рисунков для карточек и 14 фонов',
+      'Всё остальное — как в 0.9.67',
+    ],
+  },
+  {
     version: '0.9.67',
     date: '2026-12-28',
     items: [
