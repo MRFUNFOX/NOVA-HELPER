@@ -31,14 +31,14 @@
 
 <header class="c-head" class:small={kind === 'wiki'}>
   <h1 class="c-h1">{kind === 'laws' && app.serverName ? `Законы ${app.serverName}` : TITLE[kind]}</h1>
-  <p>{LEAD[kind]}</p>
+  <p>{kind === 'ai' && app.aiPaused ? 'Временно недоступен.' : LEAD[kind]}</p>
   {#if kind === 'earn' && (app.buyersEnabled || app.calcEnabled)}
     <div class="c-seg" role="tablist" aria-label="Что показывать">
       <button role="tab" aria-selected={earn === 'buyers'} class:on={earn === 'buyers'} onclick={() => (app.view = { kind: 'buyers' })}>Скупщики</button>
       <button role="tab" aria-selected={earn === 'calc'} class:on={earn === 'calc'} onclick={() => (app.view = { kind: 'calc' })}>Учёт{#if isNew('calc')}<i class="new">NEW</i>{/if}</button>
       <button role="tab" aria-selected={earn === 'ads'} class:on={earn === 'ads'} onclick={() => (app.view = { kind: 'ads' })}>Объявления{#if isNew('ads')}<i class="new">NEW</i>{/if}</button>
     </div>
-  {:else if kind === 'ai' && ai.ready}
+  {:else if kind === 'ai' && ai.ready && !app.aiPaused}
     <div class="c-seg">
       <button class:on={aiView === 'chat'} onclick={() => (aiView = 'chat')}>Чат</button>
       <button class:on={aiView === 'history'} onclick={() => (aiView = 'history')}><Icon name="history" size={14} />История</button>
@@ -53,7 +53,7 @@
   {:else if kind === 'earn'}
     {#if earn === 'ads'}<AdsView />{:else if earn === 'calc'}<CalcView />{:else}<div class="pad"><BuyersView /></div>{/if}
   {:else}
-    <div class="ai"><AiPanel bind:view={aiView} /></div>
+    <div class="ai"><AiPanel bind:view={aiView} go={(id) => { const s = id === 'laws' ? 'laws' : 'project'; app.section = s; app.open(app.mainDocId(s)); }} /></div>
   {/if}
 </div>
 
@@ -74,6 +74,7 @@
   .pad :global(.buyers) { max-width: none; padding: 0; }
   .ai { flex: 1; min-height: 0; display: flex; justify-content: center; }
   .ai :global(aside.ai) { width: 100%; max-width: 900px; border: 0; background: transparent; }
+  .ai :global(aside.ai:has(.ap)) { max-width: none; }
   .ai :global(aside.ai > header) { display: none; }
   .panel :global(.tree) { border-right-color: rgba(255, 255, 255, 0.06); }
   /* Правила и законы — во всю ширину окна, без рамки: список документов прижат к левому краю */

@@ -284,6 +284,7 @@ pub fn run() {
             ai::ai_chat,
             ask::ask_show,
             ask::ask_hide,
+            ask::ask_paused,
             ask::ask_size,
             ask::ask_layout,
             ask::ask_layout_save,

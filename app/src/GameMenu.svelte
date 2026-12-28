@@ -253,10 +253,10 @@
     {#if isOpen('ai')}
       <GameWindow id="ai" title="ИИ-помощник" icon="spark">
         {#snippet tools()}
-          {#if ai.ready}<button class="ib" class:open={aiView === 'history'} aria-label="История вопросов" title="История вопросов" aria-pressed={aiView === 'history'} onclick={() => (aiView = aiView === 'history' ? 'chat' : 'history')}><Icon name="history" size={15} /></button>{/if}
-          {#if ai.turns.length && aiView === 'chat'}<button class="ib" aria-label="Начать заново" title="Начать заново" onclick={() => ai.clear()} disabled={ai.busy}><Icon name="refresh" size={15} /></button>{/if}
+          {#if ai.ready && !app.aiPaused}<button class="ib" class:open={aiView === 'history'} aria-label="История вопросов" title="История вопросов" aria-pressed={aiView === 'history'} onclick={() => (aiView = aiView === 'history' ? 'chat' : 'history')}><Icon name="history" size={15} /></button>{/if}
+          {#if ai.turns.length && aiView === 'chat' && !app.aiPaused}<button class="ib" aria-label="Начать заново" title="Начать заново" onclick={() => ai.clear()} disabled={ai.busy}><Icon name="refresh" size={15} /></button>{/if}
         {/snippet}
-        <div class="ai"><AiPanel bind:view={aiView} /></div>
+        <div class="ai"><AiPanel bind:view={aiView} go={(id) => { if (!isOpen(id)) gm.toggle(id); }} /></div>
       </GameWindow>
     {/if}
     {#if isOpen('pins')}
