@@ -6,6 +6,8 @@
   import type { Thing } from '../catalogPick';
   import CatalogModal from './CatalogModal.svelte';
   import Logo from './Logo.svelte';
+  import AdsArt from './AdsArt.svelte';
+  import { BACK_ART, CARD_ART, THEMES, bigName, isArt } from '../adsArt';
   import triUrl from '../../assets/wiki-tri.svg';
   import { tick, untrack } from 'svelte';
   import { toPng, toSvg } from 'html-to-image';
@@ -100,12 +102,18 @@
     { id: 'diag', n: 'Диагональ', bg: svg(14, 14, "<path d='M-2 16L16 -2M-2 2L2 -2M12 16l4-4' stroke='#fff' stroke-width='1.6'/>"), sz: '14px 14px', op: 0.045 },
     { id: 'plain', n: 'Ровный', bg: 'none', sz: 'auto', op: 0 },
   ] as const;
-  let motif = $state<(typeof MOTIFS)[number]['id']>('poly');
-  const motAt = $derived(MOTIFS.find((x) => x.id === motif)!.at);
+  let motif = $state<(typeof MOTIFS)[number]['id'] | (typeof CARD_ART)[number]['id']>('poly');
+  const motAt = $derived(MOTIFS.find((x) => x.id === motif)?.at ?? '');
   let motifColor = $state('#ffc300');
-  let texture = $state<(typeof TEXTURES)[number]['id']>('tri');
+  let texture = $state<(typeof TEXTURES)[number]['id'] | (typeof BACK_ART)[number]['id']>('tri');
   let backColor = $state('#ffc300');
-  const tex = $derived(TEXTURES.find((x) => x.id === texture)!);
+  const tex = $derived(TEXTURES.find((x) => x.id === texture));
+  const themeOn = (t: (typeof THEMES)[number]) => motif === t.motif && texture === t.texture && motifColor === t.c && backColor === t.b;
+  function useTheme(t: (typeof THEMES)[number]) { motif = t.motif; texture = t.texture; motifColor = t.c; backColor = t.b; }
+  // «Имя во весь рост»: размер строки — чтобы влезала в ширину карточки
+  const nameOf = (c: Cell): [string, string] => (c.mode === 'swap' ? [bigName(c.give[0]?.n ?? 'Обмен')[0], bigName(c.want[0]?.n ?? 'Обмен')[0]] : bigName(c.item?.n ?? ''));
+  const cardW = (c: Cell) => (c.mode !== 'swap' && isCar(c) && tuned(c) ? -48 : 0) + ((isCar(c) || c.mode === 'swap') && perRow > 1 ? COL_W * 2 + 10 : perRow < 2 ? BW - 44 : COL_W);
+  const fitName = (t: string, w: number) => Math.round(Math.min(118, (w - 24) / Math.max(1, t.length * 0.84)));
   // Надписи: по типу лота (продам жёлтым, куплю голубым…) или одним цветом акцента
   let tint = $state<'mode' | 'one'>('mode');
   let sel = $state<number | null>(null);
@@ -171,8 +179,8 @@
     nick = d.nick ?? ''; phone = d.phone ?? ''; discord = d.discord ?? '';
     show = { nick: true, phone: true, discord: true, ...d.show };
     size = d.size ?? '1080'; orient = d.orient ?? 'v';
-    motif = (MOTIFS.some((x) => x.id === d.motif) ? d.motif : 'poly') as typeof motif;
-    texture = (TEXTURES.some((x) => x.id === d.texture) ? d.texture : 'tri') as typeof texture;
+    motif = ([...MOTIFS, ...CARD_ART].some((x) => x.id === d.motif) ? d.motif : 'poly') as typeof motif;
+    texture = ([...TEXTURES, ...BACK_ART].some((x) => x.id === d.texture) ? d.texture : 'tri') as typeof texture;
     motifColor = d.motifColor ?? '#ffc300'; backColor = d.backColor ?? '#ffc300'; tint = d.tint ?? 'mode'; accent = d.accent ?? '#ffc300';
   }
   function read(): { active: string; profiles: Prof[] } | null {
@@ -466,12 +474,19 @@
           <h2>Как выглядит</h2>
           <p class="hint">Выбери оформление под себя. Баннер справа меняется сразу.</p>
           <div class="dz">
+            <div class="dh"><b>Готовые темы</b></div>
+            <div class="tiles" role="group" aria-label="Готовые темы">{#each THEMES as t (t.n)}<button aria-pressed={themeOn(t)} class:on={themeOn(t)} onclick={() => useTheme(t)}><i class="thm" style="--cc: {t.c}"><AdsArt kind="b" id={t.texture} color={t.b} small /><u>{#if t.motif === 'a-name'}<span class="big2 mini"><b>918</b><b class="o">Spyder</b></span>{:else}<AdsArt kind="c" id={t.motif} color={t.c} small />{/if}</u></i><small>{t.n}</small></button>{/each}</div>
+          </div>
+          <div class="dz">
             <div class="dh"><b>Рисунок в карточках</b><span class="sws">{#each SW as c (c)}<button class:on={motifColor === c} style="--c: {c}" aria-label="Цвет {c}" onclick={() => (motifColor = c)}></button>{/each}<label class="own" class:on={!SW.includes(motifColor)} title="Свой цвет"><input type="color" bind:value={motifColor} /></label></span></div>
-            <div class="tiles" role="radiogroup" aria-label="Рисунок в карточках">{#each MOTIFS as x (x.id)}<button role="radio" aria-checked={motif === x.id} class:on={motif === x.id} onclick={() => (motif = x.id)}><i style="--cc: {motifColor}; --at: {x.at}">{#if x.id !== 'none'}<span class="mot mo-{x.id}" style="mask-image: {MASK[x.id] ?? 'none'}"></span>{/if}</i><small>{x.n}</small></button>{/each}</div>
+            <div class="tiles" role="radiogroup" aria-label="Рисунок в карточках">{#each CARD_ART as x (x.id)}<button role="radio" aria-checked={motif === x.id} class:on={motif === x.id} onclick={() => (motif = x.id)}><i style="--cc: {motifColor}">{#if x.id === 'a-name'}<span class="big2 mini"><b>918</b><b class="o">Spyder</b></span>{:else}<AdsArt kind="c" id={x.id} color={motifColor} small />{/if}</i><small>{x.n}</small></button>{/each}</div>
+            <details class="prev" open={!isArt(motif)}><summary>Простые рисунки</summary><div class="tiles">{#each MOTIFS as x (x.id)}<button role="radio" aria-checked={motif === x.id} class:on={motif === x.id} onclick={() => (motif = x.id)}><i style="--cc: {motifColor}; --at: {x.at}">{#if x.id !== 'none'}<span class="mot mo-{x.id}" style="mask-image: {MASK[x.id] ?? 'none'}"></span>{/if}</i><small>{x.n}</small></button>{/each}</div></details>
           </div>
           <div class="dz">
             <div class="dh"><b>Фон баннера</b><span class="sws">{#each SW as c (c)}<button class:on={backColor === c} style="--c: {c}" aria-label="Цвет {c}" onclick={() => (backColor = c)}></button>{/each}<label class="own" class:on={!SW.includes(backColor)} title="Свой цвет"><input type="color" bind:value={backColor} /></label></span></div>
-            <div class="tiles" role="radiogroup" aria-label="Фон баннера">{#each TEXTURES as x (x.id)}<button role="radio" aria-checked={texture === x.id} class:on={texture === x.id} onclick={() => (texture = x.id)}><i class="tx" style="--bc: {backColor}"><span style="background-image: {x.bg}; background-size: {x.sz}; opacity: {Math.min(x.op * 3, 0.3)}"></span></i><small>{x.n}</small></button>{/each}</div>
+            <div class="tiles" role="radiogroup" aria-label="Фон баннера">{#each BACK_ART as x (x.id)}<button role="radio" aria-checked={texture === x.id} class:on={texture === x.id} onclick={() => (texture = x.id)}><i><AdsArt kind="b" id={x.id} color={backColor} small /></i><small>{x.n}</small></button>{/each}</div>
+            {#if texture === 'a-color'}<p class="hint sm">У «Цветных волн» цвета свои, выбранный цвет на них не действует.</p>{/if}
+            <details class="prev" open={!isArt(texture)}><summary>Простые фоны</summary><div class="tiles">{#each TEXTURES as x (x.id)}<button role="radio" aria-checked={texture === x.id} class:on={texture === x.id} onclick={() => (texture = x.id)}><i class="tx" style="--bc: {backColor}"><span style="background-image: {x.bg}; background-size: {x.sz}; opacity: {Math.min(x.op * 3, 0.3)}"></span></i><small>{x.n}</small></button>{/each}</div></details>
           </div>
           <div class="dz">
             <div class="dh"><b>Цвет надписей</b></div>
@@ -504,8 +519,8 @@
         </div>
       {/if}
       <div class="stage" bind:clientWidth={stageW}>
-        <div bind:this={bannerEl} class="banner t-{tint}" class:h={orient === 'h'} style="width: {BW}px; zoom: {fit}; --a: {tint === 'one' ? accent : '#ffc300'}; --bc: {backColor}; --cc: {motifColor}; --at: {motAt}">
-          <span class="btex" style="background-image: {tex.bg}; background-size: {tex.sz}; opacity: {tex.op}"></span>
+        <div bind:this={bannerEl} class="banner t-{tint}" class:h={orient === 'h'} class:backart={!tex} style="width: {BW}px; zoom: {fit}; --a: {tint === 'one' ? accent : '#ffc300'}; --bc: {backColor}; --cc: {motifColor}; --at: {motAt}">
+          {#if tex}<span class="btex" style="background-image: {tex.bg}; background-size: {tex.sz}; opacity: {tex.op}"></span>{:else}<AdsArt kind="b" id={texture} color={backColor} />{/if}
           <div class="bh" class:narrow>
             <span class="who"><b>{show.nick && nick ? nick : 'Объявление'}</b></span>
             {#if !narrow}<span class="grow"></span>{/if}
@@ -518,9 +533,15 @@
             {#if brandTop}<span class="grow"></span><span class="bf top"><Logo size={34} /><b>NOVA <i>HELPER</i></b></span>{/if}
           </div>
           <div class="grid" class:one={perRow < 2} class:few={perRow <= 2} style="grid-template-columns: repeat({perRow}, minmax(0, 1fr))">
-            {#each cells as c (c.id)}
-              <div class="bc m-{c.mode}" class:car={isCar(c) || c.mode === 'swap'} class:sel={sel === c.id}>
-                {#if motif !== 'none'}<span class="mot mo-{motif}" style="mask-image: {MASK[motif] ?? 'none'}"></span>{/if}
+            {#each cells as c, ci (c.id)}
+              <div class="bc m-{c.mode}" class:arted={isArt(motif)} class:car={isCar(c) || c.mode === 'swap'} class:sel={sel === c.id}>
+                {#if motif === 'a-name'}
+                  {@const [n1, n2] = nameOf(c)}
+                  <span class="big2" class:tuned={c.mode !== 'swap' && isCar(c) && tuned(c)} aria-hidden="true"><b style="font-size: {fitName(n1, cardW(c))}px">{n1}</b><b class="o" style="font-size: {Math.min(92, fitName(n2, cardW(c)))}px">{n2}</b></span>
+                {:else if isArt(motif)}
+                  <AdsArt kind="c" id={motif} color={motifColor} seed={ci} />
+                  {#if motif === 'a-blueprint' && isCar(c) && c.item}<span class="call">{bigName(c.item.n).join(' ')}</span>{/if}
+                {:else if motif !== 'none'}<span class="mot mo-{motif}" style="mask-image: {MASK[motif] ?? 'none'}"></span>{/if}
                 <span class="hd"><b class="mode">{c.mode === 'swap' ? 'Обмен' : MODE[c.mode]}</b>{#if c.haggle && c.mode !== 'swap'}<span class="hg">Торг</span>{/if}</span>
                 <span class="mid">
                   {#if c.mode !== 'swap' && isCar(c) && tuned(c)}
@@ -554,7 +575,7 @@
           <button class="cta ghost" onclick={copyText}>{copied ? 'Текст скопирован' : 'Скопировать текст для игры'}</button>
         </div>
         {#if outFile}
-          <div class="done" role="status">
+          <div class="okmsg" role="status">
             <svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10" /></svg>
             <span><b>Сохранено в «Загрузки»</b><small>{fileName(outFile.path)}{outFile.copied ? ' · картинка скопирована, можно сразу вставить в Discord (Ctrl+V)' : ''}</small></span>
             {#if backend.isTauri}<button onclick={() => outFile && backend.adsReveal(outFile.path)}>Показать в папке</button>{/if}
@@ -694,7 +715,7 @@
   .own input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
   .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .tiles button { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 5px; padding: 5px; border-radius: 12px; background: #1d1d21; transition: box-shadow 0.15s; }
-  .tiles i { position: relative; isolation: isolate; height: 46px; border-radius: 8px; overflow: hidden; background: #1a1a1d; }
+  .tiles i { position: relative; isolation: isolate; height: 62px; border-radius: 8px; overflow: hidden; background: #1a1a1d; }
   .tiles .mot { opacity: 0.5; } .tiles .mot.mo-corner { opacity: 1; }
   .tiles i.tx { background: color-mix(in srgb, var(--bc) 7%, #0f0f11); }
   .tiles i.tx > span { position: absolute; inset: 0; background-position: center; background-repeat: repeat; }
@@ -746,13 +767,13 @@
   .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .cta { all: unset; cursor: pointer; text-align: center; padding: 13px; border-radius: 14px; font-size: 14px; font-weight: 700; background: var(--y); color: #111; transition: filter 0.15s; }
   .cta:hover { filter: brightness(1.08); } .cta:disabled { opacity: 0.6; cursor: default; }
-  .done { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: rgb(46 229 157 / 0.1); }
-  .done > svg { width: 22px; height: 22px; flex-shrink: 0; stroke: #2ee59d; stroke-width: 3; fill: none; }
-  .done > span { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-  .done b { font-size: 14px; } .done small { font-size: 12.5px; color: var(--mut); overflow: hidden; text-overflow: ellipsis; }
-  .done button { all: unset; cursor: pointer; padding: 8px 12px; border-radius: 10px; background: var(--s2); font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .okmsg { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: rgb(46 229 157 / 0.1); }
+  .okmsg > svg { width: 22px; height: 22px; flex-shrink: 0; stroke: #2ee59d; stroke-width: 3; fill: none; }
+  .okmsg > span { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+  .okmsg b { font-size: 14px; } .okmsg small { font-size: 12.5px; color: var(--mut); overflow: hidden; text-overflow: ellipsis; }
+  .okmsg button { all: unset; cursor: pointer; padding: 8px 12px; border-radius: 10px; background: var(--s2); font-size: 13px; font-weight: 600; white-space: nowrap; }
   .err { display: flex; align-items: center; gap: 12px; margin: 0; padding: 10px 14px; border-radius: 12px; background: rgb(255 77 94 / 0.1); color: #ff8a95; font-size: 13px; }
-  .done button.lg { background: none; color: var(--mut); padding: 8px 6px; }
+  .okmsg button.lg { background: none; color: var(--mut); padding: 8px 6px; }
   .err span { flex: 1; min-width: 0; }
   .err button { all: unset; cursor: pointer; padding: 8px 12px; border-radius: 10px; background: var(--s2); color: #f2f1ee; font-size: 13px; font-weight: 600; white-space: nowrap; }
   .cta.ghost { background: var(--s1); color: var(--ink); }
@@ -803,6 +824,19 @@
   .tn em.ft { justify-content: center; background: var(--a); color: #111; padding: 6px 8px; }
   .mot { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--cc); opacity: 0.3; mask-position: var(--at); mask-size: cover; mask-repeat: no-repeat; }
   .mot.mo-corner { mask: none; opacity: 1; background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--cc) 28%, transparent), color-mix(in srgb, var(--cc) 8%, transparent) 40%, transparent 65%); }
+  /* Имя во весь рост: первая строка залита, вторая контуром (заливка цветом карточки прячет стыки внутри букв) */
+  .big2 { position: absolute; inset: 42px 0 84px 12px; z-index: -1; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; font-family: 'NovaWord', 'Montserrat W', sans-serif; font-style: italic; text-transform: uppercase; white-space: nowrap; letter-spacing: -0.04em; line-height: 0.8; }
+  .big2.tuned { left: 60px; }
+  .big2 b { font-weight: 900; color: var(--cc); }
+  .big2 .o { color: #1a1a1d; -webkit-text-stroke: 3px color-mix(in srgb, var(--cc) 55%, #1a1a1d); paint-order: stroke fill; }
+  .big2.mini { inset: 9px 0 9px 7px; font-size: 25px; } .big2.mini .o { font-size: 20px; -webkit-text-stroke-width: 2px; }
+  .thm u { position: absolute; left: 10px; right: 26px; top: 14px; bottom: 8px; isolation: isolate; overflow: hidden; border-radius: 6px; background: #1a1a1d; box-shadow: 0 4px 10px rgb(0 0 0 / 0.5); text-decoration: none; }
+  .thm .big2.mini { inset: 6px 0 6px 5px; font-size: 17px; } .thm .big2.mini .o { font-size: 14px; }
+  /* Чертёж: выноска с названием */
+  .call { position: absolute; right: 16px; top: 46px; z-index: -1; max-width: 45%; padding: 0 2px 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-bottom: 1.5px solid var(--cc); font: 700 11px/1.2 'Montserrat W', sans-serif; text-transform: uppercase; color: var(--cc); }
+  .backart .ct small { color: #d8d6d0; }
+  .arted .hg { background: #12231b; }
+  .prev summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--mut); } .prev summary:hover { color: #f2f1ee; } .prev .tiles { margin-top: 8px; }
   .im { position: relative; isolation: isolate; flex: 1; display: grid; place-items: center; min-width: 0; min-height: 150px; }
   .im > img { max-width: 100%; max-height: 170px; object-fit: contain; filter: drop-shadow(0 14px 16px rgb(0 0 0 / 0.55)); }
   .car .im > img { max-height: 190px; }
