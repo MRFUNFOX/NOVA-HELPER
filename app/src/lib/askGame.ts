@@ -42,6 +42,10 @@ export function answerState(t: Turn): AskState {
 
 async function run(q: string) {
   const say = (s: AskState) => void backend.askShow(s).catch(() => {});
+  if (app.aiPaused) {
+    say({ stage: 'error', q, error: 'Голосовой помощник временно недоступен' });
+    return;
+  }
   if (!app.aiEnabled || !ai.ready) {
     say({ stage: 'error', q, error: 'Помощник не подключён — подключи его в программе' });
     return;

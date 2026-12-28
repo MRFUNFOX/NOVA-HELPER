@@ -19,6 +19,14 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.67',
+    date: '2026-12-28',
+    items: [
+      'ИИ-помощник на технических работах: переделываем его, чтобы точнее отвечал по правилам. Пока он недоступен, ключ и история вопросов сохранятся',
+      'Голосовой помощник тоже временно недоступен',
+    ],
+  },
+  {
     version: '0.9.66',
     date: '2026-12-28',
     test: true,

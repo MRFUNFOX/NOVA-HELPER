@@ -54,8 +54,8 @@
     const list: Problem[] = [];
     if (full) list.push({ id: 'full', title: 'Полноэкранный режим', text: 'Поверх игры в этом режиме ничего не видно. Переключите режим экрана в GTA 5.', act: 'Как исправить', run: () => (why = true) });
     if (!keyOk) list.push({ id: 'key', title: `Клавиша ${keyParts.join('+')} занята`, text: 'Её перехватила другая программа — меню в игре не откроется. Выберите другое сочетание.', act: 'Сменить', run: () => { app.centerPart = 'keys'; app.view = { kind: 'settings' }; } });
-    if (!app.ready && !app.updating) list.push({ id: 'rules', title: 'Правила не скачаны', text: 'Без правил меню в игре и ИИ-помощник пустые. Нужен интернет один раз.', act: 'Скачать', run: () => void app.applyUpdate() });
-    if (app.aiEnabled && ai.status && !ai.ready) list.push({ id: 'ai', title: 'ИИ-помощник не подключён', text: 'Без ключа ИИ в игре не ответит. Подключение бесплатное и займёт пару минут.', act: 'Подключить', run: () => (ai.setupOpen = true) });
+    if (!app.ready && !app.updating) list.push({ id: 'rules', title: 'Правила не скачаны', text: 'Без правил меню в игре пустое. Нужен интернет один раз.', act: 'Скачать', run: () => void app.applyUpdate() });
+    if (app.aiEnabled && !app.aiPaused && ai.status && !ai.ready) list.push({ id: 'ai', title: 'ИИ-помощник не подключён', text: 'Без ключа ИИ в игре не ответит. Подключение бесплатное и займёт пару минут.', act: 'Подключить', run: () => (ai.setupOpen = true) });
     return list;
   });
 
@@ -143,7 +143,7 @@
     <div class="c-card card">
       <div class="hd"><span class="c-tile okt"><Icon name="check" size={18} /></span><div><h3 class="c-cap">Всё готово</h3><small>проблем нет</small></div></div>
       <b>Хелпер настроен</b>
-      <p>{app.aiEnabled && ai.ready ? 'Ключ ИИ подключён, правила свежие.' : 'Правила свежие.'} {game.running ? 'Можно открывать меню.' : 'Осталось только зайти в игру.'}</p>
+      <p>{app.aiEnabled && !app.aiPaused && ai.ready ? 'Ключ ИИ подключён, правила свежие.' : 'Правила свежие.'} {game.running ? 'Можно открывать меню.' : 'Осталось только зайти в игру.'}</p>
     </div>
   {/if}
 

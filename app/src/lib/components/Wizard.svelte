@@ -15,9 +15,11 @@
   let download = $state<'idle' | 'loading' | 'done' | 'error'>(app.ready ? 'done' : 'idle');
   let error = $state('');
   // Шаг «ИИ-помощник» — только когда помощник открыт игрокам (или включён режим разработчика)
-  const STEPS = $derived(app.aiEnabled ? ['Знакомство', 'Режим игры', 'Клавиша', 'ИИ-помощник', 'Готово'] : ['Знакомство', 'Режим игры', 'Клавиша', 'Готово']);
+  /** Пока помощник на технических работах, его шаг пропускаем: настройку предложим, когда вернётся */
+  const withAi = $derived(app.aiEnabled && !app.aiPaused);
+  const STEPS = $derived(withAi ? ['Знакомство', 'Режим игры', 'Клавиша', 'ИИ-помощник', 'Готово'] : ['Знакомство', 'Режим игры', 'Клавиша', 'Готово']);
   /** Номер шага в полоске сверху (без ИИ последний шаг — третий, а не четвёртый) */
-  const shown = $derived(app.aiEnabled || step < 4 ? step : 3);
+  const shown = $derived(withAi || step < 4 ? step : 3);
 
   async function fetchRules() {
     if (download === 'loading' || download === 'done') return;
@@ -104,7 +106,7 @@
         <div class="summary">
           <div class="r"><span class="ri"><Icon name="keyboard" size={17} /></span>Клавиша вызова<span class="v">{#each keys(app.settings?.hotkey ?? '') as k, i (i)}{#if i}+{/if}<kbd>{k}</kbd>{/each}</span></div>
           <div class="r"><span class="ri"><Icon name="book" size={17} /></span>Правила<span class="v">{#if download === 'done'}<span class="ok"><Icon name="check" size={15} />{app.db.docs.length} документов, работают и без интернета</span>{:else}Загружаются…{/if}</span></div>
-          {#if app.aiEnabled}
+          {#if withAi}
             <div class="r"><span class="ri"><Icon name="spark" size={17} /></span>ИИ-помощник<span class="v">{#if ai.ready}<span class="ok"><Icon name="check" size={15} />Подключён · {ai.status?.provider}</span>{:else}Не подключён — можно позже{/if}</span></div>
           {/if}
         </div>
@@ -119,10 +121,10 @@
         <span class="sp"></span>
         <button class="btn primary" onclick={() => (step = 1)}>Начать настройку <Icon name="chevron" size={16} /></button>
       {:else}
-        <button class="btn ghost" onclick={() => (step = step === 4 ? (app.aiEnabled ? 3 : 2) : step - 1)}>Назад</button>
+        <button class="btn ghost" onclick={() => (step = step === 4 ? (withAi ? 3 : 2) : step - 1)}>Назад</button>
         <span class="sp"></span>
         {#if step === 1}<button class="btn primary" onclick={() => (step = 2)}>Готово, дальше <Icon name="chevron" size={16} /></button>
-        {:else if step === 2}<button class="btn primary" onclick={() => (step = app.aiEnabled ? 3 : 4)}>Дальше <Icon name="chevron" size={16} /></button>
+        {:else if step === 2}<button class="btn primary" onclick={() => (step = withAi ? 3 : 4)}>Дальше <Icon name="chevron" size={16} /></button>
         {:else if step === 4}<button class="btn primary" onclick={finish} disabled={download !== 'done'}>Открыть правила <Icon name="chevron" size={16} /></button>{/if}
       {/if}
     </div>

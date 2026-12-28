@@ -24,6 +24,8 @@ pub const LABEL: &str = "ask";
 pub const DEFAULT_W: f64 = 380.0;
 /// Меню хелпера открыто и управляет мышью — окно ответа кликабельно
 static MENU: AtomicBool = AtomicBool::new(false);
+/// Помощник на технических работах — микрофон не включаем (решает главное окно: команде можно)
+static PAUSED: AtomicBool = AtomicBool::new(false);
 /// Клавиша сейчас зажата
 static HELD: AtomicBool = AtomicBool::new(false);
 /// Запись идёт в режиме «нажал и говори»: клавишу «отпустили» почти сразу, слушаем до тишины;
@@ -172,6 +174,10 @@ fn press(app: &AppHandle) {
     if HELD.swap(true, Ordering::SeqCst) {
         return;
     }
+    if PAUSED.load(Ordering::SeqCst) {
+        show(app, json!({ "stage": "error", "error": "Голосовой помощник временно недоступен" }));
+        return;
+    }
     // Второе нажатие в режиме «нажал и говори» — закончить запись
     if FREE.swap(false, Ordering::SeqCst) && crate::voice::recording(app) {
         crate::voice::voice_stop(app.clone());
@@ -269,6 +275,11 @@ pub fn ask_show(app: AppHandle, state: Value) {
 }
 
 /// Окно ответа: закрыть (крестик или вышло время)
+#[tauri::command]
+pub fn ask_paused(on: bool) {
+    PAUSED.store(on, Ordering::SeqCst);
+}
+
 #[tauri::command]
 pub fn ask_hide(app: AppHandle) {
     hide(&app);

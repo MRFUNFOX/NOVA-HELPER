@@ -11,6 +11,7 @@
   import { dayLabel, people, searchHistory, type HistItem } from '../aiExtras';
   import { learn } from '../learn.svelte';
   import { mic } from '../voice.svelte';
+  import AiPause from './AiPause.svelte';
 
   /** Рассуждения модели: [S2] → номер пункта, [N1] → «разъяснение» — как в ответе */
   function thoughts(t: Turn) {
@@ -23,7 +24,7 @@
 
   /** Что показано: разговор или история вопросов */
   /** Чат или история вопросов. В меню в игре свой заголовок окна — оттуда переключают через bind:view */
-  let { view = $bindable('chat') }: { view?: 'chat' | 'history' } = $props();
+  let { view = $bindable('chat'), go = () => {} }: { view?: 'chat' | 'history'; go?: (id: 'rules' | 'laws') => void } = $props();
   // Вопрос могли задать в другом окне (голосом в игре — его задаёт главное окно): историю берём свежую
   $effect(() => { if (view === 'history') untrack(() => ai.reloadHistory()); });
   let hq = $state('');
@@ -133,17 +134,19 @@
   <header>
     <span class="title"><Icon name="spark" size={17} /> ИИ-помощник</span>
     <span class="tools">
-      {#if ai.ready}
+      {#if ai.ready && !app.aiPaused}
         <button class="tool" class:on={view === 'history'} title="История вопросов" aria-label="История вопросов" aria-pressed={view === 'history'} onclick={() => (view = view === 'history' ? 'chat' : 'history')}><Icon name="history" size={16} /></button>
       {/if}
-      {#if ai.turns.length && view === 'chat'}
+      {#if ai.turns.length && view === 'chat' && !app.aiPaused}
         <button class="tool" title="Начать заново" aria-label="Начать заново" onclick={() => ai.clear()} disabled={ai.busy}><Icon name="refresh" size={15} /></button>
       {/if}
       <button class="tool" aria-label="Закрыть" onclick={() => (app.aiOpen = false)}><Icon name="close" size={16} /></button>
     </span>
   </header>
 
-  {#if !ai.ready}
+  {#if app.aiPaused}
+    <AiPause {go} />
+  {:else if !ai.ready}
     <div class="body">
       <div class="setup-card">
         <span class="ico"><Icon name="spark" size={22} /></span>

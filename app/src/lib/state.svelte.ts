@@ -2,7 +2,7 @@ import type { RuleDocument } from '@shared/types';
 import { backend, checkAppUpdate, type AppUpdate, type CheckResult, type Db, type Settings } from './backend';
 import { buildIndex, search, type Hit, type Index } from './search';
 import type { IconName } from './components/Icon.svelte';
-import { PUBLIC } from './features';
+import { AI_PAUSED, PUBLIC } from './features';
 import { learn } from './learn.svelte';
 import { PIN_LIMIT, pinFrom, sameContent, type Pin } from './pins';
 import { changeCount } from './moves';
@@ -215,6 +215,8 @@ class AppState {
   get devMode() { return !!this.settings?.devMode; }
   /** ИИ-помощник виден: открыт для всех или включён режим разработчика */
   get aiEnabled() { return PUBLIC.ai || this.devMode; }
+  /** Помощник на технических работах (у команды — нет) */
+  get aiPaused() { return AI_PAUSED && !this.devMode && !learn.staffHere; }
   /** Закрепление пунктов, редактор окон и прозрачный фон: открыто всем или режим разработчика */
   get pinsEnabled() { return PUBLIC.pins || this.devMode; }
   /** Цены скупщиков: открыто всем или режим разработчика (нужны и окна поверх игры) */
@@ -523,7 +525,7 @@ class AppState {
 
   async markAiSetupDone() {
     // Пока помощник скрыт, игрок настройку не видел — не отмечаем, иначе потом она ему не покажется
-    if (!this.settings || this.settings.aiSetupDone || !this.aiEnabled) return;
+    if (!this.settings || this.settings.aiSetupDone || !this.aiEnabled || this.aiPaused) return;
     try { this.settings = await backend.saveSettings({ ...this.settings, aiSetupDone: true }); } catch { /* не страшно: покажем ещё раз */ }
   }
 
