@@ -1,0 +1,236 @@
+//! Напоминания о мероприятиях NOVA: часы идут в самой программе, а не в окне — свёрнутые окна Windows
+//! «усыпляет», и таймер в них опаздывал бы. Расписание — src/lib/events.json, общее с интерфейсом.
+//! Время мероприятий — по Москве (UTC+3 круглый год), день недели тоже по Москве.
+
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tauri::{AppHandle, Emitter, Manager};
+
+const DAY: i64 = 86_400;
+const MSK: i64 = 3 * 3600;
+/// Сколько секунд карточка на экране
+const SHOW: u64 = 8;
+/// Программа «проспала» дольше (компьютер спал) — пропущенное не догоняем
+const GAP: i64 = 60;
+
+#[derive(Deserialize)]
+struct Item {
+    id: String,
+    name: String,
+    times: Vec<String>,
+    days: Option<Vec<i64>>,
+}
+
+static ITEMS: LazyLock<Vec<Item>> =
+    LazyLock::new(|| serde_json::from_str(include_str!("../../src/lib/events.json")).unwrap_or_default());
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(default)]
+pub struct Saved {
+    /// id мероприятия → за сколько минут напомнить
+    on: HashMap<String, Vec<i64>>,
+    sound: bool,
+}
+impl Default for Saved {
+    fn default() -> Self {
+        Saved { on: HashMap::new(), sound: true }
+    }
+}
+static SAVED: LazyLock<Mutex<Saved>> = LazyLock::new(|| Mutex::new(Saved::default()));
+
+fn saved() -> Saved {
+    SAVED.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+#[derive(Debug, PartialEq, Clone)]
+struct Due {
+    id: String,
+    name: String,
+    mins: i64,
+    /// Начало, секунды UTC
+    start: i64,
+}
+
+fn seconds(hhmm: &str) -> Option<i64> {
+    let (h, m) = hhmm.split_once(':')?;
+    Some(h.parse::<i64>().ok()? * 3600 + m.parse::<i64>().ok()? * 60)
+}
+
+/// О чём пора напомнить: моменты напоминаний в промежутке (prev, now], секунды UTC
+fn due(items: &[Item], on: &HashMap<String, Vec<i64>>, prev: i64, now: i64) -> Vec<Due> {
+    let today = (now + MSK).div_euclid(DAY);
+    let mut out = Vec::new();
+    for e in items {
+        let Some(leads) = on.get(&e.id) else { continue };
+        // Завтра тоже: напоминание о мероприятии в 00:00 приходит ещё сегодня
+        for d in [today, today + 1] {
+            // 1 января 1970 — четверг; пн = 1 … вс = 7
+            if e.days.as_ref().is_some_and(|days| !days.contains(&((d + 3).rem_euclid(7) + 1))) {
+                continue;
+            }
+            for t in e.times.iter().filter_map(|t| seconds(t)) {
+                let start = d * DAY + t - MSK;
+                for &mins in leads {
+                    let at = start - mins * 60;
+                    if prev < at && at <= now {
+                        out.push(Due { id: e.id.clone(), name: e.name.clone(), mins, start });
+                    }
+                }
+            }
+        }
+    }
+    out.sort_by_key(|d| d.start);
+    out
+}
+
+fn path(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_config_dir().ok().map(|d| d.join("events.json"))
+}
+
+fn now() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
+}
+
+pub fn start(app: &AppHandle) {
+    if let Some(s) = path(app).and_then(|p| std::fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()) {
+        *SAVED.lock().unwrap_or_else(|e| e.into_inner()) = s;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let mut prev = now();
+        loop {
+            std::thread::sleep(Duration::from_secs(1));
+            let t = now();
+            // Часы перевели назад — ждём с нового времени, второй раз то же самое не показываем
+            let from = if t < prev || t - prev > GAP { t - 1 } else { prev };
+            let s = saved();
+            let list = due(&ITEMS, &s.on, from, t);
+            prev = t;
+            for (i, d) in list.iter().enumerate() {
+                // Несколько сразу — по очереди
+                if i > 0 {
+                    std::thread::sleep(Duration::from_secs(SHOW));
+                }
+                remind(&app, d, s.sound);
+            }
+        }
+    });
+}
+
+fn remind(app: &AppHandle, d: &Due, sound: bool) {
+    // Игра в полноэкранном режиме: поверх неё ничего не видно, а окно может её свернуть — только звук
+    if !crate::game::fullscreen() {
+        crate::notice::show_event(app, json!({ "id": d.id, "name": d.name, "mins": d.mins, "start": d.start * 1000 }), SHOW);
+    }
+    if sound {
+        ding();
+    }
+}
+
+fn ding() {
+    #[cfg(windows)]
+    {
+        use windows::core::PCWSTR;
+        use windows::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT};
+        static WAV: &[u8] = include_bytes!("../sounds/event.wav");
+        // Звук лежит в самой программе всё время её работы — играть из памяти в фоне можно
+        unsafe {
+            let _ = PlaySoundW(PCWSTR(WAV.as_ptr() as *const u16), None, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
+        }
+    }
+}
+
+#[tauri::command]
+pub fn events_get() -> Saved {
+    saved()
+}
+
+#[tauri::command]
+pub fn events_save(app: AppHandle, state: Saved) -> Result<(), String> {
+    *SAVED.lock().unwrap_or_else(|e| e.into_inner()) = state.clone();
+    let _ = app.emit("events-changed", &state);
+    let p = path(&app).ok_or("Не найдена папка настроек")?;
+    if let Some(dir) = p.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let tmp = p.with_extension("json.tmp");
+    std::fs::write(&tmp, serde_json::to_vec(&state).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &p).map_err(|e| e.to_string())
+}
+
+/// Кнопка «Показать пример». async — создавать окно из обычной команды на Windows нельзя: зависнет
+#[tauri::command]
+pub async fn events_example(app: AppHandle, id: String) {
+    if let Some(e) = ITEMS.iter().find(|e| e.id == id) {
+        remind(&app, &Due { id, name: e.name.clone(), mins: 15, start: now() + 900 }, saved().sound);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 31.12.2026 (четверг), время по Москве
+    fn msk(day: i64, h: i64, m: i64, s: i64) -> i64 {
+        20_818 * DAY + (day - 31) * DAY + h * 3600 + m * 60 + s - MSK
+    }
+    fn on(id: &str, leads: &[i64]) -> HashMap<String, Vec<i64>> {
+        HashMap::from([(id.to_string(), leads.to_vec())])
+    }
+    fn mins(v: Vec<Due>) -> Vec<i64> {
+        v.into_iter().map(|d| d.mins).collect()
+    }
+
+    #[test]
+    fn расписание_читается() {
+        assert_eq!(ITEMS.len(), 18);
+        assert!(ITEMS.iter().flat_map(|e| &e.times).all(|t| seconds(t).is_some()));
+    }
+
+    #[test]
+    fn напоминает_ровно_один_раз() {
+        // Цех в 15:15, шаг часов — секунда: за час перед началом по одному разу на каждую отметку
+        let o = on("ceh", &[30, 15, 10, 5]);
+        let mut got = Vec::new();
+        for t in msk(31, 14, 30, 0)..msk(31, 15, 20, 0) {
+            got.extend(due(&ITEMS, &o, t - 1, t));
+        }
+        assert!(got.iter().all(|d| d.start == msk(31, 15, 15, 0)));
+        assert_eq!(mins(got), [30, 15, 10, 5]);
+    }
+
+    #[test]
+    fn пропущенная_секунда_не_теряет_напоминание() {
+        let t = msk(31, 15, 0, 0);
+        assert_eq!(mins(due(&ITEMS, &on("ceh", &[15]), t - 2, t + 3)), [15]);
+    }
+
+    #[test]
+    fn полночь_напоминает_накануне() {
+        let t = msk(31, 23, 45, 0);
+        let d = due(&ITEMS, &on("resources", &[15]), t - 1, t);
+        assert_eq!(d.len(), 1);
+        assert_eq!(d[0].start, msk(32, 0, 0, 0));
+    }
+
+    #[test]
+    fn только_в_свои_дни() {
+        let t = |day| msk(day, 21, 50, 0);
+        // Четверг — авианосец, банка нет; суббота — наоборот
+        assert_eq!(due(&ITEMS, &on("bank", &[5]), t(31) - 1, t(31)).len(), 0);
+        assert_eq!(due(&ITEMS, &on("carrier", &[5]), t(31) - 1, t(31)).len(), 1);
+        assert_eq!(due(&ITEMS, &on("bank", &[5]), t(33) - 1, t(33)).len(), 1);
+        assert_eq!(due(&ITEMS, &on("carrier", &[5]), t(33) - 1, t(33)).len(), 0);
+    }
+
+    #[test]
+    fn не_выбрано_молчит() {
+        let t = msk(31, 15, 0, 0);
+        assert!(due(&ITEMS, &on("ceh", &[]), t - 1, t).is_empty());
+        assert!(due(&ITEMS, &HashMap::new(), t - 1, t).is_empty());
+    }
+}

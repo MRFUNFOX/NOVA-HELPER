@@ -156,6 +156,10 @@ export const backend = {
   adsSave: (name: string, png: string) => invoke<string>('ads_save', { name, png }),
   adsReveal: (path: string) => invoke<void>('ads_reveal', { path }),
   /** Меню поверх игры: раскладка (меню, окна, прозрачность) и «спрятать» */
+  /** Напоминания о мероприятиях: что выбрал игрок */
+  eventsGet: () => invoke<EventsSaved>('events_get'),
+  eventsSave: (state: EventsSaved) => invoke<void>('events_save', { state }),
+  eventsExample: (id: string) => invoke<void>('events_example', { id }),
   gameMenuLayout: () => invoke<unknown>('game_menu_layout'),
   gameMenuSave: (layout: unknown) => invoke<void>('game_menu_save', { layout }),
   gameMenuHide: () => invoke<void>('game_menu_hide'),
@@ -251,6 +255,9 @@ export const backend = {
     return listen(event, (e) => cb(e.payload));
   },
 };
+
+/** Выбор игрока в «Мероприятиях»: за сколько минут напоминать о каждом */
+export interface EventsSaved { on: Record<string, number[]>; sound: boolean }
 
 // ── Обновление самой программы ──
 export interface AppUpdate {
@@ -742,6 +749,12 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
       return { inGame: params.has('ingame'), fullscreen: params.has('fullscreen'), running: params.has('ingame') || params.has('running') || params.has('fullscreen') };
     case 'hotkey_status':
       return !params.has('keybusy');
+    case 'events_get':
+      try { return JSON.parse(localStorage.getItem('nova.events') ?? '') as unknown; } catch { return { on: {}, sound: true }; }
+    case 'events_save':
+      localStorage.setItem('nova.events', JSON.stringify(args!.state));
+      return;
+    case 'events_example':
     case 'game_menu_open':
     case 'notice_show':
       console.debug('[макет]', cmd, args ?? '');

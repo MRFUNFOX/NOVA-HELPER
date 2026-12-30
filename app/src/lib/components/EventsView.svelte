@@ -2,13 +2,13 @@
   // «Мероприятия»: ближайшее крупно, ниже — все мероприятия с выбором, за сколько минут напомнить.
   // Один компонент для Центра и окна в игре. Время — по часам игрока, рядом мелко МСК.
   import { EVENTS, FREE_EVENTS, LEADS, mskAt, nextStart, startsOn, type GameEvent } from '../events';
+  import { eventArt as art } from '../eventArt';
+  import { backend } from '../backend';
   import { events } from '../events.svelte';
   import { markSeen } from '../newmark.svelte';
 
   markSeen('events');
 
-  const ART = import.meta.glob<string>('../../assets/events/*.webp', { eager: true, query: '?url', import: 'default' });
-  const art = (id: string) => ART[`../../assets/events/${id}.webp`] ?? '';
 
   // ?now= — только для макетов при разработке
   const shift = import.meta.env.DEV ? (Date.parse(new URLSearchParams(location.search).get('now') ?? '') || Date.now()) - Date.now() : 0;
@@ -72,8 +72,11 @@
       <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.6h2.8l4-3.3v11.4l-4-3.3H3.5V7.6Z" />{#if events.sound}<path d="M13.3 7.4a3.6 3.6 0 0 1 0 5.2M15.4 5.3a6.6 6.6 0 0 1 0 9.4" />{:else}<path d="m13.5 8 4 4M17.5 8l-4 4" />{/if}</svg>
       {events.sound ? 'Со звуком' : 'Без звука'}
     </button>
+    <button class="snd on" title="Так напоминание выглядит поверх игры" onclick={() => void backend.eventsExample(first.e.id).catch(() => {})}>Показать пример</button>
     <span class="cap">Напомнить за, минут</span>
   </div>
+
+  <p class="hint">Напоминания приходят, пока NOVA HELPER запущен. Окно можно закрыть: программа останется у часов.</p>
 
   {#if !shown.length}
     <div class="empty"><b>Пока ничего не выбрано</b><span>Нажмите колокольчик или нужные минуты у мероприятия, и оно появится здесь.</span><button onclick={() => (mine = false)}>Показать все</button></div>
@@ -155,6 +158,7 @@
   .snd:hover { background: #262626; }
   .cap { margin-left: auto; width: 164px; margin-right: 14px; text-align: center; font-size: 12px; font-weight: 600; color: var(--e-mute); white-space: nowrap; }
 
+  .hint { margin: 0 4px 10px; font-size: 12.5px; color: var(--e-mute); }
   .rows { display: flex; flex-direction: column; gap: 6px; }
   .row { position: relative; display: grid; grid-template-columns: 170px minmax(0, 1fr) 210px auto; align-items: center; gap: 16px; height: 74px; padding-right: 14px; border-radius: 16px; overflow: hidden; background: var(--e-card); isolation: isolate; }
   .row .cover { position: absolute; left: 0; top: 0; z-index: -1; width: 270px; height: 100%; object-fit: cover; object-position: center 45%; -webkit-mask-image: linear-gradient(90deg, #000 30%, transparent); mask-image: linear-gradient(90deg, #000 30%, transparent); filter: brightness(0.62); transition: filter 0.2s; }

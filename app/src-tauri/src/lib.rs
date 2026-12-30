@@ -2,6 +2,7 @@ mod ads;
 mod ai;
 mod ask;
 mod game;
+mod events;
 mod gamemenu;
 mod stats;
 mod overlay;
@@ -250,6 +251,9 @@ pub fn run() {
             game_menu_open,
             notice::notice_show,
             notice::notice_ready,
+            events::events_get,
+            events::events_save,
+            events::events_example,
             update::update_check,
             update::update_install,
             names::name_count,
@@ -340,6 +344,8 @@ pub fn run() {
             pins::sync(&handle);
             // Следим, в игре ли игрок (тоже пока только в режиме разработчика)
             game::watch(handle.clone());
+            // Напоминания о мероприятиях
+            events::start(&handle);
             // Плагин «Запись и откат»: клавиши и сторож, если установлен
             recorder::start(&handle);
             // Меню поверх игры создаётся, когда игрок заходит в GTA (game::watch → gamemenu::game_changed)

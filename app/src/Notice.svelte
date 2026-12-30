@@ -1,10 +1,13 @@
 <script lang="ts">
+  import EventNotice from './lib/components/EventNotice.svelte';
   // Уведомление одной строкой сверху по центру (утверждено 10.12.2026, без обводки): значок, текст, жёлтый номер,
   // тонкая полоска времени снизу. Окно не берёт фокус и пропускает мышь; прячет его программа.
-  type N = { text: string; badge?: string | null; icon?: string; secs?: number };
+  type Ev = { id: string; name: string; mins: number; start: number };
+  type N = { event?: Ev; text?: string; badge?: string | null; icon?: string; secs?: number };
   const q = new URLSearchParams(location.search);
   let n = $state<N | null>(q.get('text') ? { text: q.get('text')!, badge: q.get('badge'), icon: q.get('icon') ?? 'download', secs: 8 } : null);
   let run = $state(0);
+  if (import.meta.env.DEV && q.has('event')) n = { event: { id: q.get('event')!, name: q.get('name') ?? '', mins: Number(q.get('mins') ?? 15), start: Date.now() + 900_000 }, secs: 60 };
 
   $effect(() => {
     if (!('__TAURI_INTERNALS__' in window)) return;
@@ -17,7 +20,9 @@
   });
 </script>
 
-{#if n}
+{#if n?.event}
+  {#key run}<EventNotice {...n.event} secs={n.secs} />{/key}
+{:else if n}
   {#key run}
     <div class="n" role="status">
       <span class="ic" class:red={n.icon === 'rec' || n.icon === 'warn'} aria-hidden="true">
