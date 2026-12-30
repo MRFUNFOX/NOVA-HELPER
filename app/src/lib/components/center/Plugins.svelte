@@ -1,17 +1,16 @@
 <script lang="ts">
   // «Плагины» в Центре (макет 28-shelf-release, утверждён 10.12.2026): вертикальные карточки-обложки.
   // К выпуску 0.9.14 только два плагина, оба «Скоро» (решение владельца: «заинтриговать»), и «Предложить плагин».
+  // «Помощник жалоб» убран 30.12.2026: отложен надолго, игроки о нём спрашивали (решение владельца).
   // «Запись и откат» — ставится отсюда (12.12.2026): «Установить» → «Открыть» (панель слева в игре, Alt+X).
   import Icon from '../Icon.svelte';
   import { app } from '../../state.svelte';
   import { backend, type RecState } from '../../backend';
   import rec from '../../../assets/center-cov-rec.svg';
-  import doc from '../../../assets/center-cov-doc.svg';
   import add from '../../../assets/center-cov-add.svg';
 
   const PLUGINS = [
     { id: 'rec', name: 'Запись и откат', text: 'Последние 15 минут игры — одной клавишей', tag: 'Инструмент', cover: rec },
-    { id: 'complaint', name: 'Помощник жалоб', text: 'Жалоба на форум по правилам и шанс', tag: 'Инструмент', cover: doc },
   ];
   function suggest() { app.centerPart = 'contact'; app.view = { kind: 'settings' }; }
 
@@ -101,8 +100,6 @@
   </button>
 </div>
 
-<div class="combo"><Icon name="layers" size={18} /><span><b>Запись и откат + Помощник жалоб</b> будут работать вместе: сохранил откат — и сразу «Подать жалобу».</span></div>
-
 <style>
   .c-seg button:disabled { cursor: default; opacity: 0.6; }
   .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 16px; padding: 4px 56px 20px; align-content: start; }
@@ -133,7 +130,4 @@
   .err { color: #ff8a8d !important; }
   .add { border-style: dashed; border-color: rgba(255, 255, 255, 0.12); background: transparent; cursor: pointer; }
   .add:hover { border-color: rgba(255, 195, 0, 0.45); }
-  .combo { margin: auto 56px 24px; display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 16px; border: 1px solid rgba(255, 195, 0, 0.3); background: rgba(255, 195, 0, 0.05); font-size: 13.5px; color: #d9d8dc; }
-  .combo :global(svg) { color: var(--accent); flex: none; }
-  .combo b { color: #fff; }
 </style>
