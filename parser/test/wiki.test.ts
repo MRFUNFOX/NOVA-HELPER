@@ -75,7 +75,11 @@ describe('вики: главная', () => {
 
 describe('вики: полный слепок', () => {
   it('группы страниц и данные страницы', async () => {
-    const { groupOf, pageOf, shardOf } = await import('../src/wiki-raw.js');
+    const { groupOf, needsFetch, pageOf, shardOf } = await import('../src/wiki-raw.js');
+    expect(needsFetch(undefined, 'a')).toBe(true);
+    expect(needsFetch({ lastmod: 'a' }, 'a')).toBe(false);
+    expect(needsFetch({ lastmod: 'a' }, 'b')).toBe(true);
+    expect(needsFetch({ lastmod: '' }, '')).toBe(true); // без даты — «Изменения проекта» обновляются каждый раз
     expect(groupOf('https://wiki.nova-rp.com/')).toBe('home');
     expect(groupOf('https://wiki.nova-rp.com/items')).toBe('top');
     expect(groupOf('https://wiki.nova-rp.com/items/ak-47')).toBe('item');

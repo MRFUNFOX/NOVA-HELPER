@@ -10,6 +10,10 @@ on:
     branches: [center]
     paths: ['parser/src/wiki-raw.ts', '.github/workflows/wiki-raw.yml']
   workflow_dispatch:
+    inputs:
+      budget:
+        description: 'Лимит времени, минут (2 — только главные страницы и «Изменения проекта»)'
+        default: '320'
 
 concurrency:
   group: wiki-raw
@@ -46,7 +50,7 @@ jobs:
       - name: Сбор страниц
         id: raw
         working-directory: parser
-        run: npx tsx src/wiki-raw.ts --out ../out --budget-min 320
+        run: npx tsx src/wiki-raw.ts --out ../out --budget-min ${{ inputs.budget || '320' }}
 
       - name: Публикация в ветку data
         if: steps.raw.outputs.changed == 'true'

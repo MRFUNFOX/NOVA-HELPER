@@ -95,6 +95,12 @@ async function get(url: string): Promise<string> {
   }
 }
 
+/**
+ * Скачивать ли страницу. Без даты в карте сайта (главная, «Изменения проекта» и ещё 4) — всегда:
+ * узнать, изменилась ли она, больше неоткуда. До 30.12.2026 такие не обновлялись вовсе, и изменения застряли на 5 декабря.
+ */
+export const needsFetch = (known: { lastmod: string } | undefined, lastmod: string) => !known || !lastmod || known.lastmod !== lastmod;
+
 const readJson = <T>(p: string, d: T): T => (existsSync(p) ? (JSON.parse(readFileSync(p, 'utf8')) as T) : d);
 
 async function main() {
@@ -117,7 +123,7 @@ async function main() {
   // Сначала то, чего ещё нет, потом изменившееся; статьи и каталоги — раньше длинного списка предметов
   const order: Group[] = ['home', 'top', 'article', 'catalogIndex', 'catalog', 'vehicle', 'item'];
   const todo = urls
-    .filter((u) => !index[u.url] || (u.lastmod && index[u.url]!.lastmod !== u.lastmod))
+    .filter((u) => needsFetch(index[u.url], u.lastmod))
     .sort((a, b) => Number(!!index[a.url]) - Number(!!index[b.url]) || order.indexOf(a.group) - order.indexOf(b.group));
   console.log(`Страниц в карте сайта: ${urls.length}, нужно скачать: ${todo.length}`);
 
