@@ -9,7 +9,8 @@
 #![cfg(windows)]
 
 use crate::rec2_core::{self as core, Ring};
-use std::path::{Path, PathBuf};
+use crate::rec_mp4;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -60,7 +61,36 @@ pub struct Stats {
     pub dropped: AtomicU64,
 }
 
+/// Снимок экрана: точки BGRA подряд, без отступов между строками
+pub struct Shot { pub w: u32, pub h: u32, pub bgra: Vec<u8> }
+/// Кто-то ждёт снимок: главный цикл отдаст ближайший кадр
+type ShotSlot = Mutex<Option<std::sync::mpsc::Sender<Result<Shot, String>>>>;
+
+/// Что уже известно о картинке — для оглавления mp4 (SPS, PPS, размер)
+#[derive(Default, Clone)]
+struct Meta { sps: Vec<u8>, pps: Vec<u8>, size: (u32, u32) }
+
+/// Всё, что нужно для сохранения повтора; двигатель при этом пишет дальше
+pub struct Pending {
+    video: rec_mp4::Video,
+    audio: Vec<rec_mp4::Source>,
+    ring: Arc<Mutex<Option<Ring>>>,
+    aring: Arc<Mutex<Vec<Ring>>>,
+}
+
+impl Pending {
+    /// Собрать .mp4 за один проход. Возвращает длину, секунды
+    pub fn write(self, out: &std::path::Path) -> std::io::Result<f64> {
+        rec_mp4::write(out, &self.video, &self.audio, |track, off| match track {
+            0 => self.ring.lock().unwrap().as_ref().is_some_and(|r| r.holds(off)),
+            i => self.aring.lock().unwrap().get(i - 1).is_some_and(|r| r.holds(off)),
+        })
+    }
+}
+
 pub struct Engine {
+    shot: Arc<ShotSlot>,
+    meta: Arc<Mutex<Meta>>,
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
     ring: Arc<Mutex<Option<Ring>>>,
@@ -81,6 +111,8 @@ impl Engine {
         let stop = Arc::new(AtomicBool::new(false));
         let ring: Arc<Mutex<Option<Ring>>> = Arc::new(Mutex::new(None));
         let aring: Arc<Mutex<Vec<Ring>>> = Arc::new(Mutex::new(Vec::new()));
+        let shot: Arc<ShotSlot> = Arc::default();
+        let meta: Arc<Mutex<Meta>> = Arc::default();
         let stats = Arc::new(Stats::default());
         let info = Arc::new(Mutex::new(String::new()));
         let error = Arc::new(Mutex::new(None));
@@ -89,9 +121,9 @@ impl Engine {
         let fps = cfg.fps.clamp(30, 60);
         let acfg = cfg.clone();
         let th = {
-            let (stop, ring, stats, info, error) = (stop.clone(), ring.clone(), stats.clone(), info.clone(), error.clone());
+            let (stop, ring, stats, info, error, shot, meta) = (stop.clone(), ring.clone(), stats.clone(), info.clone(), error.clone(), shot.clone(), meta.clone());
             std::thread::Builder::new().name("rec2".into()).spawn(move || {
-                let r = run(&cfg, t0, &stop, &ring, &stats, &info, &tx);
+                let r = run(&cfg, t0, &stop, &ring, &stats, &info, &shot, &meta, &tx);
                 if let Err(e) = r {
                     let _ = tx.send(Err(e.clone()));
                     *error.lock().unwrap() = Some(e);
@@ -111,7 +143,7 @@ impl Engine {
                         }
                     }).ok()
                 };
-                Ok(Engine { stop, thread: Some(th), ring, aring, athread, stats, info, error, t0, fps })
+                Ok(Engine { shot, meta, stop, thread: Some(th), ring, aring, athread, stats, info, error, t0, fps })
             }
             Ok(Err(e)) => { let _ = th.join(); Err(e) }
             Err(_) => { stop.store(true, Ordering::SeqCst); Err("Запись не запустилась за 10 секунд".into()) }
@@ -120,65 +152,25 @@ impl Engine {
 
     pub fn running(&self) -> bool { self.thread.as_ref().is_some_and(|t| !t.is_finished()) }
 
-    /// Сохранить последние `secs` секунд в `out` (.mp4). Склейку в mp4 делает ffmpeg (-c copy), без перекодирования.
-    pub fn save(&self, secs: u32, ffmpeg: &Path, out: &Path) -> Result<(), String> {
-        let tmp = out.with_extension("h264");
-        let tv0;
-        {
-            let mut g = self.ring.lock().unwrap();
-            let r = g.as_mut().ok_or("Буфер ещё не готов")?;
-            let now = self.t0.elapsed().as_micros() as u64;
-            let from = now.saturating_sub(secs as u64 * 1_000_000);
-            let pk = r.range(from);
-            if pk.is_empty() { return Err("В буфере пока пусто".into()); }
-            tv0 = pk[0].t;
-            let mut f = std::io::BufWriter::new(std::fs::File::create(&tmp).map_err(|e| e.to_string())?);
-            use std::io::Write;
-            for p in &pk {
-                let b = r.read(p).map_err(|e| e.to_string())?;
-                f.write_all(&b).map_err(|e| e.to_string())?;
-            }
-            f.flush().map_err(|e| e.to_string())?;
-        }
-        // Звук: те же секунды, с первого кадра не раньше картинки; сдвиг — через -itsoffset
-        let mut auds: Vec<(PathBuf, u64)> = Vec::new();
-        {
-            let mut g = self.aring.lock().unwrap();
-            for (i, r) in g.iter_mut().enumerate() {
-                let (pk, off) = core::audio_from(r.range(tv0), tv0);
-                if pk.is_empty() { continue; }
-                let p = out.with_extension(format!("a{i}.aac"));
-                let Ok(f) = std::fs::File::create(&p) else { continue };
-                let mut f = std::io::BufWriter::new(f);
-                use std::io::Write;
-                for k in &pk { if let Ok(b) = r.read(k) { let _ = f.write_all(&b); } }
-                let _ = f.flush();
-                auds.push((p, off));
-            }
-        }
-        let mut c = std::process::Command::new(ffmpeg);
-        {
-            use std::os::windows::process::CommandExt;
-            c.creation_flags(0x0800_0000); // без окна консоли
-        }
-        c.args(["-hide_banner", "-loglevel", "error", "-y", "-fflags", "+genpts", "-r"])
-            .arg(self.fps.to_string())
-            .arg("-i").arg(&tmp);
-        for (p, off) in &auds {
-            c.args(["-itsoffset", &format!("{:.3}", *off as f64 / 1e6), "-i"]).arg(p);
-        }
-        c.args(["-map", "0:v"]);
-        for i in 0..auds.len() { c.args(["-map", &format!("{}:a", i + 1)]); }
-        let st = c.args(["-c", "copy", "-shortest", "-movflags", "+faststart"])
-            .arg(out)
-            .output()
-            .map_err(|e| e.to_string())?;
-        let _ = std::fs::remove_file(&tmp);
-        for (p, _) in &auds { let _ = std::fs::remove_file(p); }
-        if !st.status.success() {
-            return Err(format!("Не удалось собрать ролик: {}", String::from_utf8_lossy(&st.stderr).trim()));
-        }
-        Ok(())
+    /// Последние `secs` секунд — что и откуда сохранять. Быстро: диск не читаем, запись не держим
+    pub fn pending(&self, secs: u32) -> Result<Pending, String> {
+        let now = self.t0.elapsed().as_micros() as u64;
+        let src = self.ring.lock().unwrap().as_ref().ok_or("Буфер ещё не готов")?.source(now.saturating_sub(secs as u64 * 1_000_000));
+        let Some(first) = src.packets.first() else { return Err("В буфере пока пусто".into()) };
+        let from = first.t;
+        let audio = self.aring.lock().unwrap().iter().map(|r| r.source(from)).collect();
+        let m = self.meta.lock().unwrap().clone();
+        Ok(Pending {
+            video: rec_mp4::Video { src, size: m.size, fps: self.fps, sps: m.sps, pps: m.pps },
+            audio, ring: self.ring.clone(), aring: self.aring.clone(),
+        })
+    }
+
+    /// Попросить снимок ближайшего кадра игры (в родном размере)
+    pub fn ask_shot(&self) -> std::sync::mpsc::Receiver<Result<Shot, String>> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        *self.shot.lock().unwrap() = Some(tx);
+        rx
     }
 
     pub fn stop(mut self) { self.halt(); }
@@ -223,6 +215,79 @@ unsafe fn crop_of(h: HWND, mon: &RECT) -> Option<(u32, u32, u32, u32)> {
     let r = (p.x + rc.right).min(mon.right);
     let b = (p.y + rc.bottom).min(mon.bottom);
     (r - l >= 64 && b - t >= 64).then(|| ((l - mon.left) as u32, (t - mon.top) as u32, (r - l) as u32, (b - t) as u32))
+}
+
+/// Точки текстуры BGRA — в память компьютера
+fn read_texture(dev: &ID3D11Device, ctx: &ID3D11DeviceContext, t: &ID3D11Texture2D) -> Result<Shot, String> {
+    unsafe {
+        let mut d = D3D11_TEXTURE2D_DESC::default();
+        t.GetDesc(&mut d);
+        let desc = D3D11_TEXTURE2D_DESC {
+            Width: d.Width, Height: d.Height, MipLevels: 1, ArraySize: 1, Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 }, Usage: D3D11_USAGE_STAGING,
+            BindFlags: 0, CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32, MiscFlags: 0,
+        };
+        let mut st = None;
+        hr(dev.CreateTexture2D(&desc, None, Some(&mut st)), "Снимок")?;
+        let st = st.ok_or("Снимок")?;
+        ctx.CopySubresourceRegion(&st, 0, 0, 0, 0, t, 0, None);
+        let mut m = D3D11_MAPPED_SUBRESOURCE::default();
+        hr(ctx.Map(&st, 0, D3D11_MAP_READ, 0, Some(&mut m)), "Снимок")?;
+        let row = d.Width as usize * 4;
+        let mut bgra = Vec::with_capacity(row * d.Height as usize);
+        for y in 0..d.Height as usize {
+            bgra.extend_from_slice(std::slice::from_raw_parts((m.pData as *const u8).add(y * m.RowPitch as usize), row));
+        }
+        ctx.Unmap(&st, 0);
+        Ok(Shot { w: d.Width, h: d.Height, bgra })
+    }
+}
+
+/// Снимок без двигателя (мгновенный повтор выключен): на миг открыть копию экрана и взять кадр
+pub fn snapshot() -> Result<Shot, String> {
+    unsafe {
+        let hwnd = game_window();
+        let mon = match hwnd { Some(h) => MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), None => MonitorFromWindow(HWND::default(), MONITOR_DEFAULTTOPRIMARY) };
+        let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        let _ = GetMonitorInfoW(mon, &mut mi);
+        let (ad, output) = output_of(mon).ok_or("Не нашёл монитор с игрой")?;
+        let (mut dev, mut ctx) = (None, None);
+        hr(D3D11CreateDevice(&ad, D3D_DRIVER_TYPE_UNKNOWN, HMODULE::default(), D3D11_CREATE_DEVICE_BGRA_SUPPORT, None, D3D11_SDK_VERSION, Some(&mut dev), None, Some(&mut ctx)), "Видеокарта")?;
+        let (dev, ctx) = (dev.ok_or("Видеокарта")?, ctx.ok_or("Видеокарта")?);
+        let dup = hr(output.DuplicateOutput(&dev), "Копия экрана")?;
+        // Первый кадр бывает пустым: ждём настоящий, а если экран не меняется — берём, что есть
+        for i in 0..10 {
+            let mut fi = DXGI_OUTDUPL_FRAME_INFO::default();
+            let mut res: Option<IDXGIResource> = None;
+            match dup.AcquireNextFrame(100, &mut fi, &mut res) {
+                Ok(()) => {}
+                Err(e) if e.code() == DXGI_ERROR_WAIT_TIMEOUT => continue,
+                Err(e) => return Err(format!("Копия экрана: {e}")),
+            }
+            let t = res.and_then(|r| r.cast::<ID3D11Texture2D>().ok());
+            if let (Some(t), true) = (t, fi.LastPresentTime != 0 || i == 9) {
+                let mut d = D3D11_TEXTURE2D_DESC::default();
+                t.GetDesc(&mut d);
+                let (x, y, w, h) = hwnd.and_then(|h| crop_of(h, &mi.rcMonitor)).unwrap_or((0, 0, d.Width, d.Height));
+                let (w, h) = (w.min(d.Width.saturating_sub(x)), h.min(d.Height.saturating_sub(y)));
+                let desc = D3D11_TEXTURE2D_DESC {
+                    Width: w, Height: h, MipLevels: 1, ArraySize: 1, Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                    SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 }, Usage: D3D11_USAGE_DEFAULT,
+                    BindFlags: D3D11_BIND_RENDER_TARGET.0 as u32, CPUAccessFlags: 0, MiscFlags: 0,
+                };
+                let mut own = None;
+                hr(dev.CreateTexture2D(&desc, None, Some(&mut own)), "Снимок")?;
+                let own = own.ok_or("Снимок")?;
+                let b = D3D11_BOX { left: x, top: y, front: 0, right: x + w, bottom: y + h, back: 1 };
+                ctx.CopySubresourceRegion(&own, 0, 0, 0, 0, &t, 0, Some(&b));
+                let r = read_texture(&dev, &ctx, &own);
+                let _ = dup.ReleaseFrame();
+                return r;
+            }
+            let _ = dup.ReleaseFrame();
+        }
+        Err("Экран не отдал картинку — попробуйте ещё раз".into())
+    }
 }
 
 /// Откуда берём кадры
@@ -294,7 +359,7 @@ fn hr<T>(r: windows::core::Result<T>, what: &str) -> Result<T, String> { r.map_e
 #[allow(clippy::too_many_arguments)]
 fn run(
     cfg: &Cfg, t0: Instant, stop: &AtomicBool, ring_slot: &Mutex<Option<Ring>>, stats: &Stats,
-    info: &Mutex<String>, ready: &std::sync::mpsc::Sender<Result<(), String>>,
+    info: &Mutex<String>, shot: &ShotSlot, meta: &Mutex<Meta>, ready: &std::sync::mpsc::Sender<Result<(), String>>,
 ) -> Result<(), String> {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
@@ -428,6 +493,7 @@ fn run(
     let enc = Encoder::new(&dev, out, fps, kbps)?;
     let ring = Ring::create(&cfg.dir.join("replay.buf"), core::ring_bytes(kbps, cfg.minutes)).map_err(|e| e.to_string())?;
     *ring_slot.lock().unwrap() = Some(ring);
+    meta.lock().unwrap().size = out;
     *info.lock().unwrap() = format!("захват: {what} {}x{} → {}x{} · {fps} к/с · {} кбит/с · кодер: {}", src_size.0, src_size.1, out.0, out.1, kbps, enc.name);
     let _ = ready.send(Ok(()));
 
@@ -446,6 +512,7 @@ fn run(
         if got { have = true; }
         if !have { n += 1; continue; }
         if !got { stats.repeats.fetch_add(1, Ordering::Relaxed); }
+        if let Some(tx) = shot.lock().unwrap().take() { let _ = tx.send(read_texture(&dev, &ctx, &src)); }
         // Размер и цвет — на видеокарте
         let ov = &out_views[slot];
         let stream = D3D11_VIDEO_PROCESSOR_STREAM {
@@ -467,6 +534,14 @@ fn run(
         stats.frames.fetch_add(1, Ordering::Relaxed);
         // Забрать готовые сжатые кадры
         for (t100, data, key) in enc.drain()? {
+            // Сразу в виде для mp4: при сохранении останется только переложить байты
+            let a = rec_mp4::to_avcc(&data);
+            if a.sps.is_some() || a.pps.is_some() {
+                let mut m = meta.lock().unwrap();
+                if let Some(x) = a.sps { m.sps = x; }
+                if let Some(x) = a.pps { m.pps = x; }
+            }
+            let data = a.data;
             if let Some(r) = ring_slot.lock().unwrap().as_mut() {
                 let _ = r.push(t100 / 10, &data, key);
             }
@@ -704,7 +779,10 @@ fn run_audio(cfg: &Cfg, t0: Instant, stop: &AtomicBool, rings: &Mutex<Vec<Ring>>
             let ts = sent * 10_000_000 / core::AUDIO_RATE as u64; // сотни нс от t0
             for (i, pcm) in tr.iter().enumerate() {
                 for (t100, data) in encs[i].encode(pcm, ts, CHUNK * 10_000_000 / core::AUDIO_RATE as u64)? {
-                    if let Some(r) = rings.lock().unwrap().get_mut(i) { let _ = r.push(t100 / 10, &data, true); }
+                    for (k, fr) in rec_mp4::adts_frames(&data).into_iter().enumerate() {
+                        let t = t100 / 10 + k as u64 * 1024 * 1_000_000 / core::AUDIO_RATE as u64;
+                        if let Some(r) = rings.lock().unwrap().get_mut(i) { let _ = r.push(t, fr, true); }
+                    }
                 }
             }
             sent += CHUNK;

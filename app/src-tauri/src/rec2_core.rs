@@ -4,7 +4,9 @@
 
 use std::collections::VecDeque;
 use std::fs::{File, OpenOptions};
-use std::io::{Read, Seek, SeekFrom, Write};
+#[cfg(test)]
+use std::io::Read;
+use std::io::{Seek, SeekFrom, Write};
 use std::path::Path;
 
 /// Высоты, которые предлагаем игроку (выше монитора не показываем)
@@ -80,6 +82,7 @@ pub struct Packet {
 /// старое затирается. Файл не растёт, кусочков нет.
 pub struct Ring {
     file: File,
+    path: std::path::PathBuf,
     cap: u64,
     head: u64,
     idx: VecDeque<Packet>,
@@ -89,7 +92,7 @@ impl Ring {
     pub fn create(path: &Path, cap: u64) -> std::io::Result<Ring> {
         let file = OpenOptions::new().read(true).write(true).create(true).truncate(true).open(path)?;
         file.set_len(cap)?;
-        Ok(Ring { file, cap: cap.max(1 << 20), head: 0, idx: VecDeque::new() })
+        Ok(Ring { file, path: path.to_path_buf(), cap: cap.max(1 << 20), head: 0, idx: VecDeque::new() })
     }
 
     pub fn push(&mut self, t: u64, data: &[u8], key: bool) -> std::io::Result<()> {
@@ -114,6 +117,14 @@ impl Ring {
         Ok(())
     }
 
+    /// Кадры с момента `from` для сохранения. Сам файл читают отдельно, буфер при этом пишется дальше
+    pub fn source(&self, from: u64) -> crate::rec_mp4::Source {
+        crate::rec_mp4::Source { path: self.path.clone(), cap: self.cap, packets: self.range(from) }
+    }
+
+    /// Байты с этой позиции ещё не затёрты новыми кадрами
+    pub fn holds(&self, off: u64) -> bool { off >= self.head.saturating_sub(self.cap) }
+
     /// Самое старое время, которое ещё есть в буфере (мкс)
     pub fn oldest(&self) -> Option<u64> { self.idx.iter().find(|p| p.key).map(|p| p.t) }
     pub fn newest(&self) -> Option<u64> { self.idx.back().map(|p| p.t) }
@@ -127,6 +138,7 @@ impl Ring {
         self.idx.iter().skip(start).copied().collect()
     }
 
+    #[cfg(test)]
     pub fn read(&mut self, p: &Packet) -> std::io::Result<Vec<u8>> {
         let mut buf = vec![0u8; p.len as usize];
         let pos = p.off % self.cap;
@@ -179,13 +191,6 @@ pub fn tracks(mic: &[f32], sys: &[f32], mic_on: bool, sys_on: bool, split: bool)
     }
 }
 
-/// Звук для ролика: кадры не раньше картинки `tv0`. Возвращает кадры и на сколько звук начинается позже картинки (мкс)
-pub fn audio_from(pk: Vec<Packet>, tv0: u64) -> (Vec<Packet>, u64) {
-    let v: Vec<Packet> = pk.into_iter().filter(|p| p.t >= tv0).collect();
-    let off = v.first().map_or(0, |p| p.t - tv0);
-    (v, off)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -222,10 +227,6 @@ mod tests {
         assert_eq!(two.len(), 2);
         assert_eq!(two[0][2], to_i16(0.9)); // 1 — компьютер
         assert!(two[1].iter().all(|x| *x == 0)); // микрофон выключен
-        let pk = |t| Packet { t, off: 0, len: 1, key: true };
-        let (v, off) = audio_from(vec![pk(990_000), pk(1_011_000), pk(1_032_000)], 1_000_000);
-        assert_eq!(v.len(), 2);
-        assert_eq!(off, 11_000);
     }
 
     #[test]

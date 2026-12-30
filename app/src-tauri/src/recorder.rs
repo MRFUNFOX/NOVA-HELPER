@@ -39,8 +39,9 @@ const K_SAVE: usize = 1;
 const K_REPLAY: usize = 2;
 const K_PANEL: usize = 3;
 const K_MIC: usize = 4;
+const K_SHOT: usize = 5;
 /// Имена действий для общего механизма клавиш (hotkeys.rs)
-const KEY_IDS: [&str; 5] = ["rec_record", "rec_save", "rec_replay", "rec_panel", "rec_mic"];
+const KEY_IDS: [&str; 6] = ["rec_record", "rec_save", "rec_replay", "rec_panel", "rec_mic", "rec_shot"];
 
 struct Inner {
     child: Option<Child>,
@@ -163,6 +164,11 @@ fn clips_dir(app: &AppHandle, s: &RecSettings) -> PathBuf {
         .or_else(|_| app.path().document_dir())
         .unwrap_or_else(|_| data_dir(app))
         .join("NOVA HELPER")
+}
+
+/// Скриншоты — рядом с роликами, в своей папке
+fn shots_dir(app: &AppHandle) -> PathBuf {
+    clips_dir(app, &load(app)).join("Скриншоты")
 }
 
 // ---------- состояние для интерфейса ----------
@@ -515,6 +521,8 @@ fn tick2(app: &AppHandle, s: &RecSettings) {
         end_audio();
         clear_segments(app);
     }
+    // Повтор сохраняется из файла буфера: новый запуск двигателя его обнулил бы — подождём секунду-другую
+    if SAVING.load(Ordering::SeqCst) { return; }
     let mut e = ENGINE2.lock().unwrap();
     let want = s.replay_on && WATCHING.load(Ordering::SeqCst) && !lock().broken;
     if !want {
@@ -581,13 +589,26 @@ fn save2(app: &AppHandle) -> Result<(String, u64), String> {
     fs::create_dir_all(&out_dir).map_err(|_| format!("Не могу создать папку {}", out_dir.display()))?;
     let (y, mo, d, h, mi, se) = local_now();
     let out = out_dir.join(core::clip_name("Повтор", y, mo, d, h, mi, se));
-    let g = ENGINE2.lock().unwrap();
-    let en = g.as_ref().ok_or("Повтор ещё не готов — подождите пару секунд")?;
-    let st = (en.stats.frames.load(Ordering::Relaxed), en.stats.repeats.load(Ordering::Relaxed), en.stats.dropped.load(Ordering::Relaxed));
-    en.save(s.minutes * 60, &ffmpeg(app), &out)?;
-    drop(g);
-    log2(app, &format!("Сохранён повтор {} · кадров {} · повторов (игра не менялась) {} · не успел кодер {}", out.display(), st.0, st.1, st.2));
-    Ok((out.display().to_string(), s.minutes as u64 * 60))
+    let began = Instant::now();
+    // Замок — только чтобы узнать, что сохранять: запись продолжается, пока ролик пишется на диск
+    let (pending, st) = {
+        let g = ENGINE2.lock().unwrap();
+        let en = g.as_ref().ok_or("Повтор ещё не готов — подождите пару секунд")?;
+        let n = |x: &std::sync::atomic::AtomicU64| x.load(Ordering::Relaxed);
+        (en.pending(s.minutes * 60)?, (n(&en.stats.frames), n(&en.stats.repeats), n(&en.stats.dropped)))
+    };
+    // Недописанный ролик не должен попасть в список: пишем под временным именем
+    let part = out.with_extension("part");
+    let secs = pending.write(&part).and_then(|t| fs::rename(&part, &out).map(|_| t)).map_err(|e| {
+        let _ = fs::remove_file(&part);
+        if e.kind() == std::io::ErrorKind::StorageFull { "Не хватает места на диске для ролика".to_string() } else { format!("Не удалось сохранить повтор: {e}") }
+    })?;
+    // Сразу после запуска в буфере меньше, чем просили, — говорим настоящую длину
+    let secs = (secs.round() as u64).min(s.minutes as u64 * 60);
+    let mb = fs::metadata(&out).map_or(0, |m| m.len() / 1_000_000);
+    log2(app, &format!("Сохранён повтор {} · {secs} с, {mb} МБ за {:.1} с · кадров {} · повторов (игра не менялась) {} · не успел кодер {}", out.display(), began.elapsed().as_secs_f64(), st.0, st.1, st.2));
+    remember_clip(app, &out, secs);
+    Ok((out.display().to_string(), secs))
 }
 
 fn tick(app: &AppHandle) {
@@ -781,6 +802,25 @@ fn local_now() -> (i32, u32, u32, u32, u32, u32) {
     }
 }
 
+/// Превью для ленты «Ролики» и длина ролика
+fn remember_clip(app: &AppHandle, out: &Path, secs: u64) {
+    let name = out.file_name().unwrap_or_default().to_string_lossy().to_string();
+    let td = thumbs_dir(app);
+    let _ = fs::create_dir_all(&td);
+    let thumb = td.join(format!("{name}.jpg"));
+    let _ = command(app, &["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-ss", "1", "-i"].iter().map(|x| x.to_string()).chain([
+        out.display().to_string(), "-frames:v".into(), "1".into(), "-vf".into(), "scale=184:-2".into(), "-q:v".into(), "5".into(), thumb.display().to_string(),
+    ]).collect::<Vec<_>>())
+    .stdin(Stdio::null())
+    .stdout(Stdio::null())
+    .stderr(Stdio::null())
+    .status();
+    let lp = td.join("lengths.json");
+    let mut lens: serde_json::Map<String, serde_json::Value> = fs::read_to_string(&lp).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    lens.insert(name, secs.into());
+    let _ = fs::write(&lp, serde_json::Value::Object(lens).to_string());
+}
+
 /// Склеить куски в ролик; вернуть его длину, секунды
 fn glue(app: &AppHandle, kind: &str, idx: &[u64]) -> Result<(String, u64), String> {
     if idx.is_empty() {
@@ -830,21 +870,7 @@ fn glue(app: &AppHandle, kind: &str, idx: &[u64]) -> Result<(String, u64), Strin
         return Err("Не получилось сохранить ролик".into());
     }
     let secs = idx.len() as u64 * core::SEG_SECS as u64;
-    // Превью для ленты «Ролики» и длина
-    let td = thumbs_dir(app);
-    let _ = fs::create_dir_all(&td);
-    let thumb = td.join(format!("{name}.jpg"));
-    let _ = command(app, &["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-ss", "1", "-i"].iter().map(|x| x.to_string()).chain([
-        out.display().to_string(), "-frames:v".into(), "1".into(), "-vf".into(), "scale=184:-2".into(), "-q:v".into(), "5".into(), thumb.display().to_string(),
-    ]).collect::<Vec<_>>())
-    .stdin(Stdio::null())
-    .stdout(Stdio::null())
-    .stderr(Stdio::null())
-    .status();
-    let lp = td.join("lengths.json");
-    let mut lens: serde_json::Map<String, serde_json::Value> = fs::read_to_string(&lp).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-    lens.insert(name.clone(), secs.into());
-    let _ = fs::write(&lp, serde_json::Value::Object(lens).to_string());
+    remember_clip(app, &out, secs);
     Ok((name, secs))
 }
 
@@ -963,6 +989,54 @@ pub fn toggle_record(app: &AppHandle) {
     }
 }
 
+/// Alt+F1: снимок игры в PNG. Работает и при выключенном повторе
+pub fn screenshot(app: &AppHandle) {
+    static BUSY: AtomicBool = AtomicBool::new(false);
+    if !installed(app) || BUSY.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    // Нажали в самой панели — убираем её, чтобы не попала на снимок
+    let panel_open = app.get_webview_window(PANEL).is_some_and(|w| w.is_visible().unwrap_or(false));
+    if panel_open {
+        hide_panel(app);
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        if panel_open {
+            std::thread::sleep(Duration::from_millis(300));
+        }
+        let r = take_shot(&app);
+        BUSY.store(false, Ordering::SeqCst);
+        match r {
+            Ok(()) if load(&app).n_shot => crate::notice::show(&app, "Скриншот сохранён", None, "check", 3),
+            Ok(()) => {}
+            Err(e) => crate::notice::show(&app, &format!("Скриншот не получился: {e}"), None, "warn", 6),
+        }
+    });
+}
+
+#[cfg(windows)]
+fn take_shot(app: &AppHandle) -> Result<(), String> {
+    // Повтор включён — берём кадр у него: вторую копию экрана Windows той же программе не даёт
+    let asked = ENGINE2.lock().unwrap().as_ref().filter(|e| e.running()).map(|e| e.ask_shot());
+    let shot = match asked {
+        Some(rx) => rx.recv_timeout(Duration::from_secs(2)).map_err(|_| "игра не отдала кадр".to_string())??,
+        None => crate::rec2::snapshot()?,
+    };
+    let dir = shots_dir(app);
+    fs::create_dir_all(&dir).map_err(|_| format!("не могу создать папку {}", dir.display()))?;
+    let (y, mo, d, h, mi, s) = local_now();
+    let path = (1..100).map(|n| dir.join(core::shot_name(y, mo, d, h, mi, s, n))).find(|p| !p.exists()).ok_or("слишком много снимков")?;
+    core::write_png(&path, shot.w, shot.h, &shot.bgra).map_err(|e| {
+        let _ = fs::remove_file(&path);
+        e
+    })
+}
+#[cfg(not(windows))]
+fn take_shot(_app: &AppHandle) -> Result<(), String> {
+    Err("только на Windows".into())
+}
+
 /// Ctrl+Alt+M: микрофон в записи вкл/выкл (на лету, без перезапуска)
 pub fn toggle_mic(app: &AppHandle) {
     if !installed(app) {
@@ -1030,6 +1104,7 @@ fn bind_key(app: &AppHandle, i: usize, combo: &str) -> bool {
             K_SAVE => save_replay(app),
             K_REPLAY => toggle_replay(app),
             K_MIC => toggle_mic(app),
+            K_SHOT => screenshot(app),
             _ => toggle_panel(app),
         }
     });
@@ -1343,6 +1418,12 @@ pub fn rec_action(app: AppHandle, action: String) -> RecState {
         "hide" => hide_panel(&app),
         "panel" => toggle_panel(&app),
         "mic" => toggle_mic(&app),
+        "shot" => screenshot(&app),
+        "shots" => {
+            let d = shots_dir(&app);
+            let _ = fs::create_dir_all(&d);
+            let _ = app.opener().open_path(d.display().to_string(), None::<&str>);
+        }
         _ => {}
     }
     state(&app)

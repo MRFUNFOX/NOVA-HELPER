@@ -85,14 +85,14 @@ export interface PinsState { enabled: boolean; pins: Pin[]; editorKey: string; e
 export interface ChatMsg { role: 'system' | 'user' | 'assistant'; content: string }
 
 /** Плагин «Запись и откат» */
-export interface RecSettings { replayOn: boolean; minutes: number; res: '360p' | '480p' | '720p' | '1080p' | '1440p' | 'native'; fps: number; folder: string; mic: boolean; sys: boolean; tracks: 'mix' | 'split'; mbps: number; keys: string[]; engine2: boolean; micDev: string; sysDev: string; micVol: number; sysVol: number; limitGb: number; nSaved: boolean; nRecord: boolean; nReplay: boolean; nMic: boolean }
+export interface RecSettings { replayOn: boolean; minutes: number; res: '360p' | '480p' | '720p' | '1080p' | '1440p' | 'native'; fps: number; folder: string; mic: boolean; sys: boolean; tracks: 'mix' | 'split'; mbps: number; keys: string[]; engine2: boolean; micDev: string; sysDev: string; micVol: number; sysVol: number; limitGb: number; nSaved: boolean; nRecord: boolean; nReplay: boolean; nMic: boolean; nShot: boolean }
 export interface RecClip { name: string; secs: number }
 export interface RecState {
   installed: boolean; installing: boolean; replayOn: boolean; running: boolean; recording: boolean; recSecs: number; saving: boolean;
   settings: RecSettings; folder: string; sizeMb: number; clips: RecClip[]; keys: string[]; broken: boolean;
   autoMbps: number;
 }
-export type RecAction = 'record' | 'save' | 'replay' | 'hide' | 'panel' | 'mic';
+export type RecAction = 'record' | 'save' | 'replay' | 'hide' | 'panel' | 'mic' | 'shot' | 'shots';
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -362,10 +362,10 @@ function mockRec(): RecState {
   const p = new URLSearchParams(location.search);
   mockState.rec = {
     installed: !p.has('recoff'), installing: false, replayOn: !p.has('replayoff'), running: true, recording: p.has('recording'), recSecs: p.has('recording') ? 134 : 0, saving: false,
-    settings: { replayOn: !p.has('replayoff'), minutes: 15, res: '1080p', fps: 60, folder: '', mic: true, sys: true, tracks: 'mix', mbps: 0, keys: ['Alt+F9', 'Alt+F10', 'Alt+Shift+F10', 'Alt+X', 'Ctrl+Alt+M'], engine2: false, micDev: '', sysDev: '', micVol: 100, sysVol: 100, limitGb: 0, nSaved: true, nRecord: true, nReplay: true, nMic: true },
+    settings: { replayOn: !p.has('replayoff'), minutes: 15, res: '1080p', fps: 60, folder: '', mic: true, sys: true, tracks: 'mix', mbps: 0, keys: ['Alt+F9', 'Alt+F10', 'Alt+Shift+F10', 'Alt+X', 'Ctrl+Alt+M', 'Alt+F1'], engine2: false, micDev: '', sysDev: '', micVol: 100, sysVol: 100, limitGb: 0, nSaved: true, nRecord: true, nReplay: true, nMic: true, nShot: true },
     autoMbps: 21, folder: 'C:\\Users\\Игрок\\Videos\\NOVA HELPER', sizeMb: 2306,
     clips: p.has('noclips') ? [] : [{ name: 'Повтор 2026-12-11 22-40-05.mp4', secs: 900 }, { name: 'Запись 2026-12-11 21-12-44.mp4', secs: 277 }, { name: 'Повтор 2026-12-10 23-02-19.mp4', secs: 900 }, { name: 'Повтор 2026-12-10 20-15-00.mp4', secs: 600 }, { name: 'Запись 2026-12-09 19-30-10.mp4', secs: 75 }],
-    keys: ['Alt+F9', 'Alt+F10', 'Alt+Shift+F10', 'Alt+X', 'Ctrl+Alt+M'], broken: false,
+    keys: ['Alt+F9', 'Alt+F10', 'Alt+Shift+F10', 'Alt+X', 'Ctrl+Alt+M', 'Alt+F1'], broken: false,
   };
   return mockState.rec;
 }
@@ -417,10 +417,10 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
     }
     case 'rec_set_key': {
       const r = mockRec(); const i = args?.index as number | null; const c = String(args?.combo ?? '');
-      const def = ['Alt+F9', 'Alt+F10', 'Alt+Shift+F10', 'Alt+X', 'Ctrl+Alt+M'];
+      const def = ['Alt+F9', 'Alt+F10', 'Alt+Shift+F10', 'Alt+X', 'Ctrl+Alt+M', 'Alt+F1'];
       const next = i === null ? def : r.settings.keys.map((k, j) => (j === i ? c : k));
       const norm = (x: string) => x.split('+').sort().join('+');
-      if (i !== null) { const j = next.findIndex((k, n) => n !== i && norm(k) === norm(c)); if (j >= 0) throw new Error(`${c} уже стоит на «${['Запись', 'Сохранить повтор', 'Мгновенный повтор', 'Панель записи', 'Микрофон'][j]}». Выберите другое сочетание.`); }
+      if (i !== null) { const j = next.findIndex((k, n) => n !== i && norm(k) === norm(c)); if (j >= 0) throw new Error(`${c} уже стоит на «${['Запись', 'Сохранить повтор', 'Мгновенный повтор', 'Панель записи', 'Микрофон', 'Скриншот'][j]}». Выберите другое сочетание.`); }
       r.settings.keys = next; r.keys = [...next];
       mockRecChanged(); return { ...r };
     }

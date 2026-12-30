@@ -39,6 +39,7 @@
     { k: 'nRecord', icon: 'rc', name: 'Запись началась', what: 'Когда включаете запись' },
     { k: 'nReplay', icon: 'rp', name: 'Повтор вкл/выкл', what: 'Когда включаете или выключаете повтор' },
     { k: 'nMic', icon: 'mc', name: 'Микрофон вкл/выкл', what: 'Когда включаете или выключаете микрофон' },
+    { k: 'nShot', icon: 'cm', name: 'Скриншот сохранён', what: 'После каждого снимка' },
   ] as const;
   async function flip(k: (typeof NOTES)[number]['k']) {
     if (!st) return;
@@ -111,7 +112,7 @@
   const clipsText = $derived(!st || st.clips.length === 0 ? 'Пока нет — сохраните откат или запись' : `${st.clips.length} ${plural(st.clips.length, 'сохранённый', 'сохранённых', 'сохранённых')}`);
   const gb = $derived(st ? (st.sizeMb / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) : '');
 
-  async function act(a: 'record' | 'save' | 'replay' | 'hide' | 'mic') {
+  async function act(a: 'record' | 'save' | 'replay' | 'hide' | 'mic' | 'shot' | 'shots') {
     err = '';
     try { set(await backend.recAction(a)); } catch (e) { err = String(e); }
   }
@@ -133,6 +134,7 @@
     { icon: 'rp', name: 'Мгновенный повтор', what: 'Включить и выключить' },
     { icon: 'pn', name: 'Эта панель', what: 'Открыть и закрыть' },
     { icon: 'mc', name: 'Микрофон', what: 'Приглушить и вернуть' },
+    { icon: 'cm', name: 'Скриншот', what: 'Снимок игры' },
   ];
   /** Сочетание для подписи: «Alt + F10» */
   const k = (i: number) => (st ? pretty(st.keys[i] ?? '') : '');
@@ -213,6 +215,7 @@
   <symbol id="fd" viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7Z" fill="none" stroke="currentColor" stroke-width="2" /></symbol>
   <symbol id="bt" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 18a8 8 0 1 1 16 0" /><path d="m12 18 4-6" /></g></symbol>
   <symbol id="tr" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8h3l2-3 3 7 2-4 2 2h6" /><path d="M3 17h4l2-2 3 4 2-3h7" /></g></symbol>
+  <symbol id="cm" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3.5 8.5a2 2 0 0 1 2-2H8L9.5 4h5L16 6.5h2.5a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V8.5Z" /><circle cx="12" cy="12.5" r="3.4" /></g></symbol>
   <symbol id="tm" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="7.5" /><path d="M12 9v4l2.5 1.5M9.5 3h5" /></g></symbol>
 </defs></svg>
 
@@ -287,6 +290,13 @@
       {#if st.replayOn}
         <button class="ib act" aria-label="Сохранить последние {st.settings.minutes} минут" title="Сохранить ({k(1)})" disabled={st.saving} onclick={() => act('save')}><svg width="24" height="24"><use href="#sv" /></svg></button>
       {/if}
+    </div>
+    <div class="r2">
+      <button class="r" onclick={() => act('shot')}>
+        <svg width="28" height="28"><use href="#cm" /></svg>
+        <span class="t"><b>Скриншот</b><span>{k(5)} - Сделать снимок</span></span>
+      </button>
+      <button class="ib act" aria-label="Открыть папку со скриншотами" title="Папка со скриншотами" onclick={() => act('shots')}><svg width="24" height="24"><use href="#fd" /></svg></button>
     </div>
     <div class="sep"></div>
     <button class="r" onclick={() => act('mic')}>

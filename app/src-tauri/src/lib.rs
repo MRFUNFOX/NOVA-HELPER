@@ -24,6 +24,8 @@ mod hotkeys_core;
 mod rec_audio;
 mod rec_core;
 mod rec2_core;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod rec_mp4;
 #[cfg(windows)]
 mod rec2;
 mod recorder;

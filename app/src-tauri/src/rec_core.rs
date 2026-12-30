@@ -38,7 +38,7 @@ pub struct RecSettings {
     pub tracks: String,
     /// Битрейт видео, Мбит/с; 0 — подобрать по разрешению и кадрам
     pub mbps: u32,
-    /// Клавиши в порядке KEY_NAMES: запись, сохранить повтор, повтор вкл/выкл, панель, микрофон
+    /// Клавиши в порядке KEY_NAMES: запись, сохранить повтор, повтор вкл/выкл, панель, микрофон, скриншот
     pub keys: Vec<String>,
     /// Новый механизм записи (v2, проверка командой): захват Windows + кодер видеокарты, один файл буфера
     pub engine2: bool,
@@ -55,6 +55,7 @@ pub struct RecSettings {
     pub n_record: bool,
     pub n_replay: bool,
     pub n_mic: bool,
+    pub n_shot: bool,
 }
 
 /// Варианты ограничения места под ролики, ГБ (0 — без ограничения)
@@ -67,13 +68,13 @@ pub const MBPS_MAX: u32 = 80;
 pub const MAX_VOL: u32 = 200;
 
 /// Клавиши записи по умолчанию (порядок как в RecSettings.keys)
-pub const DEFAULT_KEYS: [&str; 5] = ["Alt+F9", "Alt+F10", "Alt+Shift+F10", "Alt+X", "Ctrl+Alt+M"];
+pub const DEFAULT_KEYS: [&str; 6] = ["Alt+F9", "Alt+F10", "Alt+Shift+F10", "Alt+X", "Ctrl+Alt+M", "Alt+F1"];
 /// Названия действий для игрока
-pub const KEY_NAMES: [&str; 5] = ["Запись", "Сохранить повтор", "Мгновенный повтор", "Панель записи", "Микрофон"];
+pub const KEY_NAMES: [&str; 6] = ["Запись", "Сохранить повтор", "Мгновенный повтор", "Панель записи", "Микрофон", "Скриншот"];
 
 impl Default for RecSettings {
     fn default() -> Self {
-        Self { replay_on: false, minutes: 15, res: "1080p".into(), fps: 60, folder: String::new(), mic: true, sys: true, tracks: "mix".into(), mbps: 0, keys: DEFAULT_KEYS.map(String::from).to_vec(), engine2: false, mic_dev: String::new(), sys_dev: String::new(), mic_vol: 100, sys_vol: 100, limit_gb: 0, n_saved: true, n_record: true, n_replay: true, n_mic: true }
+        Self { replay_on: false, minutes: 15, res: "1080p".into(), fps: 60, folder: String::new(), mic: true, sys: true, tracks: "mix".into(), mbps: 0, keys: DEFAULT_KEYS.map(String::from).to_vec(), engine2: false, mic_dev: String::new(), sys_dev: String::new(), mic_vol: 100, sys_vol: 100, limit_gb: 0, n_saved: true, n_record: true, n_replay: true, n_mic: true, n_shot: true }
     }
 }
 
@@ -426,13 +427,33 @@ pub fn concat_args(list_path: &str, audio: Option<(&str, f64)>, out_path: &str) 
         }
         None => a.extend(["-map", "0:v", "-c", "copy"].map(String::from)),
     }
-    a.extend(["-movflags", "+faststart", out_path].map(String::from));
+    // Без +faststart: он переписывает весь ролик второй раз, и сохранение длится вдвое дольше
+    a.extend([out_path].map(String::from));
     a
 }
 
 /// Имя ролика: «Откат 2026-12-12 00-15-30.mp4» (без двоеточий — Windows их не принимает)
 pub fn clip_name(kind: &str, y: i32, mo: u32, d: u32, h: u32, mi: u32, s: u32) -> String {
     format!("{kind} {y:04}-{mo:02}-{d:02} {h:02}-{mi:02}-{s:02}.mp4")
+}
+
+/// Имя скриншота: «Скриншот 2026-12-30 16-20-05.png»; второй за ту же секунду — с номером
+pub fn shot_name(y: i32, mo: u32, d: u32, h: u32, mi: u32, s: u32, n: u32) -> String {
+    let base = clip_name("Скриншот", y, mo, d, h, mi, s).replace(".mp4", "");
+    if n > 1 { format!("{base} ({n}).png") } else { format!("{base}.png") }
+}
+
+/// Точки экрана (BGRA) → PNG без потери качества
+pub fn write_png(path: &std::path::Path, w: u32, h: u32, bgra: &[u8]) -> Result<(), String> {
+    let rgb: Vec<u8> = bgra.chunks_exact(4).flat_map(|p| [p[2], p[1], p[0]]).collect();
+    let f = std::fs::File::create(path).map_err(|e| e.to_string())?;
+    let mut e = png::Encoder::new(std::io::BufWriter::new(f), w, h);
+    e.set_color(png::ColorType::Rgb);
+    e.set_depth(png::BitDepth::Eight);
+    e.set_compression(png::Compression::Fast);
+    let mut wr = e.write_header().map_err(|e| e.to_string())?;
+    wr.write_image_data(&rgb).map_err(|e| e.to_string())?;
+    wr.finish().map_err(|e| e.to_string())
 }
 
 /// Ролик, сохранённый хелпером: «Повтор 2026-12-12 00-05-09.mp4» или «Запись …»
@@ -719,7 +740,7 @@ mod tests {
         let j = concat_args("l.txt", Some(("a.txt", -0.5)), "o.mp4").join(" ");
         assert!(j.contains("-itsoffset 0.500 -f concat"), "{j}");
         let j = concat_args("l.txt", None, "o.mp4").join(" ");
-        assert!(j.contains("-map 0:v -c copy -movflags +faststart o.mp4"), "{j}");
+        assert!(j.contains("-map 0:v -c copy o.mp4"), "{j}");
     }
 
     #[test]
@@ -751,6 +772,26 @@ mod tests {
         ts.extend(pkt);
         assert_eq!(first_pts(&ts), Some(1.0));
         assert_eq!(first_pts(&[0u8; 376]), None);
+    }
+
+    #[test]
+    fn screenshot_png() {
+        assert_eq!(shot_name(2026, 12, 30, 16, 5, 9, 1), "Скриншот 2026-12-30 16-05-09.png");
+        assert_eq!(shot_name(2026, 12, 30, 16, 5, 9, 2), "Скриншот 2026-12-30 16-05-09 (2).png");
+        assert!(!is_our_clip("Скриншот 2026-12-30 16-05-09.png"));
+        let p = std::env::temp_dir().join(format!("nh-shot-{}.png", std::process::id()));
+        // Синяя и красная точки: в памяти экрана порядок B, G, R
+        write_png(&p, 2, 1, &[255, 0, 0, 0, 0, 0, 255, 0]).unwrap();
+        let mut r = png::Decoder::new(std::io::BufReader::new(std::fs::File::open(&p).unwrap())).read_info().unwrap();
+        let mut b = vec![0; r.output_buffer_size().unwrap()];
+        r.next_frame(&mut b).unwrap();
+        assert_eq!(b, [0, 0, 255, 255, 0, 0]);
+        let _ = std::fs::remove_file(p);
+        // Старые настройки без шестой клавиши получают стандартную, свои сочетания целы
+        let mut s = RecSettings::default();
+        s.keys = vec!["F1".into(), "F2".into(), "F3".into(), "F4".into(), "F5".into()];
+        let s = s.sanitized();
+        assert_eq!((s.keys[0].as_str(), s.keys[5].as_str()), ("F1", "Alt+F1"));
     }
 
     #[test]
