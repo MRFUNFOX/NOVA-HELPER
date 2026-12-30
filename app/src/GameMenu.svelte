@@ -10,6 +10,7 @@
   import BuyersView from './lib/components/BuyersView.svelte';
   import CalcView from './lib/components/CalcView.svelte';
   import AdsView from './lib/components/AdsView.svelte';
+  import EventsView from './lib/components/EventsView.svelte';
   import CalcQuick from './lib/components/game/CalcQuick.svelte';
   import { CALC_W, PIN_W } from './lib/pins';
   import AiPanel from './lib/components/AiPanel.svelte';
@@ -102,6 +103,7 @@
     const out: Item[] = [{ id: 'rules', label: 'Правила', icon: 'scroll' }];
     if (app.hasLaws) out.push({ id: 'laws', label: 'Законы', icon: 'scale' });
     out.push({ id: 'wiki', label: 'Вики', icon: 'book' });
+    out.push({ id: 'events', label: 'Мероприятия', icon: 'calendar' });
     // «Заработок»: скупщики и калькулятор под одной кнопкой (пока калькулятор — только в режиме разработчика)
     {
       const kids: Kid[] = [];
@@ -250,6 +252,9 @@
     {#if isOpen('ads')}
       <GameWindow id="ads" title="Объявления" icon="megaphone"><AdsView /></GameWindow>
     {/if}
+    {#if isOpen('events')}
+      <GameWindow id="events" title="Мероприятия" icon="calendar"><EventsView /></GameWindow>
+    {/if}
     {#if isOpen('ai')}
       <GameWindow id="ai" title="ИИ-помощник" icon="spark">
         {#snippet tools()}
@@ -329,6 +334,7 @@
           <Icon name={it.icon} size={18} />
           {#if !icon}<span>{it.label}</span>{/if}
           {#if it.id === 'wiki' && isNew('houses')}<span class="newdot" title="Новое: недвижимость"></span>{/if}
+          {#if it.id === 'events' && isNew('events')}<span class="newdot" title="Новое"></span>{/if}
           {#if it.badge}<span class="badge" class:yellow={it.yellow}>{it.badge}</span>{/if}
           {#if icon}<span class="tip">{it.label}</span>{/if}
         </button>
