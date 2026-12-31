@@ -1,13 +1,14 @@
 <script lang="ts">
   // «Управление → Мероприятия»: выключить мероприятие у всех игроков (совсем или на срок), вернуть обратно,
   // остановить обновление по вики и убрать записи, которые робот не понял.
-  import { nextStart, pausedAt, type GameEvent } from '../events';
+  import { nextStart, pauseAt, type GameEvent } from '../events';
   import { events } from '../events.svelte';
   import { eventArt } from '../eventArt';
   import { eventsAdmin as adm } from '../eventsAdmin.svelte';
 
   const MIN = 60_000, HOUR = 60 * MIN, MSK = 3 * HOUR;
   const shift = import.meta.env.DEV ? (Date.parse(new URLSearchParams(location.search).get('now') ?? '') || Date.now()) - Date.now() : 0;
+  $effect(() => { void adm.load(); });
   let now = $state(Date.now() + shift);
   $effect(() => { const t = setInterval(() => (now = Date.now() + shift), 30_000); return () => clearInterval(t); });
 
@@ -16,14 +17,14 @@
   const stamp = (t: number) => `${date.format(t).replace(' в ', ', ')} МСК`;
   const MAX = 160;
 
-  function status(e: GameEvent) {
+  function status(e: GameEvent): { on: boolean; by: 'you' | 'plan' | 'wiki' | null; text: string; end?: number } {
     const o = adm.over[e.id];
     if (o?.off && (!o.to || o.to > now)) {
       if (o.from && o.from > now) return { on: true, by: 'plan' as const, text: `Выключится с ${date.format(o.from).replace(' в ', ', ')} до ${stamp(o.to!)}` };
       return { on: false, by: 'you' as const, text: o.to ? `Выключено до ${stamp(o.to)}` : 'Выключено, пока не включите' };
     }
-    const p = o?.on ? 0 : pausedAt(e, now);
-    if (p) return { on: false, by: 'wiki' as const, text: `Пауза по вики до ${stamp(p)}` };
+    const p = pauseAt(e, now, (x) => !x.team)?.end ?? 0;
+    if (p > (o?.on ?? 0)) return { on: false, by: 'wiki' as const, end: p, text: `Пауза по вики до ${stamp(p)}` };
     return { on: true, by: null, text: '' };
   }
   const rank = (s: ReturnType<typeof status>) => (s.on ? (s.by ? 1 : 2) : 0);
@@ -47,31 +48,31 @@
     from = field(o?.from ?? newDay(1)); to = field(o?.to ?? newDay(o?.from ? 4 : 2));
   }
   const wrong = $derived(mode === 'open' ? '' : !ms(to) || (mode === 'span' && !ms(from)) ? 'Укажите дату и время' : ms(to) <= now ? 'Это время уже прошло' : mode === 'span' && ms(to) <= ms(from) ? 'Конец должен быть позже начала' : '');
-  function apply(id: string) {
-    adm.turnOff(id, { ...(mode === 'span' && { from: ms(from) }), ...(mode !== 'open' && { to: ms(to) }), ...(why.trim() && { why: why.trim() }) });
-    edit = null;
+  async function apply(id: string) {
+    const ok = await adm.turnOff(id, { ...(mode === 'span' && { from: ms(from) }), ...(mode !== 'open' && { to: ms(to) }), ...(why.trim() && { why: why.trim() }) });
+    if (ok) edit = null;
   }
 </script>
 
 <div class="ae">
+  {#if adm.error}<p class="err" role="alert">{adm.error} <button class="btn sm" onclick={() => adm.load()}>Повторить</button></p>{/if}
   <div class="card top">
     <div><b>Обновлять расписание по вики</b><small>Робот проверяет вики каждые полчаса. Выключено: время у игроков остаётся таким, как сейчас.</small></div>
-    <button class="sw" role="switch" aria-checked={adm.wiki} aria-label="Обновлять расписание по вики" disabled={adm.busy} onclick={() => adm.setWiki(!adm.wiki)}><i></i></button>
+    <button class="sw" role="switch" aria-checked={adm.wiki} aria-label="Обновлять расписание по вики" disabled={adm.locked} onclick={() => adm.setWiki(!adm.wiki)}><i></i></button>
   </div>
 
   {#each events.notices.filter((n) => !adm.hidden.includes(n.text)) as n (n.text)}
-    <div class="card odd"><div><b>Робот не понял запись</b><p>{n.text}</p><small>Игроки видят её в «Мероприятиях».</small></div><button class="btn sm" disabled={adm.busy} onclick={() => adm.hide(n.text)}>Убрать у игроков</button></div>
+    <div class="card odd"><div><b>Робот не понял запись</b><p>{n.text}</p><small>Игроки видят её в «Мероприятиях».</small></div><button class="btn sm" disabled={adm.locked} onclick={() => adm.hide(n.text)}>Убрать у игроков</button></div>
   {/each}
 
   <p class="cap"><b>Мероприятия</b><span>{off ? `Выключено ${off} из ${list.length}` : 'Все включены'}</span></p>
-  {#if adm.error}<p class="err">{adm.error}</p>{/if}
   <ul>
     {#each list as { e, s } (e.id)}
       <li class:off={!s.on} class:open={edit === e.id}>
         <img src={eventArt(e.id)} alt="" loading="lazy" />
         <div class="nm"><b>{e.name}</b><small>{#if s.on && !s.by}{e.times.join(', ')} МСК{#if e.days}, {e.days.map((d) => DAYS[d - 1]).join(' ')}{/if}{:else}<em class={s.by}>{s.text}</em>{/if}</small>{#if s.by && s.by !== 'wiki' && adm.over[e.id]?.why}<small class="q">«{adm.over[e.id]!.why}»</small>{/if}</div>
-        {#if s.by === 'you' || s.by === 'plan'}<button class="btn sm" disabled={adm.busy} onclick={() => (edit === e.id ? (edit = null) : start(e.id))}>Изменить</button>{/if}
-        <button class="sw" role="switch" aria-checked={s.on} aria-label={e.name} disabled={adm.busy} onclick={() => (s.on ? start(e.id) : ((edit = null), adm.turnOn(e.id, s.by === 'wiki')))}><i></i></button>
+        {#if s.by === 'you' || s.by === 'plan'}<button class="btn sm" disabled={adm.locked} onclick={() => (edit === e.id ? (edit = null) : start(e.id))}>Изменить</button>{/if}
+        <button class="sw" role="switch" aria-checked={s.on} aria-label={e.name} disabled={adm.locked} onclick={() => (s.on ? start(e.id) : ((edit = null), adm.turnOn(e.id, s.end)))}><i></i></button>
         {#if edit === e.id}
           <div class="form">
             <div class="when">
@@ -85,9 +86,9 @@
               <input bind:value={why} maxlength={MAX} placeholder="Например: на праздники не проводится" /></label>
             <div class="go">
               {#if wrong}<p class="bad">{wrong}</p>{:else}<p class="sum">{mode === 'open' ? 'Выключится сразу, пока не включите' : mode === 'till' ? `Выключится сразу, до ${stamp(ms(to))}` : `С ${date.format(ms(from)).replace(' в ', ', ')} до ${stamp(ms(to))}`}</p>{/if}
-              {#if s.by === 'plan'}<button class="btn" disabled={adm.busy} onclick={() => { edit = null; adm.turnOn(e.id, false); }}>Не выключать</button>{/if}
+              {#if s.by === 'plan'}<button class="btn" disabled={adm.locked} onclick={() => { edit = null; adm.turnOn(e.id); }}>Не выключать</button>{/if}
               <button class="btn" onclick={() => (edit = null)}>Отмена</button>
-              <button class="btn primary" disabled={adm.busy || !!wrong} onclick={() => apply(e.id)}>{mode === 'span' && ms(from) > now ? 'Запланировать' : 'Выключить у всех'}</button>
+              <button class="btn primary" disabled={adm.locked || !!wrong} onclick={() => apply(e.id)}>{mode === 'span' && ms(from) > now ? 'Запланировать' : 'Выключить у всех'}</button>
             </div>
           </div>
         {/if}
@@ -95,6 +96,7 @@
     {/each}
   </ul>
   <p class="foot">Выключенное мероприятие видно игрокам с пометкой «На паузе» и вашим пояснением, напоминания о нём не приходят. Изменения доходят до всех за 10–15 минут.</p>
+  {#if adm.slow}<p class="foot">Робот не запустился сразу. Изменение сохранено и дойдёт до игроков в течение часа.</p>{/if}
 </div>
 
 <style>

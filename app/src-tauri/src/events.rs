@@ -26,8 +26,16 @@ struct Item {
     name: String,
     times: Vec<String>,
     days: Option<Vec<i64>>,
-    /// Временно не проводится: с какого и до какого момента, «ГГГГ-ММ-ДДTЧЧ:ММ» по МСК
-    pause: Option<(String, String)>,
+    /// Когда не проводится
+    #[serde(default)]
+    pauses: Vec<Pause>,
+}
+
+/// «ГГГГ-ММ-ДДTЧЧ:ММ» по МСК
+#[derive(Deserialize)]
+struct Pause {
+    from: String,
+    to: String,
 }
 
 #[derive(Deserialize)]
@@ -48,7 +56,7 @@ fn plan(raw: &str) -> Option<Plan> {
     if p.json["schema"].as_i64().unwrap_or(1) != 1 {
         return None;
     }
-    let ok = |e: &Item| !e.times.is_empty() && e.times.iter().all(|t| seconds(t).is_some_and(|s| (0..DAY).contains(&s)));
+    let ok = |e: &Item| e.pauses.iter().all(|p| moment(&p.from).is_some() && moment(&p.to).is_some()) && !e.times.is_empty() && e.times.iter().all(|t| seconds(t).is_some_and(|s| (0..DAY).contains(&s)));
     (p.events.len() >= 10 && p.events.iter().all(ok) && upto(&p.up_to).is_some()).then_some(p)
 }
 
@@ -79,7 +87,7 @@ const SOURCES: [&str; 2] = [
     "https://cdn.jsdelivr.net/gh/MRFUNFOX/NOVA-HELPER@schedule/",
 ];
 /// Как часто спрашивать новое расписание
-const CHECK: Duration = Duration::from_secs(30 * 60);
+const CHECK: Duration = Duration::from_secs(10 * 60);
 
 #[derive(Deserialize)]
 struct Signed {
@@ -172,8 +180,7 @@ fn moment(s: &str) -> Option<i64> {
 
 /// Начало попадает на паузу
 fn paused(e: &Item, start: i64) -> bool {
-    let span = e.pause.as_ref().and_then(|(a, b)| Some(moment(a)?..moment(b)?));
-    span.is_some_and(|s| s.contains(&start))
+    e.pauses.iter().any(|p| moment(&p.from).zip(moment(&p.to)).is_some_and(|(a, b)| (a..b).contains(&start)))
 }
 
 /// О чём пора напомнить: моменты напоминаний в промежутке (prev, now], секунды UTC
@@ -446,13 +453,22 @@ mod tests {
     #[test]
     fn праздничная_пауза() {
         // Вики, 31.12.2026: с 04:00 31 декабря до 04:00 3 января бизнес и «Контроль штата» не проводятся
-        assert!(ITEMS.iter().filter_map(|e| e.pause.as_ref()).all(|(a, b)| moment(a) < moment(b)));
+        assert!(ITEMS.iter().flat_map(|e| &e.pauses).all(|p| moment(&p.from) < moment(&p.to)));
         assert_eq!(moment("2026-12-31T04:00"), Some(msk(31, 4, 0, 0)));
         assert_eq!(moment("2027-01-03T04:00"), Some(msk(34, 4, 0, 0)));
         let n = |id: &str, day, h, m| due(&ITEMS, &on(id, &[15]), msk(day, h, m, 0) - 1, msk(day, h, m, 0)).len();
         assert_eq!([n("business", 31, 22, 15), n("business", 33, 22, 15), n("business", 34, 22, 15)], [0, 0, 1]);
         // Суббота 2 января — пауза, вторник 5 января — уже нет
         assert_eq!([n("control", 33, 16, 45), n("control", 36, 16, 45)], [0, 1]);
+        // Выключение командой: запланированное и без срока, вместе с чужой паузой
+        let raw = include_str!("../../src/lib/events.json").replacen(
+            "\"times\": [\"23:35\"]",
+            "\"times\": [\"23:35\"], \"pauses\": [{\"from\": \"2027-01-01T04:00\", \"to\": \"2027-01-02T04:00\", \"why\": \"Ремонт\", \"team\": true}, {\"from\": \"2027-01-05T00:00\", \"to\": \"2099-01-01T00:00\"}]",
+            1,
+        );
+        let items = plan(&raw).unwrap().events;
+        let sub = |day| due(&items, &on("sub", &[15]), msk(day, 23, 20, 0) - 1, msk(day, 23, 20, 0)).len();
+        assert_eq!([sub(31), sub(32), sub(33), sub(37), sub(60)], [1, 0, 1, 0, 0]);
         // Остальные идут как обычно
         assert_eq!(n("sub", 31, 23, 20), 1);
     }

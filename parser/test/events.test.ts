@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { build, readLine, type Base } from '../src/events-cli.js';
+import { build, FOREVER, readLine, type Base, type Team } from '../src/events-cli.js';
 
 const base = JSON.parse(readFileSync(new URL('../../app/src/lib/events.json', import.meta.url), 'utf8')) as Base;
 const AT = '2027-01-10T04:00:00+03:00';
@@ -42,12 +42,32 @@ describe('расписание из «Изменений проекта»', () =
     }
   });
   it('прошедшая пауза снимается, старые записи уходят через неделю', () => {
-    expect(ev(run(), 'business')!.pause).toBeUndefined();
-    expect(build(base, [], new Date('2027-01-02T12:00:00Z')).events.filter((e) => e.pause)).toHaveLength(2);
+    expect(ev(run(), 'business')!.pauses).toBeUndefined();
+    expect(build(base, [], new Date('2027-01-02T12:00:00Z')).events.filter((e) => e.pauses)).toHaveLength(2);
     expect(build(base, [{ at: AT, lines: ['Морской бой перенесли.'] }], new Date('2027-01-20T12:00:00Z')).notices).toEqual([]);
   });
   it('учтённые раньше записи второй раз не применяются', () => {
     expect(build(base, [{ at: '2026-12-14T04:00:00+03:00', lines: ['Морской бой — 17:40.'] }], now).events.find((e) => e.id === 'sea')!.times).toEqual(['18:25']);
+  });
+  it('выключения команды', () => {
+    const t = (over: Team['over'], more: Partial<Team> = {}): Team => ({ rev: 1, freeze: null, over, hidden: [], ...more });
+    const at = (team: Team, when = now, lines: string[] = []) => build(base, [{ at: AT, lines }], when, team).events;
+    const sea = (e: ReturnType<typeof at>) => e.find((x) => x.id === 'sea')!.pauses;
+    const H = 3600e3;
+    expect(sea(at(t({ sea: { off: true } })))).toEqual([{ from: '2026-01-01T00:00', to: FOREVER, team: true }]);
+    expect(sea(at(t({ sea: { off: true, from: now.getTime() + H, to: now.getTime() + 2 * H, why: 'Ремонт' } })))).toEqual([{ from: '2027-01-10T16:00', to: '2027-01-10T17:00', why: 'Ремонт', team: true }]);
+    expect(sea(at(t({ sea: { off: true, to: now.getTime() - H } })))).toBeUndefined();
+    // Пауза с вики и своя живут вместе; снятая вручную пауза не мешает следующей
+    const ny = new Date('2027-01-01T12:00:00Z'), end = Date.parse('2027-01-03T04:00:00+03:00');
+    const biz = (team: Team) => at(team, ny).find((x) => x.id === 'business')!.pauses;
+    expect(biz(t({ business: { off: true } }))).toHaveLength(2);
+    expect(biz(t({ business: { on: end } }))).toBeUndefined();
+    expect(biz(t({ business: { on: end - H } }))).toHaveLength(1);
+    // Робот остановлен — записи после этого не применяются; скрытая запись игрокам не видна
+    const line = ['Морской бой — 19:00.'];
+    expect(at(t({}), now, line).find((x) => x.id === 'sea')!.times).toEqual(['19:00']);
+    expect(at(t({}, { freeze: '2027-01-09T00:00:00Z' }), now, line).find((x) => x.id === 'sea')!.times).toEqual(['18:25']);
+    expect(build(base, [{ at: AT, lines: ['Морской бой перенесли.'] }], now, t({}, { hidden: ['Морской бой перенесли.'] })).notices).toEqual([]);
   });
   it('убрали из расписания', () => expect(ev(run('«Морской бой» убрали из расписания.'), 'sea')).toBeUndefined());
 });

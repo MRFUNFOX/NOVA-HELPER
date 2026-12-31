@@ -13,11 +13,17 @@ import { join } from 'node:path';
 import { nuxtData } from './wiki.js';
 
 const PAGE = 'https://wiki.nova-rp.com/changelog';
+/** Что команда выключила в «Управлении» (stats-server/events.php) */
+const TEAM = 'https://mihail.ee/stats/events.php';
 const UA = 'NovaHelperWiki/1.0 (+https://github.com/MRFUNFOX/NOVA-HELPER)';
 /** Сколько дней показывать непонятую запись */
 const NOTICE_DAYS = 7;
 
-export interface Event { id: string; name: string; about: string; times: string[]; days?: number[]; note?: string; pause?: [string, string] }
+export interface Event { id: string; name: string; about: string; times: string[]; days?: number[]; note?: string; pauses?: Pause[] }
+/** МСК, «ГГГГ-ММ-ДДTЧЧ:ММ». team — выключила команда, иначе пауза с вики */
+export interface Pause { from: string; to: string; why?: string; team?: true }
+/** Время — миллисекунды. on — до этого момента пауза с вики снята */
+export interface Team { rev: number; freeze: string | null; over: Record<string, { off?: true; from?: number; to?: number; why?: string; on?: number }>; hidden: string[] }
 export interface Release { at: string; lines: string[] }
 export interface Notice { at: string; text: string }
 export interface Base { upTo: string; events: Event[] }
@@ -135,11 +141,16 @@ export function readLine(raw: string, at: string): Change[] | null {
   return odd ? null : out;
 }
 
-export function build(base: Base, releases: Release[], now: Date): Schedule {
+const NOBODY: Team = { rev: 0, freeze: null, over: {}, hidden: [] };
+const toMsk = (t: number) => new Date(t + 3 * 3600e3).toISOString().slice(0, 16);
+/** Пауза без срока */
+export const FOREVER = '2099-01-01T00:00';
+
+export function build(base: Base, releases: Release[], now: Date, team: Team = NOBODY): Schedule {
   const events = new Map(base.events.map((e) => [e.id, structuredClone(e)]));
   const notices: Notice[] = [];
   let upTo = base.upTo;
-  for (const r of releases.filter((r) => Date.parse(r.at) > Date.parse(base.upTo)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
+  for (const r of releases.filter((r) => Date.parse(r.at) > Date.parse(base.upTo) && (!team.freeze || Date.parse(r.at) <= Date.parse(team.freeze))).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
     upTo = r.at;
     // Список «время — мероприятие» идёт строка за строкой: первая заменяет старое время, следующие добавляют
     const fresh = new Set<string>();
@@ -150,7 +161,7 @@ export function build(base: Base, releases: Release[], now: Date): Schedule {
       for (const c of got) {
         const e = events.get(c.id)!;
         if (c.gone) { events.delete(c.id); continue; }
-        if (c.pause) { e.pause = c.pause; continue; }
+        if (c.pause) { e.pauses = [{ from: c.pause[0], to: c.pause[1] }]; continue; }
         e.times = c.add && fresh.has(c.id) ? uniq([...e.times, ...c.times!]) : c.times!;
         fresh.add(c.id);
         if (c.days) { if (c.days.length < 7) e.days = c.days; else delete e.days; }
@@ -158,13 +169,18 @@ export function build(base: Base, releases: Release[], now: Date): Schedule {
       }
     }
   }
-  const nowMsk = new Date(now.getTime() + 3 * 3600e3).toISOString().slice(0, 16);
-  for (const e of events.values()) if (e.pause && e.pause[1] <= nowMsk) delete e.pause;
+  const nowMsk = toMsk(now.getTime());
+  for (const e of events.values()) {
+    const o = team.over[e.id];
+    let p = (e.pauses ?? []).filter((x) => x.to > nowMsk && !(o?.on && x.to <= toMsk(o.on)));
+    if (o?.off && (!o.to || o.to > now.getTime())) p = [...p, { from: o.from ? toMsk(o.from) : '2026-01-01T00:00', to: o.to ? toMsk(o.to) : FOREVER, ...(o.why && { why: o.why }), team: true }];
+    if (p.length) e.pauses = p; else delete e.pauses;
+  }
   const out = [...events.values()];
   // Предохранитель: сломанный разбор не должен оставить игроков без расписания
   if (out.length < base.events.length - 3) throw new Error(`Из расписания пропало слишком много: ${base.events.length} → ${out.length}`);
   for (const e of out) if (!e.times.length || e.times.length > 24 || !e.times.every((t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t))) throw new Error(`Время «${e.name}» прочитано неверно: ${e.times}`);
-  return { schema: 1, upTo, events: out, notices: notices.filter((n) => now.getTime() - Date.parse(n.at) < NOTICE_DAYS * 864e5).map((n) => ({ ...n, text: n.text.length > 400 ? `${n.text.slice(0, 397)}…` : n.text })).reverse().slice(0, 3) };
+  return { schema: 1, upTo, events: out, notices: notices.filter((n) => now.getTime() - Date.parse(n.at) < NOTICE_DAYS * 864e5).map((n) => ({ ...n, text: n.text.length > 400 ? `${n.text.slice(0, 397)}…` : n.text })).filter((n) => !team.hidden.includes(n.text)).reverse().slice(0, 3) };
 }
 
 /** Записи со страницы «Изменения проекта» */
@@ -179,6 +195,21 @@ export function releasesOf(html: string): Release[] {
   }));
 }
 
+/** Выключения команды. Сервер не ответил — ошибка: пусть у игроков останется прошлый файл, а не вернутся выключенные мероприятия */
+async function teamState(): Promise<Team> {
+  let last = '';
+  for (let k = 0; k < 3; k++) {
+    if (k) await new Promise((ok) => setTimeout(ok, 5000));
+    try {
+      const r = await fetch(TEAM, { headers: { 'user-agent': UA, accept: 'application/json' }, signal: AbortSignal.timeout(15e3) });
+      const t = (await r.json()) as Team;
+      if (r.ok && Number.isInteger(t.rev) && t.over && typeof t.over === 'object' && Array.isArray(t.hidden)) return t;
+      last = `HTTP ${r.status}`;
+    } catch (e) { last = String((e as Error).message); }
+  }
+  throw new Error(`Не удалось узнать, что выключено в «Управлении»: ${last}`);
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const out = args[args.indexOf('--out') + 1]!;
@@ -187,7 +218,7 @@ async function main() {
   const base = JSON.parse(readFileSync(new URL('../../app/src/lib/events.json', import.meta.url), 'utf8')) as Base;
   const r = await fetch(PAGE, { headers: { 'user-agent': UA, accept: 'text/html' }, signal: AbortSignal.timeout(60e3) });
   if (!r.ok) throw new Error(`${PAGE}: HTTP ${r.status}`);
-  const s = build(base, releasesOf(await r.text()), new Date());
+  const s = build(base, releasesOf(await r.text()), new Date(), await teamState());
   const manifest = JSON.stringify(s);
   const signature = sign(null, Buffer.from(manifest), createPrivateKey(key)).toString('base64');
   mkdirSync(out, { recursive: true });

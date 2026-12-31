@@ -1,7 +1,7 @@
 <script lang="ts">
   // «Мероприятия»: ближайшее крупно, ниже — все мероприятия с выбором, за сколько минут напомнить.
   // Один компонент для Центра и окна в игре. Время — по часам игрока, рядом мелко МСК.
-  import { FREE_EVENTS, LEADS, mskAt, nextStart, pausedAt, startsOn, type GameEvent } from '../events';
+  import { FREE_EVENTS, LEADS, mskAt, nextStart, pauseAt, pausedAt, startsOn, type GameEvent } from '../events';
   import { eventArt as art } from '../eventArt';
   import { backend } from '../backend';
   import { events } from '../events.svelte';
@@ -98,7 +98,7 @@
         <div class="time"><b>{at === Infinity ? 'Пауза' : day(at) + hm.format(at)}</b><small>{sameTz || at === Infinity ? '' : `${hmMsk.format(at)} МСК`}</small></div>
         <div class="name">
           <b>{e.name}</b>
-          <small>{#if pausedAt(e, now)}<em class="pz">{paused(e)}</em>{e.why ? `. ${e.why}` : ''}{:else}{e.note && at - now < 3 * 3600e3 ? e.note : e.about}{/if}</small>
+          <small>{#if pausedAt(e, now)}<em class="pz">{paused(e)}</em>{pauseAt(e, now)?.why ? `. ${pauseAt(e, now)!.why}` : ''}{:else}{e.note && at - now < 3 * 3600e3 ? e.note : e.about}{/if}</small>
         </div>
         <div class="next">
           <b class:soon={at - now < 30 * 60e3}>{at === Infinity ? 'не проводится' : left(at - now)}</b>

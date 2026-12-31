@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUILTIN, mskDay, nextStart, pausedAt, startsOn } from '../src/lib/events';
+import { BUILTIN, mskDay, nextStart, pauseAt, pausedAt, startsOn } from '../src/lib/events';
 const EVENTS = BUILTIN.events;
 const ev = (id: string) => EVENTS.find((e) => e.id === id)!;
 const msk = (s: string) => Date.parse(`${s}+03:00`);
@@ -15,8 +15,18 @@ describe('расписание мероприятий', () => {
     expect(startsOn(ev('business'), now)).toEqual([]);
     expect(pausedAt(ev('business'), now)).toBe(msk('2027-01-03T04:00:00'));
     expect(pausedAt(ev('business'), msk('2027-01-03T04:00:00'))).toBe(0);
-    expect(EVENTS.filter((e) => e.pause).map((e) => e.id)).toEqual(['business', 'control']);
+    expect(EVENTS.filter((e) => e.pauses).map((e) => e.id)).toEqual(['business', 'control']);
     expect(nextStart(ev('sub'), now)).toBe(msk('2026-12-31T23:35:00'));
   });
   it('после вечерних — ночная война за ресурсы', () => expect(nextStart(ev('resources'), msk('2026-12-31T23:50:00'))).toBe(msk('2027-01-01T00:00:00')));
+  it('пауза без срока и две паузы сразу', () => {
+    const e = { ...ev('sub'), pauses: [{ from: '2026-01-01T00:00', to: '2099-01-01T00:00', why: 'Ремонт' }, { from: '2026-12-31T04:00', to: '2027-01-03T04:00' }] };
+    expect(nextStart(e, msk('2026-12-31T12:00:00'))).toBe(Infinity);
+    expect(pauseAt(e, msk('2026-12-31T12:00:00'))?.why).toBe('Ремонт');
+  });
+  it('запланированная пауза закрывает только свой промежуток', () => {
+    const e = { ...ev('airdrop'), pauses: [{ from: '2026-12-31T15:00', to: '2026-12-31T19:30' }] };
+    expect(pausedAt(e, msk('2026-12-31T12:00:00'))).toBe(0);
+    expect(nextStart(e, msk('2026-12-31T12:00:00'))).toBe(msk('2026-12-31T23:00:00'));
+  });
 });

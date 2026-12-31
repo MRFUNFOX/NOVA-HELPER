@@ -4,6 +4,9 @@
 
 import data from './events.json';
 
+/** МСК, «ГГГГ-ММ-ДДTЧЧ:ММ». why — пояснение команды, team — выключено в «Управлении», иначе пауза с вики */
+export interface Pause { from: string; to: string; why?: string; team?: boolean }
+
 export interface GameEvent {
   id: string;
   name: string;
@@ -13,10 +16,8 @@ export interface GameEvent {
   times: string[];
   /** Дни недели, пн = 1 … вс = 7. Нет — каждый день */
   days?: number[];
-  /** Временно не проводится: с какого и до какого момента, «ГГГГ-ММ-ДДTЧЧ:ММ» по МСК. Начала внутри не показываем и не напоминаем */
-  pause?: string[];
-  /** Пояснение команды к паузе */
-  why?: string;
+  /** Когда не проводится: начала внутри не показываем и не напоминаем */
+  pauses?: Pause[];
   /** Важная приписка (регистрация и т. п.) */
   note?: string;
 }
@@ -55,17 +56,19 @@ export function startsOn(e: GameEvent, at: number): number[] {
   return e.times.map((t) => zero + mins(t) * MIN).filter((t) => !pausedAt(e, t));
 }
 
-/** До какого момента мероприятие на паузе; не на паузе — 0 */
-export function pausedAt(e: GameEvent, at: number): number {
-  if (!e.pause) return 0;
-  const [from, to] = e.pause.map((t) => Date.parse(`${t}:00+03:00`)) as [number, number];
-  return at >= from && at < to ? to : 0;
+const mskMs = (t: string) => Date.parse(`${t}:00+03:00`);
+/** Пауза, на которую попадает момент; из нескольких — та, что кончится позже */
+export function pauseAt(e: GameEvent, at: number, whose: (p: Pause) => boolean = () => true): (Pause & { end: number }) | null {
+  const hit = (e.pauses ?? []).filter((p) => whose(p) && at >= mskMs(p.from) && at < mskMs(p.to)).map((p) => ({ ...p, end: mskMs(p.to) }));
+  return hit.sort((a, b) => b.end - a.end)[0] ?? null;
 }
+/** До какого момента мероприятие на паузе; не на паузе — 0 */
+export const pausedAt = (e: GameEvent, at: number): number => pauseAt(e, at)?.end ?? 0;
 
 /** Ближайшее начало строго после `now` */
 export function nextStart(e: GameEvent, now: number): number {
-  // Две недели: пауза может закрыть ближайший день недели
-  for (let d = 0; d < 15; d++) {
+  // С запасом: длинная пауза закрывает много дней подряд
+  for (let d = 0; d < 60; d++) {
     const hit = startsOn(e, now + d * DAY).find((t) => t > now);
     if (hit) return hit;
   }
