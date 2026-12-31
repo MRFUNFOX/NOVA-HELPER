@@ -5,8 +5,9 @@
   import { eventArt } from '../eventArt';
   import { wash } from '../watercolor';
   import { INKS } from '../mine';
+  import { loadOwn } from '../ownArt.svelte';
   /** onstart — первый кадр: отсюда запускается звук, чтобы удары совпали с картинкой. at — застывший момент (для съёмки) */
-  let { id, name, mins, start, secs = 8, ink = 0, art, onstart, at }: { /** цвет краски и своя картинка — у напоминаний игрока */ ink?: number; art?: string; id: string; name: string; mins: number; start: number; secs?: number; onstart?: () => void; at?: number } = $props();
+  let { id, name, mins, start, secs = 8, ink = 0, art, own, y, onstart, at }: { /** цвет краски и своя картинка — у напоминаний игрока */ ink?: number; art?: string; own?: string | null; y?: number | null; id: string; name: string; mins: number; start: number; secs?: number; onstart?: () => void; at?: number } = $props();
   const CW = 520, CH = 124, PAD = 14, HIT = 0.78, OUT = 1.1;
   const S = 100, W = 8, R = (S - W) / 2 - 1, L = 2 * Math.PI * R;
   const color = $derived(INKS[ink] ?? INKS[0]!);
@@ -26,7 +27,7 @@
     c.width = w * k; c.height = h * k;
     const x = c.getContext('2d')!; x.scale(k, k); x.imageSmoothingQuality = 'high';
     const z = Math.max(w / img.naturalWidth, h / img.naturalHeight), iw = img.naturalWidth * z, ih = img.naturalHeight * z;
-    x.drawImage(img, (w - iw) / 2, (h - ih) * 0.45, iw, ih);
+    x.drawImage(img, (w - iw) / 2, (h - ih) * (own ? (y ?? 50) / 100 : 0.45), iw, ih);
     const g = x.createLinearGradient(PAD, 0, PAD + CW, 0);
     for (const [p, a] of [[0, 0.92], [0.46, 0.45], [0.6, 0.1], [0.84, 0.88], [1, 0.88]] as const) g.addColorStop(p, `rgb(8 8 10 / ${a})`);
     x.fillStyle = g; x.fillRect(0, 0, w, h);
@@ -36,8 +37,8 @@
   $effect(() => {
     if (!canvas) return;
     const cv = canvas; let raf = 0, dead = false;
-    const img = new Image(); img.src = eventArt(art ?? id);
-    void img.decode().catch(() => {}).then(() => {
+    const img = new Image();
+    void (own ? loadOwn(own) : Promise.resolve('')).then((mine) => { img.src = mine || eventArt(art ?? id); return img.decode(); }).catch(() => {}).then(() => {
       if (dead) return;
       const k = Math.min(1.5, Math.max(1, devicePixelRatio));
       const w = wash(cv, img.naturalWidth ? paint(img, k) : cv, { w: CW + PAD * 2, h: CH + PAD * 2, pad: PAD, r: 22, scale: k, ink: color.rgb, drops: [

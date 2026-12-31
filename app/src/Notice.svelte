@@ -2,7 +2,7 @@
   import EventNotice from './lib/components/EventNotice.svelte';
   // Уведомление одной строкой сверху по центру (утверждено 10.12.2026, без обводки): значок, текст, жёлтый номер,
   // тонкая полоска времени снизу. Окно не берёт фокус и пропускает мышь; прячет его программа.
-  type Ev = { id: string; name: string; mins: number; start: number };
+  type Ev = { id: string; name: string; mins: number; start: number; art?: string; ink?: number; own?: string | null; y?: number | null };
   type N = { event?: Ev; text?: string; badge?: string | null; icon?: string; secs?: number };
   const q = new URLSearchParams(location.search);
   let n = $state<N | null>(q.get('text') ? { text: q.get('text')!, badge: q.get('badge'), icon: q.get('icon') ?? 'download', secs: 8 } : null);

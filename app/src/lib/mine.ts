@@ -16,6 +16,9 @@ export interface Mine {
   /** Картинка (id обложки) и цвет краски (номер в INKS) */
   art: string;
   ink: number;
+  /** Своя картинка с компьютера (номер файла) и её положение по высоте, 0–100. В код не попадает: друг увидит art */
+  own?: string;
+  y?: number;
 }
 
 export const MINE_LEADS = [30, 15, 10, 5, 0] as const;
@@ -78,6 +81,7 @@ export function encode(list: Mine[]): string {
 
 /** Прочитать код из любого текста вокруг. Чужие данные: проверяем каждое поле, лишнее не берём. null — кода нет или он повреждён */
 export function decode(text: string): Omit<Mine, 'id'>[] | null {
+  if (text.length > 20_000) return null;
   const m = CODE.exec(text.replace(/[\s\u200b-\u200d\ufeff]/g, ''));
   if (!m || sum(m[1]!) !== m[2]) return null;
   try {
