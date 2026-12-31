@@ -1,5 +1,7 @@
 //! Напоминания о мероприятиях NOVA: часы идут в самой программе, а не в окне — свёрнутые окна Windows
-//! «усыпляет», и таймер в них опаздывал бы. Расписание — src/lib/events.json, общее с интерфейсом.
+//! «усыпляет», и таймер в них опаздывал бы.
+//! Расписание: робот раз в полчаса собирает его из «Изменений проекта» вики (parser/src/events-cli.ts) и кладёт
+//! подписанным файлом в ветку schedule. Нет связи — работает последнее скачанное, не было — встроенное events.json.
 //! Время мероприятий — по Москве (UTC+3 круглый год), день недели тоже по Москве.
 
 use serde::{Deserialize, Serialize};
@@ -7,7 +9,7 @@ use serde_json::json;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -28,8 +30,97 @@ struct Item {
     pause: Option<(String, String)>,
 }
 
-static ITEMS: LazyLock<Vec<Item>> =
-    LazyLock::new(|| serde_json::from_str(include_str!("../../src/lib/events.json")).unwrap_or_default());
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Plan {
+    /// Дата последней учтённой записи вики
+    up_to: String,
+    events: Vec<Item>,
+    /// Весь файл как есть — для интерфейса
+    #[serde(skip)]
+    json: serde_json::Value,
+}
+
+/// Прочитать расписание. Что-то не так (нет мероприятий, непонятное время) — не берём совсем
+fn plan(raw: &str) -> Option<Plan> {
+    let mut p: Plan = serde_json::from_str(raw).ok()?;
+    p.json = serde_json::from_str(raw).ok()?;
+    if p.json["schema"].as_i64().unwrap_or(1) != 1 {
+        return None;
+    }
+    let ok = |e: &Item| !e.times.is_empty() && e.times.iter().all(|t| seconds(t).is_some_and(|s| (0..DAY).contains(&s)));
+    (p.events.len() >= 10 && p.events.iter().all(ok) && upto(&p.up_to).is_some()).then_some(p)
+}
+
+/// «2026-12-31T04:00:00+03:00» → сравнимое число. Вики всегда пишет по МСК
+fn upto(s: &str) -> Option<i64> {
+    moment(s.get(..16)?)
+}
+
+static PLAN: LazyLock<RwLock<Arc<Plan>>> =
+    LazyLock::new(|| RwLock::new(Arc::new(plan(include_str!("../../src/lib/events.json")).expect("встроенное расписание"))));
+
+fn current() -> Arc<Plan> {
+    PLAN.read().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// Взять расписание, если оно не старше нынешнего. true — оно поменялось
+fn adopt(p: Plan) -> bool {
+    let mut cur = PLAN.write().unwrap_or_else(|e| e.into_inner());
+    if upto(&p.up_to) < upto(&cur.up_to) || p.json == cur.json {
+        return false;
+    }
+    *cur = Arc::new(p);
+    true
+}
+
+const SOURCES: [&str; 2] = [
+    "https://raw.githubusercontent.com/MRFUNFOX/NOVA-HELPER/schedule/",
+    "https://cdn.jsdelivr.net/gh/MRFUNFOX/NOVA-HELPER@schedule/",
+];
+/// Как часто спрашивать новое расписание
+const CHECK: Duration = Duration::from_secs(30 * 60);
+
+#[derive(Deserialize)]
+struct Signed {
+    manifest: String,
+    signature: String,
+}
+
+/// Подписанный файл → расписание. Чужая или испорченная подпись — не берём
+fn open(raw: &[u8]) -> Option<Plan> {
+    let s: Signed = serde_json::from_slice(raw).ok()?;
+    crate::sync::verify_manifest(s.manifest.as_bytes(), &s.signature).ok()?;
+    plan(&s.manifest)
+}
+
+fn cache(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_data_dir().ok().map(|d| d.join("events-schedule.json"))
+}
+
+/// Скачать свежее расписание; поменялось — сказать окнам и сохранить на случай, если не будет связи
+async fn refresh(app: &AppHandle) {
+    let Ok((raw, _)) = crate::sync::fetch_from(&SOURCES, "events.signed.json", 0).await else { return };
+    if !open(&raw).is_some_and(adopt) {
+        return;
+    }
+    let _ = app.emit("events-schedule", &current().json);
+    if let Some(p) = cache(app) {
+        if let Some(dir) = p.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let tmp = p.with_extension("json.tmp");
+        if std::fs::write(&tmp, &raw).is_ok() {
+            let _ = std::fs::rename(&tmp, &p);
+        }
+    }
+}
+
+/// Действующее расписание — для списка мероприятий
+#[tauri::command]
+pub fn events_schedule() -> serde_json::Value {
+    current().json.clone()
+}
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(default)]
@@ -68,7 +159,6 @@ fn seconds(hhmm: &str) -> Option<i64> {
     Some(h.parse::<i64>().ok()? * 3600 + m.parse::<i64>().ok()? * 60)
 }
 
-/// О чём пора напомнить: моменты напоминаний в промежутке (prev, now], секунды UTC
 /// «ГГГГ-ММ-ДДTЧЧ:ММ» по МСК → секунды
 fn moment(s: &str) -> Option<i64> {
     let (date, time) = s.split_once('T')?;
@@ -86,6 +176,7 @@ fn paused(e: &Item, start: i64) -> bool {
     span.is_some_and(|s| s.contains(&start))
 }
 
+/// О чём пора напомнить: моменты напоминаний в промежутке (prev, now], секунды UTC
 fn due(items: &[Item], on: &HashMap<String, Vec<i64>>, prev: i64, now: i64) -> Vec<Due> {
     let today = (now + MSK).div_euclid(DAY);
     let mut out = Vec::new();
@@ -127,6 +218,14 @@ pub fn start(app: &AppHandle) {
     if let Some(s) = path(app).and_then(|p| std::fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()) {
         *SAVED.lock().unwrap_or_else(|e| e.into_inner()) = s;
     }
+    if let Some(p) = cache(app).and_then(|p| std::fs::read(p).ok()).and_then(|raw| open(&raw)) {
+        adopt(p);
+    }
+    let net = app.clone();
+    std::thread::spawn(move || loop {
+        tauri::async_runtime::block_on(refresh(&net));
+        std::thread::sleep(CHECK);
+    });
     let app = app.clone();
     std::thread::spawn(move || {
         let mut prev = now();
@@ -136,7 +235,7 @@ pub fn start(app: &AppHandle) {
             // Часы перевели назад — ждём с нового времени, второй раз то же самое не показываем
             let from = if t < prev || t - prev > GAP { t - 1 } else { prev };
             let s = saved();
-            let list = due(&ITEMS, &s.on, from, t);
+            let list = due(&current().events, &s.on, from, t);
             prev = t;
             // Не в игре — молчим и потом не догоняем (решение владельца 31.12.2026: «как с меню»)
             if list.is_empty() || !playing(&app) {
@@ -256,7 +355,7 @@ pub fn events_save(app: AppHandle, state: Saved) -> Result<(), String> {
 /// Кнопка «Показать пример». async — создавать окно из обычной команды на Windows нельзя: зависнет
 #[tauri::command]
 pub async fn events_example(app: AppHandle, id: String) {
-    if let Some(e) = ITEMS.iter().find(|e| e.id == id) {
+    if let Some(e) = current().events.iter().find(|e| e.id == id) {
         remind(&app, &Due { id, name: e.name.clone(), mins: 15, start: now() + 900 }, saved().sound);
     }
 }
@@ -264,6 +363,9 @@ pub async fn events_example(app: AppHandle, id: String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Встроенное расписание
+    static ITEMS: LazyLock<Vec<Item>> = LazyLock::new(|| plan(include_str!("../../src/lib/events.json")).unwrap().events);
 
     /// 31.12.2026 (четверг), время по Москве
     fn msk(day: i64, h: i64, m: i64, s: i64) -> i64 {
@@ -316,6 +418,29 @@ mod tests {
         assert_eq!(due(&ITEMS, &on("carrier", &[5]), t(31) - 1, t(31)).len(), 1);
         assert_eq!(due(&ITEMS, &on("bank", &[5]), t(33) - 1, t(33)).len(), 1);
         assert_eq!(due(&ITEMS, &on("carrier", &[5]), t(33) - 1, t(33)).len(), 0);
+    }
+
+    #[test]
+    fn чужое_или_битое_расписание_не_берём() {
+        let good = include_str!("../../src/lib/events.json");
+        assert!(plan(good).is_some());
+        assert!(plan("{}").is_none());
+        assert!(plan(r#"{"upTo":"2027-01-05T04:00:00+03:00","events":[]}"#).is_none());
+        assert!(plan(&good.replace("\"22:30\"", "\"25:30\"")).is_none());
+        assert!(plan(&good.replacen('{', "{\"schema\":2,", 1)).is_none());
+        // Подписи нет — даже правильное расписание не примем
+        let fake = json!({ "manifest": good, "signature": "AAAA" }).to_string();
+        assert!(open(fake.as_bytes()).is_none());
+    }
+
+    #[test]
+    fn старое_расписание_не_вытесняет_новое() {
+        let good = include_str!("../../src/lib/events.json");
+        let at = |d: &str| plan(&good.replace("2026-12-31T04:00:00", d).replace("Субмарина", d)).unwrap();
+        assert!(adopt(at("2027-01-05T04:00:00")));
+        assert!(!adopt(at("2027-01-05T04:00:00")), "то же самое — не изменение");
+        assert!(!adopt(at("2027-01-04T04:00:00")));
+        assert_eq!(current().up_to, "2027-01-05T04:00:00+03:00");
     }
 
     #[test]

@@ -1,5 +1,6 @@
 // Мероприятия NOVA: расписание по Москве и подсчёт «когда ближайшее».
-// Времена — из «Изменений проекта» вики: 22.12.2026 и 25.12.2026, праздничная пауза — 31.12.2026. МСК = UTC+3 круглый год, день недели считаем по МСК.
+// Встроенное расписание (events.json) — запас: свежее программа получает сама, его собирает из «Изменений проекта» вики
+// parser/src/events-cli.ts. upTo — до какой записи вики учтены изменения. МСК = UTC+3 круглый год, день недели считаем по МСК.
 
 import data from './events.json';
 
@@ -21,8 +22,12 @@ export interface GameEvent {
 /** За сколько минут можно напомнить */
 export const LEADS = [30, 15, 10, 5] as const;
 
-/** Само расписание — events.json: его же читают часы напоминаний (src-tauri/src/events.rs) */
-export const EVENTS: GameEvent[] = data;
+/** Запись вики о расписании, которую робот не смог разобрать: показываем дословно */
+export interface EventsNotice { at: string; text: string }
+export interface Schedule { upTo: string; events: GameEvent[]; notices?: EventsNotice[] }
+
+/** Встроенное расписание. Действующее — events.list (events.svelte.ts) */
+export const BUILTIN: Schedule = data;
 
 /** Без точного времени: начинают сами игроки. Напомнить нельзя, но в списке они есть. from/to — МСК */
 export const FREE_EVENTS: { id: string; name: string; from?: string; to?: string; about: string }[] = [

@@ -1,0 +1,54 @@
+name: Расписание мероприятий
+
+# Читает «Изменения проекта» на wiki.nova-rp.com (одна страница) и кладёт подписанное расписание в ветку `schedule`.
+# Запускается вслед за сбором недвижимости: его каждые 30 минут вовремя запускает наш хостинг (расписания GitHub опаздывают на часы).
+on:
+  workflow_run:
+    workflows: ['Недвижимость NOVA']
+    types: [completed]
+  schedule:
+    - cron: '23 */3 * * *'
+  push:
+    branches: [main]
+    paths: ['parser/src/events-cli.ts', 'app/src/lib/events.json', '.github/workflows/events.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: events-schedule
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: parser/package-lock.json
+      - name: Установка
+        working-directory: parser
+        run: npm ci
+      - name: Сбор
+        working-directory: parser
+        env:
+          NOVA_SIGNING_KEY: ${{ secrets.NOVA_SIGNING_KEY }}
+        run: npx vitest run test/events.test.ts && npx tsx src/events-cli.ts --out "$RUNNER_TEMP/schedule"
+      - name: Публикация, если поменялось
+        run: |
+          git config user.name "nova-helper-bot"
+          git config user.email "nova-helper-bot@users.noreply.github.com"
+          new="$RUNNER_TEMP/schedule/events.signed.json"
+          if git fetch -q --depth=1 origin schedule && git show FETCH_HEAD:events.signed.json | cmp -s - "$new"; then echo "Без изменений"; exit 0; fi
+          git checkout -q --orphan schedule-new
+          git rm -rfq --cached .
+          cp "$new" events.signed.json
+          git add -f events.signed.json
+          git commit -q -m "Расписание $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q --force origin schedule-new:refs/heads/schedule
+          curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@schedule/events.signed.json" >/dev/null || true

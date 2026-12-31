@@ -1,7 +1,7 @@
 <script lang="ts">
   // «Мероприятия»: ближайшее крупно, ниже — все мероприятия с выбором, за сколько минут напомнить.
   // Один компонент для Центра и окна в игре. Время — по часам игрока, рядом мелко МСК.
-  import { EVENTS, FREE_EVENTS, LEADS, mskAt, nextStart, pausedAt, startsOn, type GameEvent } from '../events';
+  import { FREE_EVENTS, LEADS, mskAt, nextStart, pausedAt, startsOn, type GameEvent } from '../events';
   import { eventArt as art } from '../eventArt';
   import { backend } from '../backend';
   import { events } from '../events.svelte';
@@ -26,11 +26,11 @@
 
   let mine = $state(false);
   // Порядок пересчитываем, только когда началось очередное мероприятие, а не каждую секунду
-  const list = $derived(EVENTS.map((e) => ({ e, at: nextStart(e, now) })).sort((a, b) => a.at - b.at));
+  const list = $derived(events.list.map((e) => ({ e, at: nextStart(e, now) })).sort((a, b) => a.at - b.at));
   const first = $derived(list[0]!);
   const pair = $derived(list.filter((x) => x.at === first.at));
   const shown = $derived(mine ? list.filter((x) => events.leads(x.e.id).length) : list);
-  const count = $derived(EVENTS.filter((e) => events.leads(e.id).length).length);
+  const count = $derived(events.list.filter((e) => events.leads(e.id).length).length);
 
   const two = (n: number) => String(n).padStart(2, '0');
   function clock(ms: number) { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600); return `${h ? `${h}:` : ''}${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`; }
@@ -79,7 +79,11 @@
     <span class="cap">Напомнить за, минут</span>
   </div>
 
-  <p class="hint">Напоминания приходят только в игре: когда GTA открыта и её окно активно.</p>
+  <p class="hint">Напоминания приходят только в игре: когда GTA открыта и её окно активно. Расписание обновляется само по вики NOVA, учтены изменения до {until.format(new Date(events.upTo))}.</p>
+
+  {#each events.notices as n (n.at + n.text)}
+    <div class="news" role="note"><b>Вики, {until.format(new Date(n.at))}</b><span>{n.text}</span><small>Эту запись программа не смогла учесть сама. Проверьте время в игре.</small></div>
+  {/each}
 
   {#if !shown.length}
     <div class="empty"><b>Пока ничего не выбрано</b><span>Нажмите колокольчик или нужные минуты у мероприятия, и оно появится здесь.</span><button onclick={() => (mine = false)}>Показать все</button></div>
@@ -190,6 +194,9 @@
   .next i.past { color: #666; text-decoration: line-through; }
   .next i.cur { color: #fff; font-weight: 700; }
 
+  .news { display: grid; gap: 3px; margin: 0 0 10px; padding: 12px 16px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 10%, var(--e-card)); font-size: 13.5px; line-height: 1.4; overflow-wrap: anywhere; }
+  .news b { color: var(--accent); font-size: 12.5px; }
+  .news small { color: var(--e-mute); }
   .empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 44px 20px; border-radius: 16px; background: var(--e-card); text-align: center; color: var(--e-mute); }
   .empty b { color: #fff; font-size: 16px; }
   .empty button { margin-top: 10px; height: 38px; padding: 0 18px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 700; }

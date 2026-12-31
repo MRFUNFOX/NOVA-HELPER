@@ -1,16 +1,26 @@
 // Что игрок выбрал в «Мероприятиях»: за сколько минут напоминать о каждом и нужен ли звук.
 // Хранит программа (events.rs): по этому выбору она и напоминает, даже когда окно закрыто.
 import { backend, type EventsSaved } from './backend';
-import { LEADS } from './events';
+import { BUILTIN, LEADS, type Schedule } from './events';
 
 class Events {
   private s = $state<EventsSaved>({ on: {}, sound: true, volume: 70 });
+  private plan = $state.raw<Schedule>(BUILTIN);
   constructor() {
     if (typeof window === 'undefined') return;
+    // Свежее расписание с вики: программа проверяет его сама и сообщает, когда оно поменялось
+    const take = (v: unknown) => { if (v) this.plan = v as Schedule; };
+    void backend.eventsSchedule().then(take).catch(() => {});
+    void backend.on('events-schedule', take).catch(() => {});
     void backend.eventsGet().then((v) => (this.s = v)).catch(() => {});
     // Поменяли в другом окне (Центр ↔ меню в игре)
     void backend.on('events-changed', (v) => (this.s = v as EventsSaved)).catch(() => {});
   }
+  /** Действующее расписание */
+  get list() { return this.plan.events; }
+  get notices() { return this.plan.notices ?? []; }
+  /** Дата последней учтённой записи вики */
+  get upTo() { return this.plan.upTo; }
   get sound() { return this.s.sound && this.s.volume > 0; }
   get volume() { return this.s.volume; }
   leads(id: string): number[] { return this.s.on[id] ?? []; }

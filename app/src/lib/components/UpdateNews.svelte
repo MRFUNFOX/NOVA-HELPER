@@ -7,7 +7,7 @@
   import Icon from './Icon.svelte';
   import EventNotice from './EventNotice.svelte';
   import { NEWS_ID } from '../updateNews';
-  import { EVENTS, nextStart } from '../events';
+  import { nextStart } from '../events';
   import { events } from '../events.svelte';
   import { eventArt } from '../eventArt';
   import { curtain } from '../watercolor';
@@ -16,7 +16,8 @@
 
   // Порядок показа: сначала самые эффектные сцены
   const FIRST = ['foundry', 'airdrop', 'carrier', 'sub', 'bank', 'control', 'trucks', 'business'];
-  const list = [...FIRST.map((id) => EVENTS.find((e) => e.id === id)!), ...EVENTS.filter((e) => !FIRST.includes(e.id))];
+  const all = events.list;
+  const list = [...FIRST.flatMap((id) => all.find((e) => e.id === id) ?? []), ...all.filter((e) => !FIRST.includes(e.id))];
   const MINS = [15, 5, 30, 10];
   const HOLD = 6500;
 
@@ -34,7 +35,7 @@
   let auto = $state(true);
   const e = $derived(list[cur]!);
   const at = $derived(nextStart(e, now));
-  const count = $derived(EVENTS.filter((x) => events.leads(x.id).length).length);
+  const count = $derived(events.list.filter((x) => events.leads(x.id).length).length);
 
   let stage: HTMLElement | undefined = $state();
   let canvas: HTMLCanvasElement | undefined = $state();

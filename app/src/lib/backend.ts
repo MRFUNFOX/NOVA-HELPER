@@ -3,6 +3,7 @@
  * вместо программы работает заглушка с настоящей базой из dev/mock-db.json —
  * так интерфейс можно смотреть и проверять без сборки .exe.
  */
+import type { Schedule } from './events';
 import { pretty as prettyCombo } from './hotkey';
 import type { RuleDocument } from '@shared/types';
 import type { Changelog, Manifest } from '@shared/format';
@@ -161,6 +162,8 @@ export const backend = {
   eventsSave: (state: EventsSaved) => invoke<void>('events_save', { state }),
   eventsExample: (id: string) => invoke<void>('events_example', { id }),
   eventsSound: () => invoke<void>('events_sound'),
+  /** Действующее расписание мероприятий (с вики или встроенное) */
+  eventsSchedule: () => invoke<Schedule | null>('events_schedule'),
   gameMenuLayout: () => invoke<unknown>('game_menu_layout'),
   gameMenuSave: (layout: unknown) => invoke<void>('game_menu_save', { layout }),
   gameMenuHide: () => invoke<void>('game_menu_hide'),
@@ -755,6 +758,8 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
     case 'events_save':
       localStorage.setItem('nova.events', JSON.stringify(args!.state));
       return;
+    case 'events_schedule':
+      try { return JSON.parse(localStorage.getItem('nova.schedule') ?? 'null') as unknown; } catch { return null; }
     case 'events_example':
     case 'events_sound':
     case 'game_menu_open':

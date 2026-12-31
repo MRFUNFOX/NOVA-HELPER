@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { EVENTS, mskDay, nextStart, pausedAt, startsOn } from '../src/lib/events';
+import { BUILTIN, mskDay, nextStart, pausedAt, startsOn } from '../src/lib/events';
+const EVENTS = BUILTIN.events;
 const ev = (id: string) => EVENTS.find((e) => e.id === id)!;
 const msk = (s: string) => Date.parse(`${s}+03:00`);
 describe('расписание мероприятий', () => {
