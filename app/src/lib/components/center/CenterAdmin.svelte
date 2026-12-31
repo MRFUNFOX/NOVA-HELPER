@@ -9,12 +9,12 @@
   import { ai } from '../../ai.svelte';
   import type { IconName } from '../Icon.svelte';
 
-  type Tab = 'queue' | 'notes' | 'team' | 'log' | 'exam' | 'overview' | 'online';
+  type Tab = 'queue' | 'notes' | 'team' | 'log' | 'exam' | 'overview' | 'online' | 'events';
   let tab = $state<Tab>('queue');
   const main: [Tab, string, IconName][] = [['queue', 'Проверка', 'scale'], ['notes', 'Принятые', 'check']];
-  const dev: [Tab, string, IconName][] = [['team', 'Команда', 'users'], ['log', 'Журнал', 'scroll'], ['exam', 'Экзамен', 'idcheck']];
-  const PERM_OF = { queue: 'queue', notes: 'notes', team: 'queue', log: 'log', exam: 'exam', overview: 'stats', online: 'online' } as const;
-  $effect(() => { if (!learn.isDev && tab !== 'notes' && (tab === 'team' || !learn.can(PERM_OF[tab]))) tab = 'notes'; });
+  const dev: [Tab, string, IconName][] = [['events', 'Мероприятия', 'calendar'], ['team', 'Команда', 'users'], ['log', 'Журнал', 'scroll'], ['exam', 'Экзамен', 'idcheck']];
+  const PERM_OF = { queue: 'queue', notes: 'notes', team: 'queue', events: 'queue', log: 'log', exam: 'exam', overview: 'stats', online: 'online' } as const;
+  $effect(() => { if (!learn.isDev && tab !== 'notes' && (tab === 'team' || tab === 'events' || !learn.can(PERM_OF[tab]))) tab = 'notes'; });
   async function logout() { await learn.logout(); app.view = { kind: 'home' }; app.notify('Вы вышли из «Управления»', 'ok'); }
 </script>
 
@@ -37,7 +37,7 @@
     {#if learn.isDev}
       <hr />
       {#each dev as [id, label, icon] (id)}
-        <button class:on={tab === id} onclick={() => (tab = id)}><Icon name={icon} size={17} />{label}{#if id === 'exam' && ai.exam.running}<span class="run">идёт</span>{/if}</button>
+        <button class:on={tab === id} onclick={() => (tab = id)}><Icon name={icon} size={17} />{label}{#if id === 'exam' && ai.exam.running}<span class="run">идёт</span>{/if}{#if id === 'events'}<span class="nw">NEW</span>{/if}</button>
       {/each}
     {:else if learn.can('log') || learn.can('exam')}
       <hr />

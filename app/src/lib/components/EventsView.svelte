@@ -36,6 +36,8 @@
   function clock(ms: number) { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600); return `${h ? `${h}:` : ''}${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`; }
   function left(ms: number) { const m = Math.ceil(ms / 60_000), h = Math.floor(m / 60); if (h >= 24) return `через ${Math.floor(h / 24)} дн`; return h ? `через ${h} ч${m % 60 ? ` ${m % 60} мин` : ''}` : `через ${m} мин`; }
   const until = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' });
+  /** Пауза без срока: «до» стоит в далёком будущем */
+  const paused = (e: GameEvent) => { const p = pausedAt(e, now); return !p ? '' : p - now > 366 * 864e5 ? 'На паузе' : `На паузе до ${until.format(p)}, ${hm.format(p)}`; };
   const free = (f: (typeof FREE_EVENTS)[number]) => (f.from ? `${hm.format(mskAt(f.from, now))}–${hm.format(mskAt(f.to!, now))}, ${f.about}` : f.about);
 </script>
 
@@ -93,13 +95,13 @@
       {@const today = startsOn(e, now)}
       <li class="row" class:on={events.leads(e.id).length > 0}>
         <img class="cover" src={art(e.id)} alt="" loading="lazy" />
-        <div class="time"><b>{day(at)}{hm.format(at)}</b><small>{sameTz ? '' : `${hmMsk.format(at)} МСК`}</small></div>
+        <div class="time"><b>{at === Infinity ? 'Пауза' : day(at) + hm.format(at)}</b><small>{sameTz || at === Infinity ? '' : `${hmMsk.format(at)} МСК`}</small></div>
         <div class="name">
           <b>{e.name}</b>
-          <small>{#if pausedAt(e, now)}На паузе до {until.format(pausedAt(e, now))}, {hm.format(pausedAt(e, now))}{:else}{e.note && at - now < 3 * 3600e3 ? e.note : e.about}{/if}</small>
+          <small>{#if pausedAt(e, now)}<em class="pz">{paused(e)}</em>{e.why ? `. ${e.why}` : ''}{:else}{e.note && at - now < 3 * 3600e3 ? e.note : e.about}{/if}</small>
         </div>
         <div class="next">
-          <b class:soon={at - now < 30 * 60e3}>{left(at - now)}</b>
+          <b class:soon={at - now < 30 * 60e3}>{at === Infinity ? 'не проводится' : left(at - now)}</b>
           {#if today.length > 1}<small>{#each near(today, at) as t (t)}<i class:past={t <= now} class:cur={t === at}>{hm.format(t)}</i>{/each}</small>
           {:else if e.days}<small>{e.days.map((d) => ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'][d - 1]).join(', ')}</small>
           {:else}<small>раз в день</small>{/if}
@@ -194,6 +196,7 @@
   .next i.past { color: #666; text-decoration: line-through; }
   .next i.cur { color: #fff; font-weight: 700; }
 
+  .pz { font-style: normal; color: var(--accent); }
   .news { display: grid; gap: 3px; margin: 0 0 10px; padding: 12px 16px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 10%, var(--e-card)); font-size: 13.5px; line-height: 1.4; overflow-wrap: anywhere; }
   .news b { color: var(--accent); font-size: 12.5px; }
   .news small { color: var(--e-mute); }
