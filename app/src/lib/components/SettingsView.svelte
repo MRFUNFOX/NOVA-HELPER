@@ -1,4 +1,9 @@
+<script lang="ts" module>
+  export type Part = 'main' | 'keys' | 'sound' | 'ai' | 'rules' | 'windows' | 'privacy' | 'about' | 'contact';
+</script>
+
 <script lang="ts">
+  // Карточки одного раздела настроек. Список разделов и оформление — SettingsPanel.
   import Icon from './Icon.svelte';
   import HotkeyField from './HotkeyField.svelte';
   import { app, formatDate } from '../state.svelte';
@@ -7,10 +12,11 @@
   import { PUBLIC, checkDevCode } from '../features';
   import { learn, LearnError } from '../learn.svelte';
   import { prices } from '../prices.svelte';
+  import { events } from '../events.svelte';
+  import { gm } from '../gamemenu.svelte';
 
-  /** Центр показывает настройки по разделам (меню слева): только один раздел. Без него — все сразу (меню в игре) */
-  let { only }: { only?: 'main' | 'keys' | 'sound' | 'ai' | 'rules' | 'windows' | 'privacy' | 'about' | 'contact' } = $props();
-  const show = (k: NonNullable<typeof only>) => !only || only === k;
+  let { only, inGame = false }: { only: Part; inGame?: boolean } = $props();
+  const show = (k: Part) => only === k;
   let statsReset = $state(false);
   async function resetStatsId() {
     if (!app.settings) return;
@@ -118,18 +124,14 @@
   }
 </script>
 
-<div class="settings" class:part={!!only}>
-  {#if !only}<h1>Настройки</h1>{/if}
-
-
+<div class="settings">
   {#if show('keys')}
   <section>
     <h2>Клавиша вызова</h2>
     <p class="hint">Открывает и прячет меню прямо в игре. Если сочетание нужно в игре — назначьте другое.</p>
     <HotkeyField />
   </section>
-  <!-- В Центре все клавиши — в одном разделе «Клавиши»; в меню в игре они остаются при своих функциях -->
-  {#if only === 'keys' && app.pinsEnabled}
+  {#if app.pinsEnabled}
   <section>
     <h2>Редактор окон поверх игры</h2>
     <p class="hint">Двигать закреплённые окна, менять их ширину, фон и шрифт. Работает, когда что-то закреплено.</p>
@@ -141,7 +143,7 @@
     <HotkeyField kind="hide" />
   </section>
   {/if}
-  {#if only === 'keys' && app.aiEnabled}
+  {#if app.aiEnabled}
   <section>
     <h2>Вопрос голосом</h2>
     {#if app.aiPaused}<p class="hint">Голосовой помощник временно недоступен.</p>{:else}
@@ -154,7 +156,7 @@
 
   {#if app.buyersEnabled && show('sound')}
   <section class="toggles">
-    <h2>Звук</h2>
+    <h2>Скупщики</h2>
     <label class="toggle">
       <input type="checkbox" checked={prices.sound} onchange={(e) => prices.setSound(e.currentTarget.checked)} />
       <span><b>Сигнал скупщика</b><span class="hint">Два коротких звука, когда цена у скупщика дошла до вашей цели. Цели ставятся в разделе «Скупщики» в меню в игре.</span></span>
@@ -169,6 +171,35 @@
   </section>
   {/if}
 
+  {#if show('sound')}
+  <section class="toggles">
+    <h2>Мероприятия</h2>
+    <label class="toggle">
+      <input type="checkbox" checked={events.sound} onchange={(e) => events.setSound(e.currentTarget.checked)} />
+      <span><b>Звук напоминания</b><span class="hint">Играет вместе с карточкой, когда скоро начнётся выбранное мероприятие. Выбрать их можно в разделе «Мероприятия».</span></span>
+    </label>
+    <div class="vol" class:off={!events.sound}>
+      <span class="value">Громкость</span>
+      <input type="range" min="0" max="100" step="5" value={events.volume} disabled={!events.sound} aria-label="Громкость напоминания о мероприятии"
+        oninput={(e) => events.setVolume(Number(e.currentTarget.value))} onchange={(e) => events.setVolume(Number(e.currentTarget.value), true)} style="--p: {events.volume}%" />
+      <b class="pct">{events.volume}%</b>
+      <button class="btn sm ghost" onclick={() => void backend.eventsSound().catch(() => {})} disabled={!events.sound} aria-label="Послушать напоминание"><Icon name="speaker" size={14} />Послушать</button>
+    </div>
+  </section>
+  {/if}
+
+  {#if inGame && show('windows')}
+    <section>
+      <h2>Прозрачность меню в игре</h2>
+      <p class="hint">Для меню и всех окон. Отдельному окну — значок с полукругом в его заголовке.</p>
+      <div class="vol glass">
+        <Icon name="contrast" size={17} />
+        <input type="range" min="0" max="80" value={gm.layout.glass} aria-label="Прозрачность меню в игре" style="--p: {gm.layout.glass / 0.8}%"
+          oninput={(e) => { gm.layout.glass = Number(e.currentTarget.value); gm.save(); }} />
+        <b class="pct">{gm.layout.glass}%</b>
+      </div>
+    </section>
+  {/if}
   {#if app.pinsEnabled && show('windows')}
     <section>
       <h2>Окна поверх игры</h2>
@@ -401,9 +432,8 @@
   .pins-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
   .pins-row .hint { margin: 0; }
   .pins-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-  .settings { max-width: 680px; padding: 22px 24px 64px; display: flex; flex-direction: column; gap: 12px; }
-  .settings.part { max-width: none; padding: 0; }
-  h1 { margin: 0 0 8px; font-size: var(--fs-2xl); font-weight: 800; letter-spacing: -0.01em; }
+  .settings { display: flex; flex-direction: column; gap: 12px; }
+  .vol.glass { padding-left: 0; color: var(--text-dim); }
   section { padding: 18px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
   h2 { margin: 0 0 2px; font-size: var(--fs-md); font-weight: 800; }
   .hint { display: block; margin: 0 0 10px; font-size: var(--fs-xs); color: var(--text-muted); line-height: 1.45; }
@@ -444,7 +474,6 @@
   .ds-btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px 0 14px; border: 0; border-radius: var(--radius); background: #5865f2; color: #fff; font: inherit; font-size: var(--fs-md); font-weight: 700; cursor: pointer; transition: background 0.15s; }
   .ds-btn:hover { background: #4752c4; }
   .quit:hover { background: var(--danger-tint); color: var(--danger); }
-  @media (max-width: 639px) { .settings { padding: 16px 14px 48px; } section { padding: 16px; } }
   .sid { display: flex; align-items: center; gap: 16px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
   .sid > span { flex: 1; display: flex; flex-direction: column; gap: 2px; }
   .sid .btn { flex: none; }

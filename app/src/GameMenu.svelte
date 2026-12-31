@@ -15,7 +15,7 @@
   import { CALC_W, PIN_W } from './lib/pins';
   import AiPanel from './lib/components/AiPanel.svelte';
   import WikiView from './lib/components/WikiView.svelte';
-  import SettingsView from './lib/components/SettingsView.svelte';
+  import SettingsPanel from './lib/components/SettingsPanel.svelte';
   import AdminView from './lib/components/AdminView.svelte';
   import GameStats from './lib/components/GameStats.svelte';
   import AiSetup from './lib/components/AiSetup.svelte';
@@ -207,11 +207,6 @@
   const pinLabel = $derived(gm.layout.pinned ? 'Закреплено. Нажмите, чтобы меню снова пряталось' : 'Закрепить: меню и окна останутся на экране, пока вы играете');
   const hotkey = $derived(app.settings?.hotkey ?? 'Alt+Q');
 
-  function setGlass(e: Event) {
-    gm.layout.glass = Number((e.currentTarget as HTMLInputElement).value);
-    gm.save();
-  }
-
   // Плашка «Что нового» — если после обновления игрок сразу пошёл в игру, а не в Центр
   let newsUnseen = $state(!newsSeen());
   function closeUpdateNews(go: boolean) {
@@ -269,14 +264,7 @@
     {/if}
     {#if isOpen('settings')}
       <GameWindow id="settings" title="Настройки" icon="settings" ownGlass={false}>
-        <div class="pad">
-          <section class="card">
-            <h3>Прозрачность меню в игре</h3>
-            <p>Для меню и всех окон. Отдельному окну — значок с полукругом в его заголовке.</p>
-            <div class="row"><Icon name="contrast" size={16} /><input type="range" min="0" max="80" value={gm.layout.glass} oninput={setGlass} aria-label="Прозрачность меню в игре" /><b>{gm.layout.glass}%</b></div>
-          </section>
-          <SettingsView />
-        </div>
+        <SettingsPanel inGame />
       </GameWindow>
     {/if}
     {#if isOpen('admin') && learn.staff}
@@ -392,12 +380,6 @@
   .ai :global(aside.ai > header) { display: none; }
   /* Заголовок раздела уже в заголовке окна — внутри не повторяем */
   .pad :global(.crumbs), .pad :global(h1) { display: none; }
-  .card { padding: 14px; margin-bottom: 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
-  .card h3 { margin: 0 0 4px; font-size: 13.5px; font-weight: 800; }
-  .card p { margin: 0 0 10px; font-size: 12px; line-height: 1.45; color: var(--text-dim); }
-  .card .row { display: flex; align-items: center; gap: 12px; color: var(--text-dim); }
-  .card input { flex: 1; accent-color: var(--accent); }
-  .card b { width: 40px; text-align: right; font-size: 12.5px; color: var(--text); }
   .ib { width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--text-dim); display: grid; place-items: center; cursor: pointer; }
   .ib:hover { background: var(--surface-2); color: var(--text); }
 
