@@ -160,6 +160,7 @@ export const backend = {
   eventsGet: () => invoke<EventsSaved>('events_get'),
   eventsSave: (state: EventsSaved) => invoke<void>('events_save', { state }),
   eventsExample: (id: string) => invoke<void>('events_example', { id }),
+  eventsSound: () => invoke<void>('events_sound'),
   gameMenuLayout: () => invoke<unknown>('game_menu_layout'),
   gameMenuSave: (layout: unknown) => invoke<void>('game_menu_save', { layout }),
   gameMenuHide: () => invoke<void>('game_menu_hide'),
@@ -257,7 +258,7 @@ export const backend = {
 };
 
 /** Выбор игрока в «Мероприятиях»: за сколько минут напоминать о каждом */
-export interface EventsSaved { on: Record<string, number[]>; sound: boolean }
+export interface EventsSaved { on: Record<string, number[]>; sound: boolean; volume: number }
 
 // ── Обновление самой программы ──
 export interface AppUpdate {
@@ -750,11 +751,12 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
     case 'hotkey_status':
       return !params.has('keybusy');
     case 'events_get':
-      try { return JSON.parse(localStorage.getItem('nova.events') ?? '') as unknown; } catch { return { on: {}, sound: true }; }
+      try { return { volume: 70, ...JSON.parse(localStorage.getItem('nova.events') ?? '') } as unknown; } catch { return { on: {}, sound: true, volume: 70 }; }
     case 'events_save':
       localStorage.setItem('nova.events', JSON.stringify(args!.state));
       return;
     case 'events_example':
+    case 'events_sound':
     case 'game_menu_open':
     case 'notice_show':
       console.debug('[макет]', cmd, args ?? '');

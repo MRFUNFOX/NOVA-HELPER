@@ -35,10 +35,12 @@ pub struct Saved {
     /// id мероприятия → за сколько минут напомнить
     on: HashMap<String, Vec<i64>>,
     sound: bool,
+    /// Громкость звука, 0–100
+    volume: u8,
 }
 impl Default for Saved {
     fn default() -> Self {
-        Saved { on: HashMap::new(), sound: true }
+        Saved { on: HashMap::new(), sound: true, volume: 70 }
     }
 }
 /// Номер карточки, чей звук ещё не сыгран (0 — нечего играть)
@@ -156,17 +158,45 @@ pub fn events_shown() {
     }
 }
 
+/// Тот же звук с другой громкостью. Слух воспринимает громкость не линейно, поэтому доля в квадрате: 50 % на слух — вдвое тише
+fn louder(wav: &[u8], volume: u8) -> Vec<u8> {
+    const HEAD: usize = 44;
+    let k = (f32::from(volume.min(100)) / 100.0).powi(2);
+    let mut out = wav.to_vec();
+    for s in out[HEAD..].chunks_exact_mut(2) {
+        let v = (f32::from(i16::from_le_bytes([s[0], s[1]])) * k) as i16;
+        s.copy_from_slice(&v.to_le_bytes());
+    }
+    out
+}
+
 fn ding() {
+    let volume = saved().volume;
+    if volume == 0 {
+        return;
+    }
     #[cfg(windows)]
     {
         use windows::core::PCWSTR;
-        use windows::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT};
+        use windows::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_FLAGS, SND_MEMORY, SND_NODEFAULT};
         static WAV: &[u8] = include_bytes!("../sounds/event.wav");
-        // Звук лежит в самой программе всё время её работы — играть из памяти в фоне можно
+        // Windows играет прямо из этой памяти — держим её, пока звук не остановлен
+        static PLAYING: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+        let next = louder(WAV, volume);
+        let mut buf = PLAYING.lock().unwrap_or_else(|e| e.into_inner());
         unsafe {
-            let _ = PlaySoundW(PCWSTR(WAV.as_ptr() as *const u16), None, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
+            // Прошлый звук остановить до того, как его память освободится
+            let _ = PlaySoundW(PCWSTR::null(), None, SND_FLAGS(0));
+            *buf = next;
+            let _ = PlaySoundW(PCWSTR(buf.as_ptr() as *const u16), None, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
         }
     }
+}
+
+/// Послушать, как звучит с выбранной громкостью
+#[tauri::command]
+pub async fn events_sound() {
+    ding();
 }
 
 #[tauri::command]
@@ -250,6 +280,21 @@ mod tests {
         assert_eq!(due(&ITEMS, &on("carrier", &[5]), t(31) - 1, t(31)).len(), 1);
         assert_eq!(due(&ITEMS, &on("bank", &[5]), t(33) - 1, t(33)).len(), 1);
         assert_eq!(due(&ITEMS, &on("carrier", &[5]), t(33) - 1, t(33)).len(), 0);
+    }
+
+    #[test]
+    fn громкость() {
+        let mut wav = vec![7u8; 44];
+        wav.extend(1000i16.to_le_bytes());
+        wav.extend((-20000i16).to_le_bytes());
+        let half = louder(&wav, 50);
+        assert_eq!(half[..44], wav[..44]);
+        assert_eq!(i16::from_le_bytes([half[44], half[45]]), 250);
+        assert_eq!(i16::from_le_bytes([half[46], half[47]]), -5000);
+        assert_eq!(louder(&wav, 100), wav);
+        // Настройки из 0.9.69, где громкости не было, читаются и получают обычную
+        let old: Saved = serde_json::from_str(r#"{"on":{"ceh":[15]},"sound":true}"#).unwrap();
+        assert_eq!((old.volume, old.on["ceh"].clone()), (70, vec![15]));
     }
 
     #[test]

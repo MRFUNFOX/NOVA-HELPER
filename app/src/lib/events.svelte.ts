@@ -4,14 +4,15 @@ import { backend, type EventsSaved } from './backend';
 import { LEADS } from './events';
 
 class Events {
-  private s = $state<EventsSaved>({ on: {}, sound: true });
+  private s = $state<EventsSaved>({ on: {}, sound: true, volume: 70 });
   constructor() {
     if (typeof window === 'undefined') return;
     void backend.eventsGet().then((v) => (this.s = v)).catch(() => {});
     // Поменяли в другом окне (Центр ↔ меню в игре)
     void backend.on('events-changed', (v) => (this.s = v as EventsSaved)).catch(() => {});
   }
-  get sound() { return this.s.sound; }
+  get sound() { return this.s.sound && this.s.volume > 0; }
+  get volume() { return this.s.volume; }
   leads(id: string): number[] { return this.s.on[id] ?? []; }
   toggle(id: string, m: number) {
     const cur = this.leads(id);
@@ -19,7 +20,13 @@ class Events {
     this.save();
   }
   toggleAll(id: string) { this.s.on[id] = this.leads(id).length ? [] : [...LEADS]; this.save(); }
-  setSound(v: boolean) { this.s.sound = v; this.save(); }
-  private save() { void backend.eventsSave($state.snapshot(this.s)).catch((e) => console.error('Мероприятия: не сохранилось', e)); }
+  setSound(v: boolean) { this.s.sound = v; if (v && !this.s.volume) this.s.volume = 70; this.save(); }
+  /** Ползунок двигают — только показываем; отпустили (done) — сохраняем и даём послушать */
+  setVolume(v: number, done = false) {
+    this.s.volume = v;
+    if (v) this.s.sound = true;
+    if (done) void this.save().then(() => (v ? backend.eventsSound() : undefined)).catch(() => {});
+  }
+  private save() { return backend.eventsSave($state.snapshot(this.s)).catch((e) => console.error('Мероприятия: не сохранилось', e)); }
 }
 export const events = new Events();

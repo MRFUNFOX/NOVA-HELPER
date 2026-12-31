@@ -68,10 +68,12 @@
       <button role="tab" aria-selected={!mine} class:on={!mine} onclick={() => (mine = false)}>Все мероприятия</button>
       <button role="tab" aria-selected={mine} class:on={mine} onclick={() => (mine = true)}>С напоминанием <em>{count}</em></button>
     </div>
-    <button class="snd" class:on={events.sound} aria-pressed={events.sound} onclick={() => events.setSound(!events.sound)}>
-      <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.6h2.8l4-3.3v11.4l-4-3.3H3.5V7.6Z" />{#if events.sound}<path d="M13.3 7.4a3.6 3.6 0 0 1 0 5.2M15.4 5.3a6.6 6.6 0 0 1 0 9.4" />{:else}<path d="m13.5 8 4 4M17.5 8l-4 4" />{/if}</svg>
-      {events.sound ? 'Со звуком' : 'Без звука'}
-    </button>
+    <div class="vol" class:off={!events.sound}>
+      <button aria-pressed={events.sound} aria-label="Звук напоминаний" title={events.sound ? 'Выключить звук' : 'Включить звук'} onclick={() => events.setSound(!events.sound)}><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.6h2.8l4-3.3v11.4l-4-3.3H3.5V7.6Z" />{#if events.sound}<path d="M13.3 7.4a3.6 3.6 0 0 1 0 5.2M15.4 5.3a6.6 6.6 0 0 1 0 9.4" />{:else}<path d="m13.5 8 4 4M17.5 8l-4 4" />{/if}</svg></button>
+      <input type="range" min="0" max="100" step="5" value={events.sound ? events.volume : 0} aria-label="Громкость напоминаний" style="--p: {events.sound ? events.volume : 0}%"
+        oninput={(e) => events.setVolume(Number(e.currentTarget.value))} onchange={(e) => events.setVolume(Number(e.currentTarget.value), true)} />
+      <b>{events.sound ? `${events.volume}%` : 'выкл'}</b>
+    </div>
     <button class="snd on" title="Так напоминание выглядит поверх игры" onclick={() => void backend.eventsExample(first.e.id).catch(() => {})}>Показать пример</button>
     <span class="cap">Напомнить за, минут</span>
   </div>
@@ -146,15 +148,24 @@
   .leads.big .all { background: rgb(0 0 0 / 0.6); color: #fff; }
   .leads.big .all.on { color: var(--accent); }
 
-  .bar { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 8px; }
   .tabs { display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: #1b1b1b; }
   .tabs button { height: 34px; padding: 0 15px; border-radius: 999px; background: none; color: #dedede; font-size: 13px; font-weight: 700; white-space: nowrap; }
   .tabs button:hover { background: rgb(255 255 255 / 0.06); }
   .tabs button.on { background: var(--accent); color: var(--on-accent); }
   .tabs em { font-style: normal; margin-left: 3px; opacity: 0.7; }
+  .vol { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 14px 0 5px; border-radius: 999px; background: #1b1b1b; }
+  .vol button { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: none; color: var(--accent); }
+  .vol button:hover { background: #2a2a2a; }
+  .vol.off button { color: #8c8c8c; }
+  .vol b { width: 36px; text-align: right; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .vol.off b { color: #8c8c8c; }
+  .vol input { appearance: none; width: 110px; height: 24px; margin: 0; padding: 0; background: transparent; cursor: pointer; }
+  .vol input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, #ffc300 var(--p), #3a3a3a var(--p)); }
+  .vol input::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: #f2f2f2; transition: box-shadow 0.15s; }
+  .vol input:hover::-webkit-slider-thumb, .vol input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px rgb(255 195 0 / 0.25); }
   .snd { display: inline-flex; align-items: center; gap: 7px; height: 42px; padding: 0 15px; border-radius: 999px; background: #1b1b1b; color: #9a9a9a; font-size: 13px; font-weight: 700; white-space: nowrap; }
   .snd.on { color: #fff; }
-  .snd.on svg { color: var(--accent); }
   .snd:hover { background: #262626; }
   .cap { margin-left: auto; width: 164px; margin-right: 14px; text-align: center; font-size: 12px; font-weight: 600; color: var(--e-mute); white-space: nowrap; }
 
@@ -196,7 +207,7 @@
     .time { padding-left: 14px; }
     .leads:not(.big) button { min-width: 34px; }
     .leads:not(.big) .all { min-width: 30px; }
-    .cap { width: 148px; }
+    .cap { display: none; }
   }
   @container (max-width: 700px) {
     .row { grid-template-columns: 116px minmax(0, 1fr) auto; }
