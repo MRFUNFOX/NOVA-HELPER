@@ -19,6 +19,14 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.73',
+    date: '2026-12-31',
+    items: [
+      '«Мероприятия»: расписание обновляется само по изменениям на вики NOVA, новую версию программы ждать не нужно',
+      'Если мероприятие временно не проводится, видно, до какого времени и почему. Напоминания о нём на паузе не приходят',
+    ],
+  },
+  {
     version: '0.9.72',
     date: '2026-12-31',
     items: [
