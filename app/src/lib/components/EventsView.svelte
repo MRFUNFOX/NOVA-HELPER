@@ -79,7 +79,7 @@
     <span class="cap">Напомнить за, минут</span>
   </div>
 
-  <p class="hint">Напоминания приходят только в игре: когда GTA открыта и её окно активно. Расписание обновляется само по вики NOVA, учтены изменения до {until.format(new Date(events.upTo))}.</p>
+  <p class="hint">Напоминания приходят только в игре: когда GTA открыта и её окно активно. Расписание обновляется само по вики NOVA, учтены изменения по {until.format(new Date(events.upTo))}.</p>
 
   {#each events.notices as n (n.at + n.text)}
     <div class="news" role="note"><b>Вики, {until.format(new Date(n.at))}</b><span>{n.text}</span><small>Эту запись программа не смогла учесть сама. Проверьте время в игре.</small></div>
