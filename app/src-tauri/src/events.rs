@@ -43,11 +43,6 @@ struct Mine {
     leads: Vec<i64>,
     art: String,
     ink: u8,
-    /// Номер своей картинки и её положение по высоте, 0–100
-    #[serde(skip_serializing_if = "Option::is_none")]
-    own: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    y: Option<u8>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -165,9 +160,6 @@ fn now() -> i64 {
 pub fn start(app: &AppHandle) {
     if let Some(s) = path(app).and_then(|p| std::fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()) {
         *SAVED.lock().unwrap_or_else(|e| e.into_inner()) = s;
-        // Только если настройки прочитались: иначе стёрли бы нужные картинки
-        let used: Vec<String> = saved().mine.iter().filter_map(|r| r.own.clone()).collect();
-        crate::event_art::tidy(app, &used);
     }
     let app = app.clone();
     std::thread::spawn(move || {
@@ -223,8 +215,6 @@ fn remind(app: &AppHandle, d: &Due, mine: Option<&Mine>, sound: bool) {
     if let Some(r) = mine {
         card["art"] = json!(r.art);
         card["ink"] = json!(r.ink);
-        card["own"] = json!(r.own);
-        card["y"] = json!(r.y);
     }
     crate::notice::show_event(app, card, SHOW);
     if sound {

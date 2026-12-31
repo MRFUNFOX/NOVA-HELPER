@@ -2,7 +2,6 @@ mod ads;
 mod ai;
 mod ask;
 mod game;
-mod event_art;
 mod events;
 mod gamemenu;
 mod stats;
@@ -257,9 +256,6 @@ pub fn run() {
             events::events_example,
             events::events_shown,
             events::events_sound,
-            event_art::event_art_pick,
-            event_art::event_art_save,
-            event_art::event_art_load,
             update::update_check,
             update::update_install,
             names::name_count,

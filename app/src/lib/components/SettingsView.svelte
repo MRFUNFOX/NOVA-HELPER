@@ -373,6 +373,7 @@
       </div>
       <button class="btn" onclick={checkProgram} disabled={appCheck === 'checking'}><Icon name="download" size={16} />{appCheck === 'checking' ? 'Проверяю…' : 'Проверить'}</button>
     </div>
+    <p class="hint credits">Рисунки в узорах напоминаний: game-icons.net, авторы Lorc, Delapouite, Skoll, Willdabeast. Лицензия CC BY 3.0, рисунки перекрашены.</p>
   </section>
 
   {#if app.devMode}
@@ -422,6 +423,7 @@
 </div>
 
 <style>
+  .credits { margin-top: 12px; }
   .vol { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding-left: 48px; }
   .vol.off { opacity: 0.5; }
   .vol .value { margin: 0; min-width: 80px; }

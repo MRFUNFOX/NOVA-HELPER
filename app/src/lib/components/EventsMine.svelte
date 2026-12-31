@@ -5,8 +5,8 @@
   import { app } from '../state.svelte';
   import { events } from '../events.svelte';
   import { eventArt } from '../eventArt';
-  import { picOf, pickOwn } from '../ownArt.svelte';
-  import { ARTS, INKS, MINE_LEADS, MINE_MAX, NAME_MAX, clean, decode, encode, nextMine, same, todayLocal, toLocal, toMsk, type Mine } from '../mine';
+  import { PATTERNS, isPattern, patternName, patternUrl } from '../patterns';
+  import { COVERS, INKS, MINE_LEADS, MINE_MAX, NAME_MAX, bgOf, clean, decode, encode, nextMine, same, todayLocal, toLocal, toMsk, type Mine } from '../mine';
 
   let { now }: { now: number } = $props();
   const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
@@ -22,17 +22,17 @@
   }
 
   // ── Создать или изменить ──
-  type Draft = { id: string; name: string; time: string; mode: 'day' | 'week' | 'once'; days: number[]; date: string; leads: number[]; art: string; ink: number; own?: string; y: number };
+  type Draft = { id: string; name: string; time: string; mode: 'day' | 'week' | 'once'; days: number[]; date: string; leads: number[]; art: string; ink: number };
   let draft = $state<Draft | null>(null);
   let nameBad = $state(false);
   function create() {
     if (events.mine.length >= MINE_MAX) { app.notify(`Больше ${MINE_MAX} напоминаний не создать. Удалите ненужные`, 'error'); return; }
     paste = null; nameBad = false;
-    draft = { id: '', name: '', time: '20:00', mode: 'day', days: [], date: todayLocal(now), leads: [15, 5], art: 'cayo', ink: 0, y: 50 };
+    draft = { id: '', name: '', time: '20:00', mode: 'day', days: [], date: todayLocal(now), leads: [15, 5], art: 'p-star', ink: 0 };
   }
   function edit(r: Mine) {
     const l = toLocal(r, now); paste = null; nameBad = false;
-    draft = { id: r.id, name: r.name, time: l.time, mode: l.date ? 'once' : l.days?.length ? 'week' : 'day', days: l.days ?? [], date: l.date ?? todayLocal(now), leads: [...r.leads], art: r.art, ink: r.ink, own: r.own, y: r.y ?? 50 };
+    draft = { id: r.id, name: r.name, time: l.time, mode: l.date ? 'once' : l.days?.length ? 'week' : 'day', days: l.days ?? [], date: l.date ?? todayLocal(now), leads: [...r.leads], art: r.art, ink: r.ink };
   }
   const when = $derived(draft ? toMsk({ time: draft.time || '00:00', ...(draft.mode === 'once' ? { date: draft.date || todayLocal(now) } : draft.mode === 'week' && draft.days.length ? { days: draft.days } : {}) }, now) : null);
   const next = $derived(when ? nextMine(when, now) : Infinity);
@@ -46,24 +46,9 @@
     if (!name) { nameBad = true; return; }
     if (draft.mode === 'week' && !draft.days.length) { app.notify('Выберите хотя бы один день', 'error'); return; }
     if (next === Infinity) { app.notify('Это время уже прошло. Выберите другое', 'error'); return; }
-    const r: Mine = { id: draft.id || crypto.randomUUID(), name, ...when, leads: MINE_LEADS.filter((m) => draft!.leads.includes(m)), art: draft.art, ink: draft.ink, ...(draft.own ? { own: draft.own, y: draft.y } : {}) };
+    const r: Mine = { id: draft.id || crypto.randomUUID(), name, ...when, leads: MINE_LEADS.filter((m) => draft!.leads.includes(m)), art: draft.art, ink: draft.ink };
     events.setMine(draft.id ? events.mine.map((x) => (x.id === r.id ? r : x)) : [...events.mine, r]);
     draft = null;
-  }
-
-  // ── Своя картинка ──
-  /** Уже загруженные: стоят у других напоминаний или только что выбраны */
-  let fresh = $state<string[]>([]);
-  const owns = $derived([...new Set([...fresh, ...events.mine.flatMap((r) => (r.own ? [r.own] : []))])]);
-  let picking = $state(false);
-  /** Двигают картинку — показываем сразу готовую карточку, без проявления */
-  let dragging = $state(false);
-  async function upload() {
-    if (picking) return;
-    picking = true;
-    try { const id = await pickOwn(); if (id && draft) { fresh = [id, ...fresh]; draft.own = id; draft.y = 50; } }
-    catch (e) { app.notify(e instanceof Error ? e.message : String(e), 'error'); }
-    picking = false;
   }
 
   // ── Удалить: сразу, но с возвратом ──
@@ -98,11 +83,9 @@
   {@const ink = INKS[draft.ink]!}
   <form class="edit" style="--ink: {ink.css}" onsubmit={(e) => { e.preventDefault(); store(); }}>
     <div class="scene">
-      <img src={picOf(draft)} alt="" />
-      {#key `${draft.own ?? draft.art}${draft.ink}${draft.own ? draft.y : ''}`}<EventNotice id={draft.art} art={draft.art} own={draft.own} y={draft.y} at={dragging ? 3 : undefined} ink={draft.ink} name={clean(draft.name) || 'Название'} mins={draft.leads.length ? Math.max(...draft.leads) : 15} start={next === Infinity ? now : next} secs={99999} />{/key}
-      {#if draft.own}
-        <label class="pos"><span>Сдвинуть картинку</span><input type="range" min="0" max="100" value={draft.y} style="--p: {draft.y}%" oninput={(e) => { dragging = true; draft!.y = Number(e.currentTarget.value); }} onchange={() => (dragging = false)} /></label>
-      {:else}<p>Так напоминание появится поверх игры</p>{/if}
+      <img src={bgOf(draft)} alt="" />
+      {#key `${draft.art}${draft.ink}${isPattern(draft.art) && clean(draft.name).length > 14}`}<EventNotice id={draft.art} art={draft.art} ink={draft.ink} name={clean(draft.name) || 'Название'} mins={draft.leads.length ? Math.max(...draft.leads) : 15} start={next === Infinity ? now : next} secs={99999} />{/key}
+      <p>Так напоминание появится поверх игры</p>
     </div>
     <div class="cols">
       <div class="col">
@@ -126,14 +109,11 @@
       </div>
       <div class="col">
         <div class="f"><span>Краска</span><div class="line inks">{#each INKS as c, i (c.name)}<button type="button" class:on={draft.ink === i} style="--c: {c.css}" aria-pressed={draft.ink === i} aria-label={c.name} title={c.name} onclick={() => (draft!.ink = i)}></button>{/each}</div></div>
-        <div class="f"><span>Картинка</span>          {#if draft.own}
-            <small>Картинка остаётся на вашем компьютере. Если поделитесь кодом, друзья увидят вместо неё обычную.</small>
-          {/if}
-          <div class="arts">
-            <button type="button" class="up" disabled={picking} onclick={upload} title="PNG или JPG, до 15 МБ"><Icon name="download" size={16} />Своя</button>
-            {#each owns as o, i (o)}<button type="button" class:on={draft.own === o} aria-pressed={draft.own === o} aria-label="Своя картинка {i + 1}" onclick={() => { draft!.own = o; }}><img src={picOf({ art: draft.art, own: o })} alt="" /></button>{/each}
-            {#each ARTS as a (a)}<button type="button" class:on={!draft.own && draft.art === a} aria-pressed={!draft.own && draft.art === a} aria-label="Картинка {ARTS.indexOf(a) + 1}" onclick={() => { draft!.art = a; draft!.own = undefined; }}><img src={eventArt(a)} alt="" loading="lazy" /></button>{/each}
-          </div>
+        <div class="f"><span>Узор</span>
+          <div class="arts pats">{#each PATTERNS as a (a)}<button type="button" class:on={draft.art === a} aria-pressed={draft.art === a} aria-label={patternName(a)} title={patternName(a)} onclick={() => (draft!.art = a)}><img src={patternUrl(a, INKS[draft.ink]!.rgb, true)} alt="" /></button>{/each}</div>
+        </div>
+        <div class="f"><span>Или обложка мероприятия</span>
+          <div class="arts">{#each COVERS as a, i (a)}<button type="button" class:on={draft.art === a} aria-pressed={draft.art === a} aria-label="Обложка {i + 1}" onclick={() => (draft!.art = a)}><img src={eventArt(a)} alt="" loading="lazy" /></button>{/each}</div>
         </div>
       </div>
     </div>
@@ -156,7 +136,7 @@
           {#each found as f, i (i)}
             {@const dup = isDup(f)}
             <li class:off={dup || skip.includes(i)} style="--ink: {INKS[f.ink]!.css}">
-              <img src={eventArt(f.art)} alt="" /><b>{f.name}</b><span>{toLocal(f, now).time}, {repeat(f)}</span>
+              <img class:pat={isPattern(f.art)} src={bgOf(f)} alt="" /><b>{f.name}</b><span>{toLocal(f, now).time}, {repeat(f)}</span>
               {#if dup}<i>Уже есть</i>{:else}<button class="chip wide" class:on={!skip.includes(i)} aria-pressed={!skip.includes(i)} onclick={() => (skip = flip(skip, i))}>{skip.includes(i) ? 'Не добавлять' : 'Добавить'}</button>{/if}
             </li>
           {/each}
@@ -172,7 +152,7 @@
     <ul class="cards">
       {#each list as { r, at } (r.id)}
         <li style="--ink: {INKS[r.ink]?.css ?? INKS[0]!.css}" class:past={at === Infinity}>
-          <img class="bg" src={picOf(r)} alt="" loading="lazy" style:object-position={r.own ? `center ${r.y ?? 50}%` : undefined} />
+          <img class="bg" class:pat={isPattern(r.art)} src={bgOf(r)} alt="" />
           <div class="top">
             <div class="who"><b>{r.name}</b><small>{repeat(r)}</small></div>
             <div class="tools">
@@ -240,8 +220,7 @@
   .seg { display: flex; padding: 4px; border-radius: 14px; background: #1c1c1c; } .seg button { height: 38px; padding: 0 12px; border-radius: 10px; background: none; color: #cfcfcf; font-size: 13px; font-weight: 700; white-space: nowrap; } .seg button.on { background: #363636; color: #fff; }
   .inks button { width: 40px; height: 40px; border-radius: 47% 53% 44% 56% / 55% 46% 54% 45%; background: radial-gradient(circle at 38% 34%, color-mix(in srgb, var(--c) 70%, #fff), var(--c) 58%, color-mix(in srgb, var(--c) 62%, #000)); } .inks { gap: 11px; padding: 4px; } .inks button.on { box-shadow: 0 0 0 3px #111, 0 0 0 5px #fff; }
   .arts { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; } .arts button { position: relative; padding: 0; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 10px; background: #222; } .arts img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0.75; } .arts button:hover img, .arts .on img { opacity: 1; } .arts .on::after { content: ''; position: absolute; inset: 0; border-radius: 10px; box-shadow: inset 0 0 0 3px var(--ink); }
-  .arts .up { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: #232323; color: #fff; font-size: 12px; font-weight: 700; } .arts .up:hover { background: #343434; } .arts .up :global(svg) { transform: rotate(180deg); color: #ffc300; }
-  .pos { position: relative; margin-top: 14px; width: min(100%, 420px); padding: 2px 16px; border-radius: 99px; background: rgb(12 12 12 / 0.72); display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 600; } .pos input { flex: 1; appearance: none; height: 24px; margin: 0; padding: 0; background: transparent; cursor: pointer; }
-  .pos input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--ink) var(--p), #3a3a3a var(--p)); } .pos input::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: #f2f2f2; }
+  /* Узор: в клетке выбора — один ромб целиком, на карточках — правый край */
+  .arts.pats { grid-template-columns: repeat(7, 1fr); } .arts.pats button { aspect-ratio: 88 / 124; } .arts.pats img { opacity: 1; } .bg.pat { object-position: right center; } .paste li img.pat { object-position: 84% 50%; }
   @container (max-width: 860px) { .cards { grid-template-columns: 1fr; } .cols { grid-template-columns: 1fr; } .arts { grid-template-columns: repeat(8, 1fr); } }
 </style>

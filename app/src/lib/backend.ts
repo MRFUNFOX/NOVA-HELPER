@@ -160,10 +160,6 @@ export const backend = {
   eventsGet: () => invoke<EventsSaved>('events_get'),
   eventsSave: (state: EventsSaved) => invoke<void>('events_save', { state }),
   eventsExample: (id: string) => invoke<void>('events_example', { id }),
-  /** Своя картинка: окно выбора файла (PNG, JPG), сохранить перерисованную, прочитать */
-  eventArtPick: () => invoke<string | null>('event_art_pick'),
-  eventArtSave: (id: string, data: string) => invoke<void>('event_art_save', { id, data }),
-  eventArtLoad: (id: string) => invoke<string>('event_art_load', { id }),
   eventsSound: () => invoke<void>('events_sound'),
   gameMenuLayout: () => invoke<unknown>('game_menu_layout'),
   gameMenuSave: (layout: unknown) => invoke<void>('game_menu_save', { layout }),
@@ -755,10 +751,6 @@ async function mock(cmd: string, args?: Record<string, unknown>): Promise<unknow
       return { inGame: params.has('ingame'), fullscreen: params.has('fullscreen'), running: params.has('ingame') || params.has('running') || params.has('fullscreen') };
     case 'hotkey_status':
       return !params.has('keybusy');
-    case 'event_art_pick':
-      return new Promise((ok) => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/png,image/jpeg'; i.oncancel = () => ok(null); i.onchange = () => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(i.files![0]!); }; i.click(); });
-    case 'event_art_save': localStorage.setItem(`nova.art.${args!.id}`, args!.data as string); return;
-    case 'event_art_load': { const v = localStorage.getItem(`nova.art.${args!.id}`); if (!v) throw new Error('Картинки нет'); return v; }
     case 'events_get':
       try { return { volume: 70, ...JSON.parse(localStorage.getItem('nova.events') ?? '') } as unknown; } catch { return { on: {}, sound: true, volume: 70 }; }
     case 'events_save':

@@ -1,6 +1,8 @@
 // Свои напоминания игрока и коды, которыми ими делятся.
 // Время хранится по Москве: у каждого, кто вставил код, оно само пересчитается на его часы.
 import { mskMidnight, nextStart } from './events';
+import { PATTERNS, isPattern, patternUrl } from './patterns';
+import { eventArt } from './eventArt';
 
 export interface Mine {
   id: string;
@@ -13,12 +15,9 @@ export interface Mine {
   date?: string;
   /** За сколько минут; 0 — в момент начала. Пусто — выключено */
   leads: number[];
-  /** Картинка (id обложки) и цвет краски (номер в INKS) */
+  /** Фон (id узора или обложки) и цвет краски (номер в INKS) */
   art: string;
   ink: number;
-  /** Своя картинка с компьютера (номер файла) и её положение по высоте, 0–100. В код не попадает: друг увидит art */
-  own?: string;
-  y?: number;
 }
 
 export const MINE_LEADS = [30, 15, 10, 5, 0] as const;
@@ -34,8 +33,11 @@ export const INKS: { name: string; css: string; rgb: [number, number, number] }[
   { name: 'Лиловая', css: '#b07bff', rgb: [182, 132, 255] },
 ];
 
-/** Картинки на выбор; порядок не менять — номер картинки попадает в код */
-export const ARTS = ['airdrop', 'ceh', 'cayo', 'foundry', 'parts', 'tickets', 'dealers', 'armory', 'sea', 'lab', 'cash', 'trucks', 'bank', 'carrier', 'business', 'sub', 'resources', 'control', 'prison', 'informant', 'race', 'shops', 'press', 'treasure'];
+/** Обложки и узоры на выбор; порядок не менять, новое — только в конец: номер попадает в код */
+export const COVERS = ['airdrop', 'ceh', 'cayo', 'foundry', 'parts', 'tickets', 'dealers', 'armory', 'sea', 'lab', 'cash', 'trucks', 'bank', 'carrier', 'business', 'sub', 'resources', 'control', 'prison', 'informant', 'race', 'shops', 'press', 'treasure'];
+export const ARTS = [...COVERS, ...PATTERNS];
+/** Фон картинкой: узор рисуется в цвет краски */
+export const bgOf = (r: { art: string; ink: number }) => (isPattern(r.art) ? patternUrl(r.art, (INKS[r.ink] ?? INKS[0]!).rgb) : eventArt(r.art));
 
 const DAY = 86_400_000;
 const p2 = (n: number) => String(n).padStart(2, '0');
