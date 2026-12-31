@@ -58,7 +58,8 @@ pub fn show(app: &AppHandle, text: &str, badge: Option<&str>, icon: &str, secs: 
 
 /// Карточка «скоро мероприятие»: `event` — { id, name, mins, start (мс) }
 pub fn show_event(app: &AppHandle, event: Value, secs: u64) {
-    present(app, json!({ "event": event, "secs": secs }), H_EVENT, secs);
+    // Окно прячем на секунду позже: карточка сама исчезает к secs, а начинает чуть позже показа окна
+    present(app, json!({ "event": event, "secs": secs }), H_EVENT, secs + 1);
 }
 
 fn present(app: &AppHandle, payload: Value, height: f64, secs: u64) {

@@ -254,6 +254,7 @@ pub fn run() {
             events::events_get,
             events::events_save,
             events::events_example,
+            events::events_shown,
             update::update_check,
             update::update_install,
             names::name_count,

@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager};
@@ -40,6 +41,9 @@ impl Default for Saved {
         Saved { on: HashMap::new(), sound: true }
     }
 }
+/// Номер карточки, чей звук ещё не сыгран (0 — нечего играть)
+static WAITING: AtomicU64 = AtomicU64::new(0);
+static COUNT: AtomicU64 = AtomicU64::new(0);
 static SAVED: LazyLock<Mutex<Saved>> = LazyLock::new(|| Mutex::new(Saved::default()));
 
 fn saved() -> Saved {
@@ -113,7 +117,7 @@ pub fn start(app: &AppHandle) {
             for (i, d) in list.iter().enumerate() {
                 // Несколько сразу — по очереди
                 if i > 0 {
-                    std::thread::sleep(Duration::from_secs(SHOW));
+                    std::thread::sleep(Duration::from_secs(SHOW + 1));
                 }
                 remind(&app, d, s.sound);
             }
@@ -123,10 +127,31 @@ pub fn start(app: &AppHandle) {
 
 fn remind(app: &AppHandle, d: &Due, sound: bool) {
     // Игра в полноэкранном режиме: поверх неё ничего не видно, а окно может её свернуть — только звук
-    if !crate::game::fullscreen() {
-        crate::notice::show_event(app, json!({ "id": d.id, "name": d.name, "mins": d.mins, "start": d.start * 1000 }), SHOW);
+    if crate::game::fullscreen() {
+        if sound {
+            ding();
+        }
+        return;
     }
+    // Звук запускает сама карточка на первом кадре — удары совпадают с анимацией.
+    // Не отозвалась за полторы секунды — играем без неё: напоминание важнее красоты
+    let k = COUNT.fetch_add(1, Ordering::Relaxed) + 1;
+    WAITING.store(if sound { k } else { 0 }, Ordering::Relaxed);
+    crate::notice::show_event(app, json!({ "id": d.id, "name": d.name, "mins": d.mins, "start": d.start * 1000 }), SHOW);
     if sound {
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(1500));
+            if WAITING.compare_exchange(k, 0, Ordering::Relaxed, Ordering::Relaxed).is_ok() {
+                ding();
+            }
+        });
+    }
+}
+
+/// Карточка нарисовала первый кадр
+#[tauri::command]
+pub fn events_shown() {
+    if WAITING.swap(0, Ordering::Relaxed) != 0 {
         ding();
     }
 }

@@ -7,7 +7,7 @@
   const q = new URLSearchParams(location.search);
   let n = $state<N | null>(q.get('text') ? { text: q.get('text')!, badge: q.get('badge'), icon: q.get('icon') ?? 'download', secs: 8 } : null);
   let run = $state(0);
-  if (import.meta.env.DEV && q.has('event')) n = { event: { id: q.get('event')!, name: q.get('name') ?? '', mins: Number(q.get('mins') ?? 15), start: Date.now() + 900_000 }, secs: 60 };
+  if (import.meta.env.DEV && q.has('event')) n = { event: { id: q.get('event')!, name: q.get('name') ?? '', mins: Number(q.get('mins') ?? 15), start: Date.now() + 900_000 }, secs: 8 };
 
   $effect(() => {
     if (!('__TAURI_INTERNALS__' in window)) return;
@@ -21,7 +21,7 @@
 </script>
 
 {#if n?.event}
-  {#key run}<EventNotice {...n.event} secs={n.secs} />{/key}
+  {#key run}<EventNotice {...n.event} secs={n.secs} onstart={() => { if ('__TAURI_INTERNALS__' in window) void import('@tauri-apps/api/core').then(({ invoke }) => invoke('events_shown')).catch(() => {}); }} at={import.meta.env.DEV && q.has('at') ? Number(q.get('at')) : undefined} />{/key}
 {:else if n}
   {#key run}
     <div class="n" role="status">

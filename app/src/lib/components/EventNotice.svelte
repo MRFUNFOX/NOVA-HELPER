@@ -1,29 +1,83 @@
 <script lang="ts">
   // Напоминание о мероприятии поверх игры: карточка с картинкой и кольцом-таймером (выбор владельца 31.12.2026).
   // Кольцо — как минутная шкала: полное = 30 минут, 15 минут — половина.
+  // Появляется акварелью под звук: первый удар — капля у названия, второй (0,78 с) — краска заливает всю карточку.
   import { eventArt } from '../eventArt';
-  let { id, name, mins, start, secs = 8 }: { id: string; name: string; mins: number; start: number; secs?: number } = $props();
+  import { wash } from '../watercolor';
+  /** onstart — первый кадр: отсюда запускается звук, чтобы удары совпали с картинкой. at — застывший момент (для съёмки) */
+  let { id, name, mins, start, secs = 8, onstart, at }: { id: string; name: string; mins: number; start: number; secs?: number; onstart?: () => void; at?: number } = $props();
+  const CW = 520, CH = 124, PAD = 14, HIT = 0.78, OUT = 1.1;
   const S = 100, W = 8, R = (S - W) / 2 - 1, L = 2 * Math.PI * R;
   const part = $derived(Math.min(1, mins / 30));
   const time = $derived(new Date(start).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }));
+
+  let canvas: HTMLCanvasElement | undefined = $state();
+  let t = $state(0);
+  const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ease = (from: number, dur: number) => { const x = Math.min(1, Math.max(0, (t - from) / dur)); return 1 - Math.pow(1 - x, 3); };
+  const gone = $derived(1 - Math.min(1, Math.max(0, (t - (secs - OUT)) / 0.45)));
+  const title = $derived(ease(0.22, 0.75)), sub = $derived(ease(0.95, 0.7)), ring = $derived(ease(HIT + 0.14, 0.5)), fill = $derived(ease(HIT + 0.2, 1.1));
+
+  /** Картинка вместе с затемнением под текст — сразу готовая карточка */
+  function paint(img: HTMLImageElement, k: number) {
+    const c = document.createElement('canvas'), w = CW + PAD * 2, h = CH + PAD * 2;
+    c.width = w * k; c.height = h * k;
+    const x = c.getContext('2d')!; x.scale(k, k); x.imageSmoothingQuality = 'high';
+    const z = Math.max(w / img.naturalWidth, h / img.naturalHeight), iw = img.naturalWidth * z, ih = img.naturalHeight * z;
+    x.drawImage(img, (w - iw) / 2, (h - ih) * 0.45, iw, ih);
+    const g = x.createLinearGradient(PAD, 0, PAD + CW, 0);
+    for (const [p, a] of [[0, 0.92], [0.46, 0.45], [0.6, 0.1], [0.84, 0.88], [1, 0.88]] as const) g.addColorStop(p, `rgb(8 8 10 / ${a})`);
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    return c;
+  }
+
+  $effect(() => {
+    if (!canvas) return;
+    const cv = canvas; let raf = 0, dead = false;
+    const img = new Image(); img.src = eventArt(id);
+    void img.decode().catch(() => {}).then(() => {
+      if (dead) return;
+      const k = Math.min(1.5, Math.max(1, devicePixelRatio));
+      const w = wash(cv, img.naturalWidth ? paint(img, k) : cv, { w: CW + PAD * 2, h: CH + PAD * 2, pad: PAD, r: 22, scale: k, drops: [
+        { x: 96, y: 74, at: 0, v: 200 },
+        { x: 478, y: 76, at: HIT, v: 330 }, { x: 300, y: 40, at: HIT + 0.03, v: 270 }, { x: 180, y: 128, at: HIT + 0.02, v: 270 }, { x: 392, y: 132, at: HIT + 0.10, v: 230 }, { x: 24, y: 24, at: HIT + 0.05, v: 230 },
+      ] });
+      const show = (v: number) => { t = v; w.draw(v, v - (secs - OUT)); };
+      if (at !== undefined) { show(at); (window as unknown as { __at: (v: number) => void }).__at = show; return; }
+      let zero = 0;
+      const tick = (now: number) => {
+        if (!zero) { zero = now; onstart?.(); }
+        const v = (now - zero) / 1000;
+        // Просили без анимаций — сразу готовая карточка
+        show(calm ? Math.max(3, Math.min(v, secs - OUT)) : v);
+        // Карточка полностью проявилась — до исчезновения перерисовывать нечего
+        if (v > 3.2 && v < secs - OUT - 0.1) { const wait = (secs - OUT - 0.05 - v) * 1000; setTimeout(() => { if (!dead) raf = requestAnimationFrame(tick); }, wait); return; }
+        if (v < secs) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    });
+    return () => { dead = true; cancelAnimationFrame(raf); };
+  });
 </script>
 
-<div class="n" role="status" style="--out: {secs - 0.35}s">
-  <img src={eventArt(id)} alt="" />
-  <div class="t"><b>{name}</b><small>Начало в {time}</small></div>
-  <div class="ring">
+<div class="n" role="status">
+  <canvas bind:this={canvas} aria-hidden="true"></canvas>
+  <div class="t">
+    <b style="opacity: {title * gone}; filter: blur({(1 - title) * 9}px)">{name}</b>
+    <small style="opacity: {sub * gone}; filter: blur({(1 - sub) * 6}px)">Начало в {time}</small>
+  </div>
+  <div class="ring" style="opacity: {ring * gone}; transform: scale({0.86 + 0.14 * ring})">
     <svg width={S} height={S} viewBox="0 0 {S} {S}" aria-hidden="true">
       <circle cx={S / 2} cy={S / 2} r={R} stroke-width={W} />
-      <circle class="p" cx={S / 2} cy={S / 2} r={R} stroke-width={W} stroke-dasharray="{part * L} {L}" transform="rotate(-90 {S / 2} {S / 2})" />
+      <circle class="p" cx={S / 2} cy={S / 2} r={R} stroke-width={W} stroke-dasharray="{part * fill * L} {L}" transform="rotate(-90 {S / 2} {S / 2})" />
     </svg>
     <div class="num"><b>{mins}</b><span>мин</span></div>
   </div>
 </div>
 
 <style>
-  .n { position: relative; display: flex; align-items: center; justify-content: space-between; width: 520px; height: 124px; overflow: hidden; border-radius: 22px; isolation: isolate; background: #0e0f13; color: #fff; font-family: var(--font, 'Manrope Variable', 'Segoe UI', sans-serif); line-height: 1.2; white-space: nowrap; box-shadow: 0 8px 22px rgb(0 0 0 / 0.5); animation: in 0.28s cubic-bezier(0.22, 0.7, 0.2, 1), out 0.3s ease-in var(--out) forwards; }
-  img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: center 45%; }
-  .n::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgb(8 8 10 / 0.92), rgb(8 8 10 / 0.45) 46%, rgb(8 8 10 / 0.1) 60%, rgb(8 8 10 / 0.88) 84%); }
+  .n { position: relative; display: flex; align-items: center; justify-content: space-between; width: 520px; height: 124px; margin-top: 10px; isolation: isolate; color: #fff; font-family: var(--font, 'Manrope Variable', 'Segoe UI', sans-serif); line-height: 1.2; white-space: nowrap; }
+  canvas { position: absolute; left: -14px; top: -14px; z-index: -1; width: 548px; height: 152px; filter: drop-shadow(0 5px 9px rgb(0 0 0 / 0.42)); }
   .t { min-width: 0; flex: 1; padding: 0 14px 0 24px; }
   .t b { display: block; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; }
   small { display: block; margin-top: 5px; font-size: 14px; font-weight: 600; color: #dedede; }
@@ -34,7 +88,4 @@
   .num { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
   .num b { font-size: 40px; font-weight: 800; line-height: 0.88; letter-spacing: -0.04em; }
   .num span { margin-top: 5px; font-size: 12.5px; font-weight: 700; color: #ffc300; }
-  @keyframes in { from { opacity: 0; transform: translateY(-14px); } }
-  @keyframes out { to { opacity: 0; transform: translateY(-10px); } }
-  @media (prefers-reduced-motion: reduce) { .n { animation: none; } }
 </style>
