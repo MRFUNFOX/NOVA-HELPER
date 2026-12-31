@@ -116,15 +116,29 @@ pub fn start(app: &AppHandle) {
             let s = saved();
             let list = due(&ITEMS, &s.on, from, t);
             prev = t;
+            // Не в игре — молчим и потом не догоняем (решение владельца 31.12.2026: «как с меню»)
+            if list.is_empty() || !playing(&app) {
+                continue;
+            }
             for (i, d) in list.iter().enumerate() {
                 // Несколько сразу — по очереди
                 if i > 0 {
                     std::thread::sleep(Duration::from_secs(SHOW + 1));
+                    if !playing(&app) {
+                        break;
+                    }
                 }
                 remind(&app, d, s.sound);
             }
         }
     });
+}
+
+/// Игрок сейчас в игре: GTA открыта, не свёрнута, и впереди она или меню хелпера поверх неё.
+/// Одного in_game мало: пока впереди наше окно, он помнит прошлое — и с открытым Центром считал бы, что идёт игра
+fn playing(app: &AppHandle) -> bool {
+    let center = app.get_webview_window("main").is_some_and(|w| w.is_focused().unwrap_or(false));
+    crate::game::in_game() && !center && crate::game::running_window().is_some()
 }
 
 fn remind(app: &AppHandle, d: &Due, sound: bool) {
