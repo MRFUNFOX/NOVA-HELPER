@@ -19,6 +19,15 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.70',
+    date: '2026-12-31',
+    test: true,
+    items: [
+      '«Мероприятия»: громкость напоминаний — ползунок над списком и в настройках, раздел «Звук»',
+      'Настройки в игре выглядят как в Центре: разделы слева, карточки справа',
+    ],
+  },
+  {
     version: '0.9.69',
     date: '2026-12-31',
     test: true,
