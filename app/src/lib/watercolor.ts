@@ -79,3 +79,55 @@ export function wash(canvas: HTMLCanvasElement, src: CanvasImageSource, o: { w: 
     },
   };
 }
+
+/** Большая сцена: новая картинка заливает прежнюю акварелью. Маска считается в малом размере и растягивается —
+ *  мягкий край акварели от этого только выигрывает, а кадр стоит около двух миллисекунд */
+export function curtain(canvas: HTMLCanvasElement) {
+  const ctx = canvas.getContext('2d')!;
+  const top = document.createElement('canvas'), mask = document.createElement('canvas'), gold = document.createElement('canvas');
+  const tc = top.getContext('2d')!, mc = mask.getContext('2d')!, gc = gold.getContext('2d')!;
+  let W = 0, H = 0, w = 0, h = 0, arrive = new Float32Array(0), end = 0;
+  let mi: ImageData, gi: ImageData;
+  const cover = (c: CanvasRenderingContext2D, img: HTMLImageElement) => {
+    const z = Math.max(W / img.naturalWidth, H / img.naturalHeight), iw = img.naturalWidth * z, ih = img.naturalHeight * z;
+    c.drawImage(img, (W - iw) / 2, (H - ih) * 0.42, iw, ih);
+  };
+  return {
+    /** Подготовить заливку; возвращает, сколько секунд она идёт */
+    start(cssW: number, cssH: number, seed: number): number {
+      const k = Math.min(1.25, devicePixelRatio || 1);
+      W = Math.round(cssW * k); H = Math.round(cssH * k); w = Math.round(cssW / 3); h = Math.round(cssH / 3);
+      if (canvas.width !== W || canvas.height !== H) { canvas.width = top.width = W; canvas.height = top.height = H; }
+      mask.width = gold.width = w; mask.height = gold.height = h;
+      mi = mc.createImageData(w, h); gi = gc.createImageData(w, h);
+      const n1 = noise(seed + 1), n2 = noise(seed + 2), rnd = (i: number) => { const v = Math.sin((seed + 1) * 91.7 + i * 47.3) * 9871.3; return v - Math.floor(v); };
+      const drops = [0, 1, 2, 3, 4, 5, 6].map((i) => ({ x: (i ? rnd(i) : 0.7) * w, y: (i ? rnd(i + 20) : 0.45) * h, at: i ? 0.12 + rnd(i + 40) * 0.6 : 0, v: w * (i ? 0.30 : 0.42) }));
+      arrive = new Float32Array(w * h); end = 0;
+      for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+        const big = fbm(n1, x / 46, y / 46), fine = fbm(n2, x / 13, y / 13);
+        let a = 1e9;
+        for (const d of drops) a = Math.min(a, d.at + Math.max(0, Math.hypot(x - d.x, y - d.y) + big * 48 + fine * 8) / d.v);
+        arrive[i] = a; if (a > end) end = a;
+      }
+      return end + 0.7;
+    },
+    draw(t: number, prev: HTMLImageElement | null, next: HTMLImageElement) {
+      ctx.globalCompositeOperation = 'source-over';
+      if (t >= end + 0.7) { cover(ctx, next); return; }
+      const m = mi.data, g = gi.data;
+      for (let i = 0, p = 3; i < arrive.length; i++, p += 4) {
+        const age = t - arrive[i]!;
+        if (age <= 0) { m[p] = 0; g[p] = 0; continue; }
+        m[p] = 255 * smooth(age / 0.09);
+        const line = Math.exp(-age * 26), pool = Math.exp(-age * 6.5);
+        g[p - 3] = 255 - 70 * line; g[p - 2] = 201 - 82 * line; g[p - 1] = 74 - 62 * line;
+        g[p] = 255 * smooth(age / 0.09) * Math.min(1, pool * 0.62 + line * 0.4);
+      }
+      mc.putImageData(mi, 0, 0); gc.putImageData(gi, 0, 0);
+      if (prev) cover(ctx, prev); else ctx.clearRect(0, 0, W, H);
+      tc.globalCompositeOperation = 'source-over'; tc.clearRect(0, 0, W, H); tc.imageSmoothingQuality = 'high';
+      tc.drawImage(mask, 0, 0, W, H); tc.globalCompositeOperation = 'source-in'; cover(tc, next);
+      ctx.drawImage(top, 0, 0); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(gold, 0, 0, W, H);
+    },
+  };
+}

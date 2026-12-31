@@ -1,28 +1,83 @@
 <script lang="ts">
   /**
-   * Плашка «Что нового» после обновления: раздел «Недвижимость» — каталог домов и квартир.
-   * Одна и та же в Центре и в меню в игре.
+   * Плашка «Что нового» после обновления: «Мероприятия». Одна и та же в Центре и в меню в игре.
+   * Сцены мероприятий сменяют друг друга акварелью, поверх — настоящая карточка напоминания,
+   * внизу лента всех мероприятий: напоминания можно включить прямо здесь.
    */
-  import Icon, { type IconName } from './Icon.svelte';
+  import Icon from './Icon.svelte';
+  import EventNotice from './EventNotice.svelte';
   import { NEWS_ID } from '../updateNews';
+  import { EVENTS, nextStart } from '../events';
+  import { events } from '../events.svelte';
+  import { eventArt } from '../eventArt';
+  import { curtain } from '../watercolor';
+  import { backend } from '../backend';
   let { onClose, onGo, inGame = false }: { onClose: () => void; onGo: () => void; inGame?: boolean } = $props();
-  // Снимок каталога недвижимости (снят в самой программе)
-  import catalog from '../../assets/news-houses-catalog.webp';
-  // Статусы домов — цвет к подписи
-  const legend: { t: string; c: string }[] = [
-    { t: 'Свободен', c: '#ffffff' },
-    { t: 'Занят', c: '#ff2b3d' },
-    { t: 'Семейный', c: '#a24dff' },
-    { t: 'Аукцион', c: '#ffc300' },
-    { t: 'Продаётся', c: '#0fe36b' },
-  ];
-  const feats: { icon: IconName; title: string; text: string }[] = [
-    { icon: 'map', title: 'Карта и подробности', text: 'класс, цена, владелец, оплата' },
-    { icon: 'search', title: 'Поиск и фильтры', text: 'по номеру, нику и семье' },
-    { icon: 'refresh', title: 'Свежие данные', text: 'обновляются каждые 30 минут' },
-  ];
-  function onKey(e: KeyboardEvent) {
-    if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
+
+  // Порядок показа: сначала самые эффектные сцены
+  const FIRST = ['foundry', 'airdrop', 'carrier', 'sub', 'bank', 'control', 'trucks', 'business'];
+  const list = [...FIRST.map((id) => EVENTS.find((e) => e.id === id)!), ...EVENTS.filter((e) => !FIRST.includes(e.id))];
+  const MINS = [15, 5, 30, 10];
+  const HOLD = 6500;
+
+  let now = $state(Date.now());
+  $effect(() => { const t = setInterval(() => (now = Date.now()), 1000); return () => clearInterval(t); });
+  const hm = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  const wd = new Intl.DateTimeFormat('ru-RU', { weekday: 'short' });
+  /** Не сегодня — с днём недели: «сб 19:55» */
+  const when = (t: number) => (new Date(t).toDateString() === new Date(now).toDateString() ? '' : wd.format(t) + ' ') + hm.format(t);
+  const two = (n: number) => String(n).padStart(2, '0');
+  function left(ms: number) { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600); if (h >= 24) return `${Math.floor(h / 24)} дн ${h % 24} ч`; return `${two(h)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`; }
+
+  let cur = $state(0);
+  /** Игрок выбрал сцену сам — дальше не листаем */
+  let auto = $state(true);
+  const e = $derived(list[cur]!);
+  const at = $derived(nextStart(e, now));
+  const count = $derived(EVENTS.filter((x) => events.leads(x.id).length).length);
+
+  let stage: HTMLElement | undefined = $state();
+  let canvas: HTMLCanvasElement | undefined = $state();
+  let strip: HTMLElement | undefined = $state();
+  const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let paint: ReturnType<typeof curtain> | undefined;
+  let shown: HTMLImageElement | null = null;
+
+  $effect(() => {
+    if (!canvas || !stage) return;
+    const n = cur, st = stage; let raf = 0, dead = false;
+    paint ??= curtain(canvas);
+    const p = paint, img = new Image(); img.src = eventArt(list[n]!.id);
+    void img.decode().then(() => {
+      if (dead) return;
+      const prev = shown, dur = p.start(st.clientWidth, st.clientHeight, n * 7 + 3);
+      let zero = 0, last = 0;
+      const tick = (t: number) => {
+        zero ||= t;
+        // 30 кадров в секунду: заливке хватает, а игре легче
+        if (t - last > 30 || !last) { last = t; const v = calm ? 99 : (t - zero) / 1000; p.draw(v, prev, img); if (v > dur) { shown = img; return; } }
+        raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    }).catch(() => {});
+    const el = strip?.children[n] as HTMLElement | undefined;
+    if (el && strip) strip.scrollTo({ left: el.offsetLeft - strip.clientWidth / 2 + el.clientWidth / 2, behavior: calm ? 'auto' : 'smooth' });
+    // Не доиграла — считаем картинку показанной, чтобы следующая легла на неё
+    return () => { dead = true; cancelAnimationFrame(raf); if (img.complete && img.naturalWidth) shown = img; };
+  });
+  // Окно поменяло размер — перерисовать без анимации
+  $effect(() => {
+    if (!stage) return;
+    const st = stage, ro = new ResizeObserver(() => { if (paint && shown) { paint.start(st.clientWidth, st.clientHeight, 1); paint.draw(99, null, shown); } });
+    ro.observe(st); return () => ro.disconnect();
+  });
+  $effect(() => { if (!auto || calm) return; const t = setTimeout(() => (cur = (cur + 1) % list.length), HOLD); void cur; return () => clearTimeout(t); });
+
+  function pick(i: number) { auto = false; cur = i; }
+  function wheel(ev: WheelEvent) { if (!strip || Math.abs(ev.deltaY) < Math.abs(ev.deltaX)) return; ev.preventDefault(); strip.scrollLeft += ev.deltaY; }
+  $effect(() => { const s = strip; if (!s) return; s.addEventListener('wheel', wheel, { passive: false }); return () => s.removeEventListener('wheel', wheel); });
+  function onKey(ev: KeyboardEvent) {
+    if (ev.key === 'Escape') { ev.stopPropagation(); onClose(); }
   }
 </script>
 
@@ -30,36 +85,44 @@
 
 <div class="bd" class:game={inGame}>
   <div class="nw" role="dialog" aria-modal="true" aria-labelledby="nw-title">
-    <div class="glow" aria-hidden="true"></div>
+    <div class="stage" bind:this={stage} aria-hidden="true"><canvas bind:this={canvas}></canvas></div>
     <button class="x" onclick={onClose} aria-label="Закрыть"><Icon name="close" size={18} /></button>
 
-    <div class="top">
-      <span class="mark" aria-hidden="true"><Icon name="spark" size={26} /></span>
-      <span class="eyebrow">Обновление {NEWS_ID} · Новое</span>
+    <div class="main">
+      <div class="say">
+        <span class="tag">Обновление {NEWS_ID}</span>
+        <h2 id="nw-title">Мероприятия</h2>
+        <p class="sub">Все мероприятия NOVA по вашим часам. Выберите нужные, и хелпер напомнит за 30, 15, 10 и 5 минут прямо в игре.</p>
+        <div class="cta">
+          <button class="go" onclick={onGo}>Открыть мероприятия</button>
+          <button class="ok" onclick={() => { auto = false; void backend.eventsExample(e.id).catch(() => {}); }}><Icon name="speaker" size={17} />Показать со звуком</button>
+          <button class="ok" onclick={onClose}>Понятно</button>
+        </div>
+      </div>
+      <div class="live">
+        <div class="demo" aria-hidden="true">{#key cur}<EventNotice id={e.id} name={e.name} mins={MINS[cur % 4]!} start={at} secs={auto && !calm ? HOLD / 1000 : 9999} />{/key}</div>
+        <div class="clock"><span>{e.name} начнётся через</span><b>{left(at - now)}</b></div>
+      </div>
     </div>
 
-    <h2 id="nw-title">Недвижимость</h2>
-    <p class="sub">Каталог всех домов и квартир NOVA — со статусом, ценой, классом и владельцем. С фильтрами и поиском, прямо поверх игры.</p>
-
-    <div class="cta">
-      <button class="go" onclick={onGo}><Icon name="map" size={16} />Открыть недвижимость</button>
-      <button class="ok" onclick={onClose}>Понятно</button>
-      <div class="stat">2 050 объектов на сервере<br />Horizon · Mirage · New Era</div>
-    </div>
-
-    <div class="band"><img src={catalog} alt="Каталог недвижимости: карточки домов со статусом, ценой и владельцем" draggable="false" /></div>
-
-    <div class="strip">
-      <div class="leg">
-        {#each legend as l (l.t)}
-          <span class="st"><i style:background={l.c}></i>{l.t}</span>
+    <div class="foot">
+      <p class="lead">{count ? `Напоминания включены: ${count}` : 'Включите напоминания прямо здесь'}</p>
+      <div class="strip" bind:this={strip}>
+        {#each list as x, i (x.id)}
+          {@const on = events.leads(x.id).length > 0}
+          <div class="ev" class:cur={i === cur} class:on>
+            <button class="pic" onclick={() => pick(i)} aria-label="Показать: {x.name}"><img src={eventArt(x.id)} alt="" draggable="false" /><span><b>{x.name}</b><small>{when(nextStart(x, now))}</small></span></button>
+            <button class="bell" aria-pressed={on} title={on ? 'Не напоминать' : 'Напоминать за 30, 15, 10 и 5 минут'} aria-label="{on ? 'Не напоминать' : 'Напоминать'}: {x.name}" onclick={() => events.toggleAll(x.id)}>
+              <svg width="16" height="16" viewBox="0 0 20 20" fill={on ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.2 8.4a4.8 4.8 0 0 1 9.6 0c0 4 1.7 5.2 1.7 5.2h-13s1.7-1.2 1.7-5.2Z" /><path d="M8.5 16.4a1.7 1.7 0 0 0 3 0" fill="none" /></svg>
+            </button>
+          </div>
         {/each}
       </div>
-      <div class="feats">
-        {#each feats as f (f.title)}
-          <div class="f"><span class="fi"><Icon name={f.icon} size={20} /></span><div><b>{f.title}</b><span>{f.text}</span></div></div>
-        {/each}
-      </div>
+      <ul class="more">
+        <li><b>Время</b> показано по вашим часам</li>
+        <li><b>Громкость</b> меняется в настройках, раздел «Звук»</li>
+        <li><b>Настройки в игре</b> теперь как в Центре</li>
+      </ul>
     </div>
   </div>
 </div>
@@ -70,53 +133,60 @@
     src: url('../../assets/fonts/montserrat-cyrillic-900-italic.woff2') format('woff2');
     font-weight: 900; font-style: italic; font-display: block; unicode-range: U+0400-04FF;
   }
-  .bd { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: rgba(5, 5, 7, 0.72); backdrop-filter: blur(6px); animation: fade 0.2s ease-out; }
-  .bd.game { background: rgba(5, 5, 7, 0.55); }
-  .nw {
-    position: relative; width: min(1200px, 100%); max-height: 100%; overflow-y: auto; overflow-x: hidden;
-    padding: 30px 34px 28px; border-radius: 24px; background: #0d0d0f; border: 1px solid rgba(255, 255, 255, 0.07);
-    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); color: #f4f4f5; animation: pop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .glow { position: absolute; inset: -150px -70px auto auto; width: 560px; height: 420px; pointer-events: none; background: radial-gradient(closest-side, rgba(255, 195, 0, 0.18), transparent); }
-  .x { position: absolute; top: 18px; right: 18px; z-index: 1; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.06); color: #c9c8cc; cursor: pointer; }
-  .x:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+  .bd { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: rgba(5, 5, 7, 0.78); animation: fade 0.25s ease-out; }
+  .bd.game { background: rgba(5, 5, 7, 0.6); }
+  .nw { --side: 44px; position: relative; isolation: isolate; display: flex; flex-direction: column; width: min(1240px, 100%); height: min(760px, 100%); overflow: hidden; border-radius: 26px; background: #0b0b0d; color: #fff; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 40px 100px rgb(0 0 0 / 0.7); }
+  .stage { position: absolute; inset: 0; z-index: -1; }
+  .stage canvas { display: block; width: 100%; height: 100%; }
+  .stage::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(8 8 10 / 0.8), rgb(8 8 10 / 0.42) 40%, transparent 64%), linear-gradient(0deg, rgb(8 8 10 / 0.95) 8%, rgb(8 8 10 / 0.62) 26%, transparent 46%); }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+  button:focus-visible { outline: 2px solid #ffc300; outline-offset: 2px; }
+  p, h2, ul { margin: 0; padding: 0; list-style: none; }
+  .x { position: absolute; top: 18px; right: 18px; z-index: 2; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; background: rgb(0 0 0 / 0.55); }
+  .x:hover { background: rgb(0 0 0 / 0.8); }
 
-  .top { position: relative; display: flex; align-items: center; gap: 14px; }
-  .mark { flex: none; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 15px; background: linear-gradient(145deg, #1d1e22, #101013); border: 2px solid #ffc300; color: #ffc300; }
-  .eyebrow { font-size: 18px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: #ffc300; }
-
-  h2 { position: relative; margin: 18px 0 0; font-family: 'NovaWord', var(--font); font-style: italic; font-weight: 900; font-size: 54px; line-height: 0.98; letter-spacing: -0.02em; }
-  .sub { margin: 14px 0 0; max-width: 720px; font-size: 18px; font-weight: 400; line-height: 1.45; color: #b9b9c0; }
-
-  .cta { display: flex; align-items: center; gap: 12px; margin-top: 22px; }
-  .go { display: inline-flex; align-items: center; gap: 9px; height: 50px; padding: 0 24px; border: 0; border-radius: 999px; background: #ffc300; color: #141210; font: inherit; font-weight: 800; font-size: 16px; cursor: pointer; }
+  .main { flex: 1; min-height: 0; display: flex; justify-content: space-between; gap: 24px; padding: 40px var(--side) 0; }
+  .say { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; max-width: 560px; }
+  .tag { padding: 5px 11px; border-radius: 8px; background: #ffc300; color: #141210; font-size: 13px; font-weight: 800; }
+  h2 { margin-top: 16px; font-family: 'NovaWord', var(--font); font-style: italic; font-weight: 900; font-size: clamp(44px, 5.8vw, 78px); line-height: 0.95; letter-spacing: -0.035em; text-shadow: 0 6px 40px rgb(0 0 0 / 0.6); }
+  .sub { margin-top: 16px; max-width: 480px; font-size: 17px; font-weight: 500; line-height: 1.45; text-wrap: balance; color: #e4e4e6; text-shadow: 0 1px 12px rgb(0 0 0 / 0.8); }
+  .cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+  .go, .ok { display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 22px; border-radius: 999px; font-size: 15px; font-weight: 700; white-space: nowrap; }
+  .go { background: #ffc300; color: #141210; font-weight: 800; }
   .go:hover { background: #ffd23f; }
-  .ok { height: 50px; padding: 0 28px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 999px; background: #17171a; color: #fff; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; }
-  .ok:hover { background: #222227; }
-  .stat { margin-left: auto; text-align: right; font-size: 16px; font-weight: 600; color: #7c7c84; line-height: 1.45; }
+  .ok { background: rgb(18 18 21 / 0.82); }
+  .ok:hover { background: #2a2a2e; }
 
-  .band { position: relative; margin-top: 24px; border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255, 195, 0, 0.25), 0 0 0 6px rgba(255, 195, 0, 0.05), 0 22px 50px rgba(0, 0, 0, 0.5); }
-  .band img { display: block; width: 100%; max-height: 520px; object-fit: cover; object-position: top; }
+  .live { flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; padding-top: 18px; }
+  .demo { width: 520px; height: 152px; }
+  .clock { text-align: right; text-shadow: 0 2px 18px rgb(0 0 0 / 0.9); font-variant-numeric: tabular-nums; }
+  .clock span { display: block; font-size: 14px; font-weight: 600; color: #e2e2e4; }
+  .clock b { font-size: 58px; font-weight: 800; line-height: 1; letter-spacing: -0.03em; }
 
-  .strip { margin-top: 22px; display: grid; grid-template-columns: auto 1fr; gap: 26px; align-items: center; }
-  .leg { display: flex; flex-direction: column; gap: 9px; }
-  .st { display: inline-flex; align-items: center; gap: 10px; font-size: 15.5px; font-weight: 600; color: #e3e3e7; }
-  .st i { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2); }
-  .feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; border-left: 1px solid rgba(255, 255, 255, 0.08); padding-left: 26px; }
-  .f { display: flex; gap: 13px; align-items: flex-start; }
-  .fi { flex: none; width: 44px; height: 44px; border-radius: 13px; background: rgba(255, 195, 0, 0.09); border: 1px solid rgba(255, 195, 0, 0.22); display: grid; place-items: center; color: #ffc300; }
-  .f b { display: block; font-size: 16.5px; font-weight: 700; margin-bottom: 2px; }
-  .f span { font-size: 14.5px; color: #9a9aa2; line-height: 1.3; }
+  .foot { flex-shrink: 0; padding: 18px 0 20px; }
+  .lead { padding: 0 var(--side) 10px; font-size: 14px; font-weight: 700; }
+  .strip { position: relative; display: flex; gap: 10px; padding: 4px var(--side) 6px; overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--side) calc(100% - var(--side)), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--side) calc(100% - var(--side)), transparent); }
+  .strip::-webkit-scrollbar { display: none; }
+  .ev { position: relative; flex: 0 0 158px; height: 128px; border-radius: 16px; overflow: hidden; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); }
+  .ev::after { content: ''; position: absolute; inset: 0; border-radius: 16px; pointer-events: none; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); transition: box-shadow 0.2s; }
+  .ev.cur::after { box-shadow: inset 0 0 0 2.5px #ffc300; }
+  .pic { position: absolute; inset: 0; width: 100%; padding: 0; background: #1a1a1c; text-align: left; }
+  .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.72); transition: filter 0.2s; }
+  .pic:hover img, .cur .pic img { filter: brightness(1); }
+  .pic span { position: absolute; inset: auto 0 0; padding: 26px 11px 9px; background: linear-gradient(0deg, rgb(8 8 10 / 0.92), transparent); }
+  .pic b { display: block; font-size: 13px; font-weight: 700; line-height: 1.2; }
+  .pic small { font-size: 12px; font-weight: 600; color: #cfcfd2; font-variant-numeric: tabular-nums; }
+  .bell { position: absolute; top: 7px; right: 7px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: rgb(10 10 12 / 0.72); }
+  .bell:hover { background: #000; }
+  .on .bell { background: #ffc300; color: #141210; }
+  .more { display: flex; flex-wrap: wrap; gap: 6px 28px; padding: 14px var(--side) 0; font-size: 13.5px; color: #a9a9ae; }
+  .more b { color: #fff; font-weight: 700; }
 
-  @media (max-width: 720px) {
-    .nw { padding: 24px 20px 22px; }
-    h2 { font-size: 38px; }
-    .cta { flex-wrap: wrap; }
-    .stat { margin-left: 0; width: 100%; text-align: left; }
-    .strip { grid-template-columns: 1fr; gap: 16px; }
-    .feats { grid-template-columns: 1fr; border-left: 0; padding-left: 0; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 16px; }
-  }
+  @media (max-width: 1180px) { .demo { zoom: 0.78; } .nw { --side: 34px; } .main { padding-top: 30px; } .go, .ok { padding: 0 16px; font-size: 14px; } .clock b { font-size: 46px; } }
+  @media (max-width: 1000px) { .demo { zoom: 0.62; } }
+  @media (max-width: 820px) { .live { display: none; } }
+  @media (max-height: 740px) { .ev { height: 104px; } .sub { font-size: 15.5px; margin-top: 12px; } .cta { margin-top: 18px; } .go, .ok { height: 44px; } }
+  @media (max-height: 600px) { .more { display: none; } h2 { font-size: 48px; } }
   @keyframes fade { from { opacity: 0; } }
-  @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
-  @media (prefers-reduced-motion: reduce) { .bd, .nw { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .bd { animation: none; } }
 </style>
