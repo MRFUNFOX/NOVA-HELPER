@@ -19,6 +19,15 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.71',
+    date: '2026-12-31',
+    test: true,
+    items: [
+      '«Мероприятия»: напоминания приходят только в игре — когда GTA открыта и её окно активно',
+      'Новость о «Мероприятиях» после обновления: сцены, живая карточка и включение напоминаний прямо в ней',
+    ],
+  },
+  {
     version: '0.9.70',
     date: '2026-12-31',
     test: true,
