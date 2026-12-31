@@ -257,8 +257,9 @@ export const backend = {
   },
 };
 
+import type { Mine } from './mine';
 /** Выбор игрока в «Мероприятиях»: за сколько минут напоминать о каждом */
-export interface EventsSaved { on: Record<string, number[]>; sound: boolean; volume: number }
+export interface EventsSaved { on: Record<string, number[]>; sound: boolean; volume: number; mine?: Mine[] }
 
 // ── Обновление самой программы ──
 export interface AppUpdate {

@@ -24,8 +24,9 @@ function fbm(n: (x: number, y: number) => number, x: number, y: number) {
 }
 
 /** src — уже готовая картинка размером с холст; карточка внутри холста отступает на pad и скруглена на r (в пикселях CSS) */
-export function wash(canvas: HTMLCanvasElement, src: CanvasImageSource, o: { w: number; h: number; pad: number; r: number; scale: number; drops: Drop[] }): Wash {
+export function wash(canvas: HTMLCanvasElement, src: CanvasImageSource, o: { w: number; h: number; pad: number; r: number; scale: number; drops: Drop[]; /** цвет краски, RGB */ ink?: [number, number, number] }): Wash {
   const { pad, r, scale } = o;
+  const [ir, ig, ib] = o.ink ?? [255, 201, 74];
   const W = Math.round(o.w * scale), H = Math.round(o.h * scale), N = W * H;
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
@@ -69,8 +70,8 @@ export function wash(canvas: HTMLCanvasElement, src: CanvasImageSource, o: { w: 
         const pig = (1 - dry) * (0.95 + 0.12 * grain[i]!);        // зерно бумаги
         for (let c = 0; c < 3; c++) {
           let v = wet[p + c]! * 1.55 * pig + img[p + c]! * dry;
-          v += ((c === 0 ? 255 : c === 1 ? 201 : 74) - v) * rim * 0.74;   // золото — цвет программы
-          v += ((c === 0 ? 176 : c === 1 ? 112 : 8) - v) * line * 0.6;
+          v += ((c === 0 ? ir : c === 1 ? ig : ib) - v) * rim * 0.74;   // золото — цвет программы
+          v += ((c === 0 ? ir * 0.69 : c === 1 ? ig * 0.56 : ib * 0.11 + 4) - v) * line * 0.6;
           px[p + c] = v;
         }
         px[p + 3] = 255 * al * (1 - (1 - dry) * (0.30 - 0.26 * line + 0.08 * grain[i]!));

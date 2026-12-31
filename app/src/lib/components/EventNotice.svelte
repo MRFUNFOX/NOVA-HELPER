@@ -4,11 +4,13 @@
   // Появляется акварелью под звук: первый удар — капля у названия, второй (0,78 с) — краска заливает всю карточку.
   import { eventArt } from '../eventArt';
   import { wash } from '../watercolor';
+  import { INKS } from '../mine';
   /** onstart — первый кадр: отсюда запускается звук, чтобы удары совпали с картинкой. at — застывший момент (для съёмки) */
-  let { id, name, mins, start, secs = 8, onstart, at }: { id: string; name: string; mins: number; start: number; secs?: number; onstart?: () => void; at?: number } = $props();
+  let { id, name, mins, start, secs = 8, ink = 0, art, onstart, at }: { /** цвет краски и своя картинка — у напоминаний игрока */ ink?: number; art?: string; id: string; name: string; mins: number; start: number; secs?: number; onstart?: () => void; at?: number } = $props();
   const CW = 520, CH = 124, PAD = 14, HIT = 0.78, OUT = 1.1;
   const S = 100, W = 8, R = (S - W) / 2 - 1, L = 2 * Math.PI * R;
-  const part = $derived(Math.min(1, mins / 30));
+  const color = $derived(INKS[ink] ?? INKS[0]!);
+  const part = $derived(mins ? Math.min(1, mins / 30) : 1);
   const time = $derived(new Date(start).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }));
 
   let canvas: HTMLCanvasElement | undefined = $state();
@@ -34,11 +36,11 @@
   $effect(() => {
     if (!canvas) return;
     const cv = canvas; let raf = 0, dead = false;
-    const img = new Image(); img.src = eventArt(id);
+    const img = new Image(); img.src = eventArt(art ?? id);
     void img.decode().catch(() => {}).then(() => {
       if (dead) return;
       const k = Math.min(1.5, Math.max(1, devicePixelRatio));
-      const w = wash(cv, img.naturalWidth ? paint(img, k) : cv, { w: CW + PAD * 2, h: CH + PAD * 2, pad: PAD, r: 22, scale: k, drops: [
+      const w = wash(cv, img.naturalWidth ? paint(img, k) : cv, { w: CW + PAD * 2, h: CH + PAD * 2, pad: PAD, r: 22, scale: k, ink: color.rgb, drops: [
         { x: 96, y: 74, at: 0, v: 200 },
         { x: 478, y: 76, at: HIT, v: 330 }, { x: 300, y: 40, at: HIT + 0.03, v: 270 }, { x: 180, y: 128, at: HIT + 0.02, v: 270 }, { x: 392, y: 132, at: HIT + 0.10, v: 230 }, { x: 24, y: 24, at: HIT + 0.05, v: 230 },
       ] });
@@ -60,7 +62,7 @@
   });
 </script>
 
-<div class="n" role="status">
+<div class="n" role="status" style="--ink: {color.css}">
   <canvas bind:this={canvas} aria-hidden="true"></canvas>
   <div class="t">
     <b style="opacity: {title * gone}; filter: blur({(1 - title) * 9}px)">{name}</b>
@@ -71,7 +73,7 @@
       <circle cx={S / 2} cy={S / 2} r={R} stroke-width={W} />
       <circle class="p" cx={S / 2} cy={S / 2} r={R} stroke-width={W} stroke-dasharray="{part * fill * L} {L}" transform="rotate(-90 {S / 2} {S / 2})" />
     </svg>
-    <div class="num"><b>{mins}</b><span>мин</span></div>
+    <div class="num">{#if mins}<b>{mins}</b><span>мин</span>{:else}<b class="now">Старт</b>{/if}</div>
   </div>
 </div>
 
@@ -84,8 +86,9 @@
   .ring { position: relative; flex-shrink: 0; width: 100px; height: 100px; margin-right: 14px; border-radius: 50%; background: rgb(10 10 12 / 0.72); }
   svg { position: absolute; inset: 0; }
   circle { fill: none; stroke: rgb(255 255 255 / 0.17); }
-  circle.p { stroke: #ffc300; stroke-linecap: round; filter: drop-shadow(0 0 7px rgb(255 195 0 / 0.45)); }
+  circle.p { stroke: var(--ink); stroke-linecap: round; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--ink) 45%, transparent)); }
   .num { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
   .num b { font-size: 40px; font-weight: 800; line-height: 0.88; letter-spacing: -0.04em; }
-  .num span { margin-top: 5px; font-size: 12.5px; font-weight: 700; color: #ffc300; }
+  .num span { margin-top: 5px; font-size: 12.5px; font-weight: 700; color: var(--ink); }
+  .num b.now { font-size: 22px; letter-spacing: -0.02em; }
 </style>

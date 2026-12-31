@@ -2,6 +2,7 @@
 // Хранит программа (events.rs): по этому выбору она и напоминает, даже когда окно закрыто.
 import { backend, type EventsSaved } from './backend';
 import { LEADS } from './events';
+import type { Mine } from './mine';
 
 class Events {
   private s = $state<EventsSaved>({ on: {}, sound: true, volume: 70 });
@@ -12,6 +13,8 @@ class Events {
     void backend.on('events-changed', (v) => (this.s = v as EventsSaved)).catch(() => {});
   }
   get sound() { return this.s.sound && this.s.volume > 0; }
+  get mine(): Mine[] { return this.s.mine ?? []; }
+  setMine(list: Mine[]) { this.s.mine = list; this.save(); }
   get volume() { return this.s.volume; }
   leads(id: string): number[] { return this.s.on[id] ?? []; }
   toggle(id: string, m: number) {

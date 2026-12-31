@@ -5,6 +5,7 @@
   import { eventArt as art } from '../eventArt';
   import { backend } from '../backend';
   import { events } from '../events.svelte';
+  import EventsMine from './EventsMine.svelte';
   import { markSeen } from '../newmark.svelte';
 
   markSeen('events');
@@ -24,7 +25,8 @@
   const sameTz = $derived(hm.format(now) === hmMsk.format(now));
   const day = (t: number) => { const a = new Date(now), b = new Date(t); return a.toDateString() === b.toDateString() ? '' : wd.format(b) + ' '; };
 
-  let mine = $state(false);
+  let tab = $state<'all' | 'on' | 'mine'>(import.meta.env.DEV && new URLSearchParams(location.search).has('mine') ? 'mine' : 'all');
+  const mine = $derived(tab === 'on');
   // Порядок пересчитываем, только когда началось очередное мероприятие, а не каждую секунду
   const list = $derived(EVENTS.map((e) => ({ e, at: nextStart(e, now) })).sort((a, b) => a.at - b.at));
   const first = $derived(list[0]!);
@@ -51,6 +53,21 @@
 {/snippet}
 
 <div class="ev">
+  <div class="bar">
+    <div class="tabs" role="tablist" aria-label="Какие показать">
+      <button role="tab" aria-selected={tab === 'all'} class:on={tab === 'all'} onclick={() => (tab = 'all')}>Все мероприятия</button>
+      <button role="tab" aria-selected={tab === 'on'} class:on={tab === 'on'} onclick={() => (tab = 'on')}>С напоминанием <em>{count}</em></button>
+      <button role="tab" aria-selected={tab === 'mine'} class:on={tab === 'mine'} onclick={() => (tab = 'mine')}>Мои напоминания{#if events.mine.length}<em>{events.mine.length}</em>{/if}</button>
+    </div>
+    <div class="vol" class:off={!events.sound}>
+      <button aria-pressed={events.sound} aria-label="Звук напоминаний" title={events.sound ? 'Выключить звук' : 'Включить звук'} onclick={() => events.setSound(!events.sound)}><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.6h2.8l4-3.3v11.4l-4-3.3H3.5V7.6Z" />{#if events.sound}<path d="M13.3 7.4a3.6 3.6 0 0 1 0 5.2M15.4 5.3a6.6 6.6 0 0 1 0 9.4" />{:else}<path d="m13.5 8 4 4M17.5 8l-4 4" />{/if}</svg></button>
+      <input type="range" min="0" max="100" step="5" value={events.sound ? events.volume : 0} aria-label="Громкость напоминаний" style="--p: {events.sound ? events.volume : 0}%"
+        oninput={(e) => events.setVolume(Number(e.currentTarget.value))} onchange={(e) => events.setVolume(Number(e.currentTarget.value), true)} />
+      <b>{events.sound ? `${events.volume}%` : 'выкл'}</b>
+    </div>
+    <button class="snd on" title="Так напоминание выглядит поверх игры" onclick={() => void backend.eventsExample(first.e.id).catch(() => {})}>Показать пример</button>
+  </div>
+  {#if tab === 'mine'}<EventsMine {now} />{:else}
   <section class="hero">
     <img class="cover" src={art(first.e.id)} alt="" />
     <div class="info">
@@ -63,25 +80,11 @@
     <div class="count" role="timer" aria-label="До начала"><b>{clock(first.at - now)}</b><span>до начала</span></div>
   </section>
 
-  <div class="bar">
-    <div class="tabs" role="tablist" aria-label="Какие показать">
-      <button role="tab" aria-selected={!mine} class:on={!mine} onclick={() => (mine = false)}>Все мероприятия</button>
-      <button role="tab" aria-selected={mine} class:on={mine} onclick={() => (mine = true)}>С напоминанием <em>{count}</em></button>
-    </div>
-    <div class="vol" class:off={!events.sound}>
-      <button aria-pressed={events.sound} aria-label="Звук напоминаний" title={events.sound ? 'Выключить звук' : 'Включить звук'} onclick={() => events.setSound(!events.sound)}><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.6h2.8l4-3.3v11.4l-4-3.3H3.5V7.6Z" />{#if events.sound}<path d="M13.3 7.4a3.6 3.6 0 0 1 0 5.2M15.4 5.3a6.6 6.6 0 0 1 0 9.4" />{:else}<path d="m13.5 8 4 4M17.5 8l-4 4" />{/if}</svg></button>
-      <input type="range" min="0" max="100" step="5" value={events.sound ? events.volume : 0} aria-label="Громкость напоминаний" style="--p: {events.sound ? events.volume : 0}%"
-        oninput={(e) => events.setVolume(Number(e.currentTarget.value))} onchange={(e) => events.setVolume(Number(e.currentTarget.value), true)} />
-      <b>{events.sound ? `${events.volume}%` : 'выкл'}</b>
-    </div>
-    <button class="snd on" title="Так напоминание выглядит поверх игры" onclick={() => void backend.eventsExample(first.e.id).catch(() => {})}>Показать пример</button>
-    <span class="cap">Напомнить за, минут</span>
-  </div>
 
-  <p class="hint">Напоминания приходят только в игре: когда GTA открыта и её окно активно.</p>
+  <div class="hint"><p>Напоминания приходят только в игре: когда GTA открыта и её окно активно.</p><span class="cap">Напомнить за, минут</span></div>
 
   {#if !shown.length}
-    <div class="empty"><b>Пока ничего не выбрано</b><span>Нажмите колокольчик или нужные минуты у мероприятия, и оно появится здесь.</span><button onclick={() => (mine = false)}>Показать все</button></div>
+    <div class="empty"><b>Пока ничего не выбрано</b><span>Нажмите колокольчик или нужные минуты у мероприятия, и оно появится здесь.</span><button onclick={() => (tab = 'all')}>Показать все</button></div>
   {/if}
   <ul class="rows">
     {#each shown as { e, at } (e.id)}
@@ -110,6 +113,7 @@
       <p>Их начинают игроки или они идут по своему расписанию, поэтому напомнить нельзя.</p>
       <ul>{#each FREE_EVENTS as f (f.id)}<li><b>{f.name}</b><span>{free(f)}</span></li>{/each}</ul>
     </div>
+  {/if}
   {/if}
 </div>
 
@@ -148,7 +152,7 @@
   .leads.big .all { background: rgb(0 0 0 / 0.6); color: #fff; }
   .leads.big .all.on { color: var(--accent); }
 
-  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 8px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
   .tabs { display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: #1b1b1b; }
   .tabs button { height: 34px; padding: 0 15px; border-radius: 999px; background: none; color: #dedede; font-size: 13px; font-weight: 700; white-space: nowrap; }
   .tabs button:hover { background: rgb(255 255 255 / 0.06); }
@@ -169,7 +173,7 @@
   .snd:hover { background: #262626; }
   .cap { margin-left: auto; width: 164px; margin-right: 14px; text-align: center; font-size: 12px; font-weight: 600; color: var(--e-mute); white-space: nowrap; }
 
-  .hint { margin: 0 4px 10px; font-size: 12.5px; color: var(--e-mute); }
+  .hint { display: flex; align-items: center; margin: 12px 4px 8px; font-size: 12.5px; color: var(--e-mute); }
   .rows { display: flex; flex-direction: column; gap: 6px; }
   .row { position: relative; display: grid; grid-template-columns: 170px minmax(0, 1fr) 210px auto; align-items: center; gap: 16px; height: 74px; padding-right: 14px; border-radius: 16px; overflow: hidden; background: var(--e-card); isolation: isolate; }
   .row .cover { position: absolute; left: 0; top: 0; z-index: -1; width: 270px; height: 100%; object-fit: cover; object-position: center 45%; -webkit-mask-image: linear-gradient(90deg, #000 30%, transparent); mask-image: linear-gradient(90deg, #000 30%, transparent); filter: brightness(0.62); transition: filter 0.2s; }
