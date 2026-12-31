@@ -1,6 +1,7 @@
 <script lang="ts">
   // «Управление → Мероприятия»: выключить мероприятие у всех игроков (совсем или на срок), вернуть обратно,
   // остановить обновление по вики и убрать записи, которые робот не понял.
+  import { onMount } from 'svelte';
   import { nextStart, pauseAt, type GameEvent } from '../events';
   import { events } from '../events.svelte';
   import { eventArt } from '../eventArt';
@@ -8,7 +9,7 @@
 
   const MIN = 60_000, HOUR = 60 * MIN, MSK = 3 * HOUR;
   const shift = import.meta.env.DEV ? (Date.parse(new URLSearchParams(location.search).get('now') ?? '') || Date.now()) - Date.now() : 0;
-  $effect(() => { void adm.load(); });
+  onMount(() => void adm.load());
   let now = $state(Date.now() + shift);
   $effect(() => { const t = setInterval(() => (now = Date.now() + shift), 30_000); return () => clearInterval(t); });
 
