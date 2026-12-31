@@ -5,9 +5,8 @@
   import { eventArt } from '../eventArt';
   import { wash } from '../watercolor';
   import { INKS } from '../mine';
-  import { drawPattern, isPattern } from '../patterns';
   /** onstart — первый кадр: отсюда запускается звук, чтобы удары совпали с картинкой. at — застывший момент (для съёмки) */
-  let { id, name, mins, start, secs = 8, ink = 0, art, onstart, at }: { /** цвет краски и фон (обложка или узор) — у напоминаний игрока */ ink?: number; art?: string; id: string; name: string; mins: number; start: number; secs?: number; onstart?: () => void; at?: number } = $props();
+  let { id, name, mins, start, secs = 8, ink = 0, art, onstart, at }: { /** цвет краски и картинка — у напоминаний игрока */ ink?: number; art?: string; id: string; name: string; mins: number; start: number; secs?: number; onstart?: () => void; at?: number } = $props();
   const CW = 520, CH = 124, PAD = 14, HIT = 0.78, OUT = 1.1;
   const S = 100, W = 8, R = (S - W) / 2 - 1, L = 2 * Math.PI * R;
   const color = $derived(INKS[ink] ?? INKS[0]!);
@@ -34,26 +33,14 @@
     return c;
   }
 
-  /** То же с узором: он рисуется сразу в цвет краски, затемнение мягче — под названием узор и сам гаснет */
-  function paintPattern(k: number) {
-    const c = document.createElement('canvas'), w = CW + PAD * 2, h = CH + PAD * 2;
-    c.width = w * k; c.height = h * k;
-    const x = c.getContext('2d')!; x.scale(k, k); x.fillStyle = '#141416'; x.fillRect(0, 0, w, h);
-    x.translate(PAD, PAD); drawPattern(x, art!, color.rgb, { long: name.length > 14 });
-    const g = x.createLinearGradient(0, 0, CW, 0); g.addColorStop(0, 'rgb(8 8 10 / 0.6)'); g.addColorStop(0.42, 'rgb(8 8 10 / 0.3)'); g.addColorStop(0.56, 'rgb(8 8 10 / 0)');
-    x.fillStyle = g; x.fillRect(-PAD, -PAD, w, h);
-    return c;
-  }
-
   $effect(() => {
     if (!canvas) return;
     const cv = canvas; let raf = 0, dead = false;
-    const img = new Image(), pat = !!art && isPattern(art);
-    if (!pat) img.src = eventArt(art ?? id);
-    void (pat ? Promise.resolve() : img.decode()).catch(() => {}).then(() => {
+    const img = new Image(); img.src = eventArt(art ?? id);
+    void img.decode().catch(() => {}).then(() => {
       if (dead) return;
       const k = Math.min(1.5, Math.max(1, devicePixelRatio));
-      const w = wash(cv, pat ? paintPattern(k) : img.naturalWidth ? paint(img, k) : cv, { w: CW + PAD * 2, h: CH + PAD * 2, pad: PAD, r: 22, scale: k, ink: color.rgb, drops: [
+      const w = wash(cv, img.naturalWidth ? paint(img, k) : cv, { w: CW + PAD * 2, h: CH + PAD * 2, pad: PAD, r: 22, scale: k, ink: color.rgb, drops: [
         { x: 96, y: 74, at: 0, v: 200 },
         { x: 478, y: 76, at: HIT, v: 330 }, { x: 300, y: 40, at: HIT + 0.03, v: 270 }, { x: 180, y: 128, at: HIT + 0.02, v: 270 }, { x: 392, y: 132, at: HIT + 0.10, v: 230 }, { x: 24, y: 24, at: HIT + 0.05, v: 230 },
       ] });

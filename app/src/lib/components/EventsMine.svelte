@@ -5,8 +5,7 @@
   import { app } from '../state.svelte';
   import { events } from '../events.svelte';
   import { eventArt } from '../eventArt';
-  import { PATTERNS, isPattern, patternName, patternUrl } from '../patterns';
-  import { COVERS, INKS, MINE_LEADS, MINE_MAX, NAME_MAX, bgOf, clean, decode, encode, nextMine, same, todayLocal, toLocal, toMsk, type Mine } from '../mine';
+  import { ARTS, INKS, MINE_LEADS, MINE_MAX, NAME_MAX, clean, decode, encode, nextMine, same, todayLocal, toLocal, toMsk, type Mine } from '../mine';
 
   let { now }: { now: number } = $props();
   const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
@@ -28,7 +27,7 @@
   function create() {
     if (events.mine.length >= MINE_MAX) { app.notify(`Больше ${MINE_MAX} напоминаний не создать. Удалите ненужные`, 'error'); return; }
     paste = null; nameBad = false;
-    draft = { id: '', name: '', time: '20:00', mode: 'day', days: [], date: todayLocal(now), leads: [15, 5], art: 'p-star', ink: 0 };
+    draft = { id: '', name: '', time: '20:00', mode: 'day', days: [], date: todayLocal(now), leads: [15, 5], art: 'cayo', ink: 0 };
   }
   function edit(r: Mine) {
     const l = toLocal(r, now); paste = null; nameBad = false;
@@ -83,8 +82,8 @@
   {@const ink = INKS[draft.ink]!}
   <form class="edit" style="--ink: {ink.css}" onsubmit={(e) => { e.preventDefault(); store(); }}>
     <div class="scene">
-      <img src={bgOf(draft)} alt="" />
-      {#key `${draft.art}${draft.ink}${isPattern(draft.art) && clean(draft.name).length > 14}`}<EventNotice id={draft.art} art={draft.art} ink={draft.ink} name={clean(draft.name) || 'Название'} mins={draft.leads.length ? Math.max(...draft.leads) : 15} start={next === Infinity ? now : next} secs={99999} />{/key}
+      <img src={eventArt(draft.art)} alt="" />
+      {#key `${draft.art}${draft.ink}`}<EventNotice id={draft.art} art={draft.art} ink={draft.ink} name={clean(draft.name) || 'Название'} mins={draft.leads.length ? Math.max(...draft.leads) : 15} start={next === Infinity ? now : next} secs={99999} />{/key}
       <p>Так напоминание появится поверх игры</p>
     </div>
     <div class="cols">
@@ -109,11 +108,8 @@
       </div>
       <div class="col">
         <div class="f"><span>Краска</span><div class="line inks">{#each INKS as c, i (c.name)}<button type="button" class:on={draft.ink === i} style="--c: {c.css}" aria-pressed={draft.ink === i} aria-label={c.name} title={c.name} onclick={() => (draft!.ink = i)}></button>{/each}</div></div>
-        <div class="f"><span>Узор</span>
-          <div class="arts pats">{#each PATTERNS as a (a)}<button type="button" class:on={draft.art === a} aria-pressed={draft.art === a} aria-label={patternName(a)} title={patternName(a)} onclick={() => (draft!.art = a)}><img src={patternUrl(a, INKS[draft.ink]!.rgb, true)} alt="" /></button>{/each}</div>
-        </div>
-        <div class="f"><span>Или обложка мероприятия</span>
-          <div class="arts">{#each COVERS as a, i (a)}<button type="button" class:on={draft.art === a} aria-pressed={draft.art === a} aria-label="Обложка {i + 1}" onclick={() => (draft!.art = a)}><img src={eventArt(a)} alt="" loading="lazy" /></button>{/each}</div>
+        <div class="f"><span>Картинка</span>
+          <div class="arts">{#each ARTS as a, i (a)}<button type="button" class:on={draft.art === a} aria-pressed={draft.art === a} aria-label="Картинка {i + 1}" onclick={() => (draft!.art = a)}><img src={eventArt(a)} alt="" loading="lazy" /></button>{/each}</div>
         </div>
       </div>
     </div>
@@ -136,7 +132,7 @@
           {#each found as f, i (i)}
             {@const dup = isDup(f)}
             <li class:off={dup || skip.includes(i)} style="--ink: {INKS[f.ink]!.css}">
-              <img class:pat={isPattern(f.art)} src={bgOf(f)} alt="" /><b>{f.name}</b><span>{toLocal(f, now).time}, {repeat(f)}</span>
+              <img src={eventArt(f.art)} alt="" /><b>{f.name}</b><span>{toLocal(f, now).time}, {repeat(f)}</span>
               {#if dup}<i>Уже есть</i>{:else}<button class="chip wide" class:on={!skip.includes(i)} aria-pressed={!skip.includes(i)} onclick={() => (skip = flip(skip, i))}>{skip.includes(i) ? 'Не добавлять' : 'Добавить'}</button>{/if}
             </li>
           {/each}
@@ -152,7 +148,7 @@
     <ul class="cards">
       {#each list as { r, at } (r.id)}
         <li style="--ink: {INKS[r.ink]?.css ?? INKS[0]!.css}" class:past={at === Infinity}>
-          <img class="bg" class:pat={isPattern(r.art)} src={bgOf(r)} alt="" />
+          <img class="bg" src={eventArt(r.art)} alt="" loading="lazy" />
           <div class="top">
             <div class="who"><b>{r.name}</b><small>{repeat(r)}</small></div>
             <div class="tools">
@@ -220,7 +216,5 @@
   .seg { display: flex; padding: 4px; border-radius: 14px; background: #1c1c1c; } .seg button { height: 38px; padding: 0 12px; border-radius: 10px; background: none; color: #cfcfcf; font-size: 13px; font-weight: 700; white-space: nowrap; } .seg button.on { background: #363636; color: #fff; }
   .inks button { width: 40px; height: 40px; border-radius: 47% 53% 44% 56% / 55% 46% 54% 45%; background: radial-gradient(circle at 38% 34%, color-mix(in srgb, var(--c) 70%, #fff), var(--c) 58%, color-mix(in srgb, var(--c) 62%, #000)); } .inks { gap: 11px; padding: 4px; } .inks button.on { box-shadow: 0 0 0 3px #111, 0 0 0 5px #fff; }
   .arts { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; } .arts button { position: relative; padding: 0; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 10px; background: #222; } .arts img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0.75; } .arts button:hover img, .arts .on img { opacity: 1; } .arts .on::after { content: ''; position: absolute; inset: 0; border-radius: 10px; box-shadow: inset 0 0 0 3px var(--ink); }
-  /* Узор: в клетке выбора — один ромб целиком, на карточках — правый край */
-  .arts.pats { grid-template-columns: repeat(7, 1fr); } .arts.pats button { aspect-ratio: 88 / 124; } .arts.pats img { opacity: 1; } .bg.pat { object-position: right center; } .paste li img.pat { object-position: 84% 50%; }
   @container (max-width: 860px) { .cards { grid-template-columns: 1fr; } .cols { grid-template-columns: 1fr; } .arts { grid-template-columns: repeat(8, 1fr); } }
 </style>

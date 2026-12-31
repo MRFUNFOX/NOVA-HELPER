@@ -17,16 +17,3 @@ describe('свои напоминания', () => {
     expect(nextMine(r({ date: '2026-12-30' }), msk('2026-12-31T12:00:00'))).toBe(Infinity);
   });
 });
-
-it('узоры: идут после обложек и доезжают до друга по коду', async () => {
-  const { ARTS, COVERS, decode, encode } = await import('../src/lib/mine');
-  const { PATTERNS, isPattern } = await import('../src/lib/patterns');
-  expect(COVERS.length).toBe(24);
-  expect(ARTS.slice(24)).toEqual(PATTERNS);
-  expect(new Set(ARTS).size).toBe(ARTS.length);
-  for (const art of PATTERNS) {
-    const back = decode(encode([{ id: '1', name: 'Сбор', time: '20:00', leads: [15], art, ink: 3 }]))!;
-    expect(back[0]).toMatchObject({ art, ink: 3 });
-    expect(isPattern(back[0]!.art)).toBe(true);
-  }
-});
