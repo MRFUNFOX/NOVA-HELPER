@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EVENTS, mskDay, nextStart, startsOn } from '../src/lib/events';
+import { EVENTS, mskDay, nextStart, pausedAt, startsOn } from '../src/lib/events';
 const ev = (id: string) => EVENTS.find((e) => e.id === id)!;
 const msk = (s: string) => Date.parse(`${s}+03:00`);
 describe('расписание мероприятий', () => {
@@ -7,5 +7,15 @@ describe('расписание мероприятий', () => {
   it('ближайшее начало сегодня', () => expect(nextStart(ev('ceh'), msk('2026-12-31T13:36:00'))).toBe(msk('2026-12-31T15:15:00')));
   it('в саму минуту начала — уже следующее', () => expect(nextStart(ev('sub'), msk('2026-12-31T23:35:00'))).toBe(msk('2027-01-01T23:35:00')));
   it('банк только пн, ср, сб', () => { expect(startsOn(ev('bank'), msk('2026-12-31T12:00:00'))).toEqual([]); expect(nextStart(ev('bank'), msk('2026-12-31T12:00:00'))).toBe(msk('2027-01-02T21:55:00')); });
+  it('праздничная пауза: бизнес с 3 января, «Контроль штата» с 5-го, остальные как обычно', () => {
+    const now = msk('2026-12-31T12:00:00');
+    expect(nextStart(ev('business'), now)).toBe(msk('2027-01-03T22:30:00'));
+    expect(nextStart(ev('control'), now)).toBe(msk('2027-01-05T17:00:00'));
+    expect(startsOn(ev('business'), now)).toEqual([]);
+    expect(pausedAt(ev('business'), now)).toBe(msk('2027-01-03T04:00:00'));
+    expect(pausedAt(ev('business'), msk('2027-01-03T04:00:00'))).toBe(0);
+    expect(EVENTS.filter((e) => e.pause).map((e) => e.id)).toEqual(['business', 'control']);
+    expect(nextStart(ev('sub'), now)).toBe(msk('2026-12-31T23:35:00'));
+  });
   it('после вечерних — ночная война за ресурсы', () => expect(nextStart(ev('resources'), msk('2026-12-31T23:50:00'))).toBe(msk('2027-01-01T00:00:00')));
 });

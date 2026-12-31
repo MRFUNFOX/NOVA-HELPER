@@ -24,6 +24,8 @@ struct Item {
     name: String,
     times: Vec<String>,
     days: Option<Vec<i64>>,
+    /// Временно не проводится: с какого и до какого момента, «ГГГГ-ММ-ДДTЧЧ:ММ» по МСК
+    pause: Option<(String, String)>,
 }
 
 static ITEMS: LazyLock<Vec<Item>> =
@@ -67,6 +69,23 @@ fn seconds(hhmm: &str) -> Option<i64> {
 }
 
 /// О чём пора напомнить: моменты напоминаний в промежутке (prev, now], секунды UTC
+/// «ГГГГ-ММ-ДДTЧЧ:ММ» по МСК → секунды
+fn moment(s: &str) -> Option<i64> {
+    let (date, time) = s.split_once('T')?;
+    let mut p = date.split('-').map(|x| x.parse::<i64>().ok());
+    let (y, m, d) = (p.next()??, p.next()??, p.next()??);
+    // Год считаем с марта: високосный день оказывается последним
+    let (y, m) = if m > 2 { (y, m - 3) } else { (y - 1, m + 9) };
+    let day = 365 * y + y / 4 - y / 100 + y / 400 + (153 * m + 2) / 5 + d - 1 - 719_468;
+    Some(day * DAY + seconds(time)? - MSK)
+}
+
+/// Начало попадает на паузу
+fn paused(e: &Item, start: i64) -> bool {
+    let span = e.pause.as_ref().and_then(|(a, b)| Some(moment(a)?..moment(b)?));
+    span.is_some_and(|s| s.contains(&start))
+}
+
 fn due(items: &[Item], on: &HashMap<String, Vec<i64>>, prev: i64, now: i64) -> Vec<Due> {
     let today = (now + MSK).div_euclid(DAY);
     let mut out = Vec::new();
@@ -80,6 +99,9 @@ fn due(items: &[Item], on: &HashMap<String, Vec<i64>>, prev: i64, now: i64) -> V
             }
             for t in e.times.iter().filter_map(|t| seconds(t)) {
                 let start = d * DAY + t - MSK;
+                if paused(e, start) {
+                    continue;
+                }
                 for &mins in leads {
                     let at = start - mins * 60;
                     if prev < at && at <= now {
@@ -294,6 +316,20 @@ mod tests {
         assert_eq!(due(&ITEMS, &on("carrier", &[5]), t(31) - 1, t(31)).len(), 1);
         assert_eq!(due(&ITEMS, &on("bank", &[5]), t(33) - 1, t(33)).len(), 1);
         assert_eq!(due(&ITEMS, &on("carrier", &[5]), t(33) - 1, t(33)).len(), 0);
+    }
+
+    #[test]
+    fn праздничная_пауза() {
+        // Вики, 31.12.2026: с 04:00 31 декабря до 04:00 3 января бизнес и «Контроль штата» не проводятся
+        assert!(ITEMS.iter().filter_map(|e| e.pause.as_ref()).all(|(a, b)| moment(a) < moment(b)));
+        assert_eq!(moment("2026-12-31T04:00"), Some(msk(31, 4, 0, 0)));
+        assert_eq!(moment("2027-01-03T04:00"), Some(msk(34, 4, 0, 0)));
+        let n = |id: &str, day, h, m| due(&ITEMS, &on(id, &[15]), msk(day, h, m, 0) - 1, msk(day, h, m, 0)).len();
+        assert_eq!([n("business", 31, 22, 15), n("business", 33, 22, 15), n("business", 34, 22, 15)], [0, 0, 1]);
+        // Суббота 2 января — пауза, вторник 5 января — уже нет
+        assert_eq!([n("control", 33, 16, 45), n("control", 36, 16, 45)], [0, 1]);
+        // Остальные идут как обычно
+        assert_eq!(n("sub", 31, 23, 20), 1);
     }
 
     #[test]

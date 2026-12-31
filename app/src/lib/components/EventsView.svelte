@@ -1,7 +1,7 @@
 <script lang="ts">
   // «Мероприятия»: ближайшее крупно, ниже — все мероприятия с выбором, за сколько минут напомнить.
   // Один компонент для Центра и окна в игре. Время — по часам игрока, рядом мелко МСК.
-  import { EVENTS, FREE_EVENTS, LEADS, mskAt, nextStart, startsOn, type GameEvent } from '../events';
+  import { EVENTS, FREE_EVENTS, LEADS, mskAt, nextStart, pausedAt, startsOn, type GameEvent } from '../events';
   import { eventArt as art } from '../eventArt';
   import { backend } from '../backend';
   import { events } from '../events.svelte';
@@ -35,6 +35,7 @@
   const two = (n: number) => String(n).padStart(2, '0');
   function clock(ms: number) { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600); return `${h ? `${h}:` : ''}${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`; }
   function left(ms: number) { const m = Math.ceil(ms / 60_000), h = Math.floor(m / 60); if (h >= 24) return `через ${Math.floor(h / 24)} дн`; return h ? `через ${h} ч${m % 60 ? ` ${m % 60} мин` : ''}` : `через ${m} мин`; }
+  const until = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' });
   const free = (f: (typeof FREE_EVENTS)[number]) => (f.from ? `${hm.format(mskAt(f.from, now))}–${hm.format(mskAt(f.to!, now))}, ${f.about}` : f.about);
 </script>
 
@@ -91,7 +92,7 @@
         <div class="time"><b>{day(at)}{hm.format(at)}</b><small>{sameTz ? '' : `${hmMsk.format(at)} МСК`}</small></div>
         <div class="name">
           <b>{e.name}</b>
-          <small>{e.note && at - now < 3 * 3600e3 ? e.note : e.about}</small>
+          <small>{#if pausedAt(e, now)}На паузе до {until.format(pausedAt(e, now))}, {hm.format(pausedAt(e, now))}{:else}{e.note && at - now < 3 * 3600e3 ? e.note : e.about}{/if}</small>
         </div>
         <div class="next">
           <b class:soon={at - now < 30 * 60e3}>{left(at - now)}</b>

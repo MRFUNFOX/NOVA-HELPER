@@ -1,5 +1,5 @@
 // Мероприятия NOVA: расписание по Москве и подсчёт «когда ближайшее».
-// Времена — из «Изменений проекта» вики: 22.12.2026 и 25.12.2026. МСК = UTC+3 круглый год, день недели считаем по МСК.
+// Времена — из «Изменений проекта» вики: 22.12.2026 и 25.12.2026, праздничная пауза — 31.12.2026. МСК = UTC+3 круглый год, день недели считаем по МСК.
 
 import data from './events.json';
 
@@ -12,6 +12,8 @@ export interface GameEvent {
   times: string[];
   /** Дни недели, пн = 1 … вс = 7. Нет — каждый день */
   days?: number[];
+  /** Временно не проводится: с какого и до какого момента, «ГГГГ-ММ-ДДTЧЧ:ММ» по МСК. Начала внутри не показываем и не напоминаем */
+  pause?: string[];
   /** Важная приписка (регистрация и т. п.) */
   note?: string;
 }
@@ -43,12 +45,20 @@ export const onDay = (e: GameEvent, at: number) => !e.days || e.days.includes(ms
 export function startsOn(e: GameEvent, at: number): number[] {
   if (!onDay(e, at)) return [];
   const zero = mskMidnight(at);
-  return e.times.map((t) => zero + mins(t) * MIN);
+  return e.times.map((t) => zero + mins(t) * MIN).filter((t) => !pausedAt(e, t));
+}
+
+/** До какого момента мероприятие на паузе; не на паузе — 0 */
+export function pausedAt(e: GameEvent, at: number): number {
+  if (!e.pause) return 0;
+  const [from, to] = e.pause.map((t) => Date.parse(`${t}:00+03:00`)) as [number, number];
+  return at >= from && at < to ? to : 0;
 }
 
 /** Ближайшее начало строго после `now` */
 export function nextStart(e: GameEvent, now: number): number {
-  for (let d = 0; d < 8; d++) {
+  // Две недели: пауза может закрыть ближайший день недели
+  for (let d = 0; d < 15; d++) {
     const hit = startsOn(e, now + d * DAY).find((t) => t > now);
     if (hit) return hit;
   }
