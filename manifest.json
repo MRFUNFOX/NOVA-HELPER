@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "dbVersion": "2026.12.31-1714",
- "generatedAt": "2026-12-31T17:14:10.347Z",
+ "dbVersion": "2026.12.31-2338",
+ "generatedAt": "2026-12-31T23:38:39.978Z",
  "minAppVersion": "0.1.0",
  "parserVersion": 2,
  "servers": [
@@ -21,9 +21,9 @@
    "scope": "project",
    "category": "Общие правила мероприятий",
    "sourceUrl": "https://forum.nova-rp.com/threads/406248/",
-   "sha256": "0ffcd280bb3f198ca2bb5d8c12f0b2439249f2a8ec0c463da1c69958a0106f38",
+   "sha256": "42e44e0ca86ea2b1e6f51a7573a2cd9b079963a389aba9dd971e70383fff3285",
    "size": 21036,
-   "path": "docs/project_406248.6fdd918d8de1.json",
+   "path": "docs/project_406248.fd22562bbd95.json",
    "stats": {
     "nodes": 23,
     "punishments": 19,
@@ -96,9 +96,9 @@
    "scope": "project",
    "category": "Общие правила мероприятий",
    "sourceUrl": "https://forum.nova-rp.com/threads/406763/",
-   "sha256": "754bbb1c87f29f1c9319a73ee229c6bcc58122240359b11058b4e18bdf4d7c35",
+   "sha256": "0d640d8fe6f0f0f75b5f2b05f34e7642dac270c278bf51738100e0e6fa9ba5b7",
    "size": 15279,
-   "path": "docs/project_406763.f78105f30829.json",
+   "path": "docs/project_406763.de5fa3c5cc37.json",
    "stats": {
     "nodes": 24,
     "punishments": 16,
@@ -126,9 +126,9 @@
    "scope": "project",
    "category": "Общие правила мероприятий",
    "sourceUrl": "https://forum.nova-rp.com/threads/406764/",
-   "sha256": "efd2bc0121dd69b17a27a59e1ca514c74a5f46f3ae02b67c0aec180c26d31233",
+   "sha256": "d1c741d9a1d965a71cffa5095d048ba0883daea1607a822429d93dd8437025eb",
    "size": 16518,
-   "path": "docs/project_406764.d369cfafae04.json",
+   "path": "docs/project_406764.79e0b03c3c57.json",
    "stats": {
     "nodes": 23,
     "punishments": 12,
@@ -171,9 +171,9 @@
    "scope": "project",
    "category": "Общие правила мероприятий",
    "sourceUrl": "https://forum.nova-rp.com/threads/404517/",
-   "sha256": "1f9ddca1fd2bdcb90fd14e344a3fc3c88bf1be4e4ef839337292a745b9202766",
+   "sha256": "52c47d9951ffef64dcfa470eea18b54b2e059e2f4bd8374d87477ccf5c2c5863",
    "size": 10043,
-   "path": "docs/project_404517.5967e8a16be9.json",
+   "path": "docs/project_404517.66a27987c52d.json",
    "stats": {
     "nodes": 13,
     "punishments": 10,
@@ -216,9 +216,9 @@
    "scope": "project",
    "category": "Общие правила мероприятий",
    "sourceUrl": "https://forum.nova-rp.com/threads/406084/",
-   "sha256": "ea85b443b4f814624ae83ce634345925bc9673b84b509b08122c48d88d2d9256",
+   "sha256": "c0483ae7f7330adc5ffe5ddc24c600a99466fee47a79ef443c4c817c522f2d5f",
    "size": 8682,
-   "path": "docs/project_406084.bf61e528c229.json",
+   "path": "docs/project_406084.866727735bfc.json",
    "stats": {
     "nodes": 19,
     "punishments": 11,
@@ -336,9 +336,9 @@
    "scope": "project",
    "category": "Общие правила",
    "sourceUrl": "https://forum.nova-rp.com/threads/406242/",
-   "sha256": "2ede60e63bc1990d3e95f5b6158d66663127639e9be6637e718c89e3d1e464c0",
+   "sha256": "41d38e00e17adae616daa951cb9c0073d5e6736b8c52b5fd76668e094c03f3f3",
    "size": 101785,
-   "path": "docs/project_406242.bba3d1edd3dc.json",
+   "path": "docs/project_406242.7ca4508ab21a.json",
    "stats": {
     "nodes": 108,
     "punishments": 97,
@@ -366,9 +366,9 @@
    "scope": "project",
    "category": "Общие правила",
    "sourceUrl": "https://forum.nova-rp.com/threads/402987/",
-   "sha256": "30c860699a07b59dd2d55647e2ff2d764c1c708e914882c5d57e0a1987002815",
+   "sha256": "d582f57c0b912a94403074d651ce0048c449ac1196f191d06a8184057ba6d590",
    "size": 20939,
-   "path": "docs/project_402987.af8257cb27d3.json",
+   "path": "docs/project_402987.ce39580f0b22.json",
    "stats": {
     "nodes": 28,
     "punishments": 15,
@@ -396,9 +396,9 @@
    "scope": "project",
    "category": "Общие правила",
    "sourceUrl": "https://forum.nova-rp.com/threads/404708/",
-   "sha256": "d1180fe3dd40440460c1c75c6e4ec8af9f3753b71be44f2e62bab7b892389917",
+   "sha256": "fa51fad3aa09182ecb7658085ad492c2d3c3c4f68ad983dc0f15249a5cf4e412",
    "size": 33210,
-   "path": "docs/project_404708.02cdb3924d7c.json",
+   "path": "docs/project_404708.66ab8b8a428e.json",
    "stats": {
     "nodes": 56,
     "punishments": 42,
@@ -486,9 +486,9 @@
    "scope": "project",
    "category": "Правила для криминальных организаций",
    "sourceUrl": "https://forum.nova-rp.com/threads/406244/",
-   "sha256": "fe84ab71566722ac6928bb085212857ac0c66bb200c045109d8b98a3b851efcd",
+   "sha256": "ede4cccfe6361268567ad93a7f5fedb4c5e1494420dfac5b61d832e277971a61",
    "size": 47945,
-   "path": "docs/project_406244.38ce6652914d.json",
+   "path": "docs/project_406244.947015771c88.json",
    "stats": {
     "nodes": 79,
     "punishments": 45,
@@ -501,9 +501,9 @@
    "scope": "project",
    "category": "Правила для криминальных организаций",
    "sourceUrl": "https://forum.nova-rp.com/threads/402994/",
-   "sha256": "3dd5dafd854075a36613f5e6d9fddbd86f37d2e9aab0faebf220ef0d507f181c",
+   "sha256": "184df41aa048b6b1469ccf851a67935d1c61f424966a6214b5d9f4a56d8b0a6c",
    "size": 12478,
-   "path": "docs/project_402994.ccc57829318a.json",
+   "path": "docs/project_402994.64600848cf00.json",
    "stats": {
     "nodes": 20,
     "punishments": 6,
@@ -531,9 +531,9 @@
    "scope": "project",
    "category": "Правила для криминальных организаций",
    "sourceUrl": "https://forum.nova-rp.com/threads/402990/",
-   "sha256": "50652ef19991e3812876a9d7d89f47d8dd5c8e7c2fc1769be452187fd0029b94",
+   "sha256": "fb887d012ef108350d695e0a80a6eaac61ef2af4ce06cf088e2a46d602b1367a",
    "size": 10457,
-   "path": "docs/project_402990.4836873e1089.json",
+   "path": "docs/project_402990.d835a5ad87f3.json",
    "stats": {
     "nodes": 1,
     "punishments": 0,
@@ -561,9 +561,9 @@
    "scope": "project",
    "category": "Правила неофициальных организаций",
    "sourceUrl": "https://forum.nova-rp.com/threads/402999/",
-   "sha256": "bb334e0351f1c8988cc6f47549fe46e39da61103bfea05bb5cb5338797f182f4",
+   "sha256": "83b4b34db90f83ff99e511e6b9e1285168b524ec763932889640bcd25c3bd31d",
    "size": 29643,
-   "path": "docs/project_402999.27d113324b54.json",
+   "path": "docs/project_402999.396ca71719dd.json",
    "stats": {
     "nodes": 49,
     "punishments": 11,
@@ -752,9 +752,9 @@
    "serverId": "horizon",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/414980/",
-   "sha256": "0c24320c9228877e91954785cdeca5ba8060e5d2dd64c6eebfdb10dd5fc95a81",
+   "sha256": "c395fd6644da000bde9b36abaaf1a5ed2bd67534f05bc21204d7e17de55e3b33",
    "size": 82984,
-   "path": "docs/server_horizon_414980.8e6a45a0f73c.json",
+   "path": "docs/server_horizon_414980.55cc6b9ab0ff.json",
    "stats": {
     "nodes": 105,
     "punishments": 0,
@@ -992,9 +992,9 @@
    "serverId": "horizon",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/411151/",
-   "sha256": "1411e9f5b589b6646b418a32d4a24c02f0535ce657f34eb42424348a4181acb0",
+   "sha256": "b07f283539cb49986aa6c86a27960886678f46b452c36ea1a83aa34b6fb49c9d",
    "size": 12850,
-   "path": "docs/server_horizon_411151.73974e76e9d3.json",
+   "path": "docs/server_horizon_411151.ac65c84baa4a.json",
    "stats": {
     "nodes": 26,
     "punishments": 0,
@@ -1146,5 +1146,5 @@
    }
   }
  ],
- "changelog": "changelog/2026.12.31-1714.json"
+ "changelog": "changelog/2026.12.31-2338.json"
 }
