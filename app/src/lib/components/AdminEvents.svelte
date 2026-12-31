@@ -84,7 +84,7 @@
             <label class="why"><span>Пояснение для игроков <small>необязательно, {why.length} из {MAX}</small></span>
               <input bind:value={why} maxlength={MAX} placeholder="Например: на праздники не проводится" /></label>
             <div class="go">
-              {#if wrong}<p class="bad">{wrong}</p>{/if}
+              {#if wrong}<p class="bad">{wrong}</p>{:else}<p class="sum">{mode === 'open' ? 'Выключится сразу, пока не включите' : mode === 'till' ? `Выключится сразу, до ${stamp(ms(to))}` : `С ${date.format(ms(from)).replace(' в ', ', ')} до ${stamp(ms(to))}`}</p>{/if}
               {#if s.by === 'plan'}<button class="btn" disabled={adm.busy} onclick={() => { edit = null; adm.turnOn(e.id, false); }}>Не выключать</button>{/if}
               <button class="btn" onclick={() => (edit = null)}>Отмена</button>
               <button class="btn primary" disabled={adm.busy || !!wrong} onclick={() => apply(e.id)}>{mode === 'span' && ms(from) > now ? 'Запланировать' : 'Выключить у всех'}</button>
@@ -131,7 +131,8 @@
   .why { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
   .why small { display: inline; margin-left: 6px; font-weight: 400; }
   .why input { width: 100%; font-weight: 400; }
-  .go { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+  .go { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+  .sum { margin-right: auto; font-size: 13px; color: var(--text-dim); }
   .bad { margin-right: auto; color: var(--danger); font-size: 13px; }
   .term { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: var(--surface-3); }
   .term button { height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--text-dim); font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
@@ -144,5 +145,5 @@
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   button:disabled { opacity: 0.6; cursor: default; }
   .foot { margin: 14px 4px 0; font-size: 12.5px; line-height: 1.5; color: var(--text-muted); }
-  @container (max-width: 560px) { li { gap: 10px 12px; } img { width: 60px; } .nm { flex-basis: 45%; } .term { width: 100%; } .term button { flex: 1; padding: 0 6px; } .form { padding-left: 2px; } }
+  @container (max-width: 560px) { li { gap: 10px 12px; } img { width: 60px; } .nm { flex: 1 1 110px; } li > .btn { padding: 0 10px; } .term { width: 100%; } .term button { flex: 1; padding: 0 6px; } .form { padding-left: 2px; } .sum, .bad { width: 100%; } }
 </style>
