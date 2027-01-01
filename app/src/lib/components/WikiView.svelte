@@ -14,7 +14,6 @@
   import housesArt from '../../assets/houses.webp';
   import zonesArt from '../../assets/zones.webp';
   import { isNew } from '../newmark.svelte';
-  import HousesView from './HousesView.svelte';
   import MapView from './MapView.svelte';
 
   let { id = $bindable('') }: { id?: string } = $props();
@@ -222,7 +221,7 @@
       </label>
   </header>
 
-  {#if ref?.[0] === 'houses' && !searching}<HousesView />{:else if ref?.[0] === 'zones' && !searching}<MapView {go} />{:else}
+  {#if ref?.[0] === 'houses' && !searching}<MapView {go} start="list" />{:else if ref?.[0] === 'zones' && !searching}<MapView {go} />{:else}
   <div class="scroll" bind:this={scroller}>
     {#if !wiki.db}
       <div class="state">

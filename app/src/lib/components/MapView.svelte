@@ -5,17 +5,20 @@
   // Границы сняты с официальных карт форума: «Карта зеленых зон» (правила зелёных зон) и «Карта игровых зон»
   // (правила похищений и ограблений), совмещены с чёрной картой по береговой линии.
   import { untrack } from 'svelte';
-  import { LAND, OVERVIEW, WORLD, tileUrl, tilesFor } from '../housemap';
+  import { LAND, OVERVIEW, WORLD, spots as blocks, tileUrl, tilesFor, world, type Group as Block } from '../housemap';
+  import Catalog from './Catalog.svelte';
+  import EstateFilters from './EstateFilters.svelte';
   import island from '../../assets/island.webp';
   import data from '../zones.json';
   import spots from '../places.json';
   import { BLIP_FULL, BLIP_ICON, blip, blipColor, blipIn } from '../blips';
-  import { houses, money } from '../houses.svelte';
+  import { houses, money, pick as filter, statusName, statusOf, type Filter, type House } from '../houses.svelte';
   import { BIZ, GREEN, GUIDES, bizNotes, bizRows } from '../places';
   import { wiki } from '../wiki.svelte';
   import { markSeen } from '../newmark.svelte';
   /** Открыть статью вики */
-  let { go }: { go: (id: string) => void } = $props();
+  let { go, start = 'map' }: { go: (id: string) => void; start?: 'map' | 'list' } = $props();
+  let view = $state<'map' | 'list'>(untrack(() => start));
   markSeen('zones');
   // Владельцы бизнесов приходят в одном файле с домами и зависят от сервера (выбор общий с «Недвижимостью»)
   $effect(() => { void houses.start(); const t = setInterval(() => houses.start(), 60e3); return () => clearInterval(t); });
@@ -56,14 +59,15 @@
   interface Place { x: number; y: number; type: string; name?: string; id?: number; price?: number; fam?: boolean; g: (typeof GROUPS)[number] }
   const places: Place[] = GROUPS.flatMap((g) => (spots[g.id] as unknown as [number, number, string, string?, number?, number?, number?][]).map(([x, y, type, name, id, price, fam]) => ({ x, y, type, name, id, price, fam: !!fam, g })));
   const SAVE = 'nova.mapLayers';
-  type Layer = Kind | Group;
-  const DEF: Record<Layer, boolean> = { green: true, red: true, ghetto: true, sub: true, gov: true, gang: true, money: false, fuel: false, shop: false, auto: false, rent: false, work: false, fun: false };
+  type Layer = Kind | Group | 'estate';
+  const DEF: Record<Layer, boolean> = { green: true, red: true, ghetto: true, sub: true, gov: true, gang: true, money: false, fuel: false, shop: false, auto: false, rent: false, work: false, fun: false, estate: false };
   /** Выбор слоёв запоминается */
   let on = $state<Record<Layer, boolean>>((() => { try { return { ...DEF, ...JSON.parse(localStorage.getItem(SAVE) ?? '{}') }; } catch { return { ...DEF }; } })());
   $effect(() => { const v = JSON.stringify(on); try { localStorage.setItem(SAVE, v); } catch { /* не запомнится — не страшно */ } });
 
   // ── Поиск: ищет и в выключенных слоях ──
-  let q = $state('');
+  let f = $state<Filter>({ q: '', kind: 'all', status: 'all', cls: 0, garden: false, sort: 'id' });
+  const q = $derived(f.q);
   const norm = (t: string) => t.toLowerCase().replaceAll('ё', 'е');
   /** Как говорят игроки → как подписано */
   const SLANG: Record<string, string> = { заправка: 'азс', заправки: 'азс', аммунация: 'оружейный', амуниция: 'оружейный', больничка: 'больница', емс: 'больница', ems: 'больница', мэрия: 'правительство', тюрьма: 'исправительная', полиция: 'lspd', шериф: 'sahp', барбер: 'барбершоп', парикмахерская: 'барбершоп', сервис: 'сто', зарядка: 'электрозаправк', электрозаправки: 'электрозаправк', балласы: 'ballas', баллас: 'ballas', вагос: 'vagos', фамилис: 'families', фэмилис: 'families', грув: 'families', марабунта: 'marabunta', бладс: 'bloods', блад: 'bloods' };
@@ -76,9 +80,34 @@
     return new Set(places.filter((p) => (t.length < 4 ? norm(p.type).split(/[^a-zа-я0-9]+/).some((v) => v.startsWith(t)) : norm(p.type).includes(s)) || (t.length > 3 && norm(p.name ?? '').includes(t)) || (t.length > 2 && !!p.id && norm(houses.biz.get(p.id)?.owner ?? '').includes(t)) || norm(p.g.name).startsWith(t)));
   });
   const visible = $derived(found ? places.filter((p) => found.has(p)) : places.filter((p) => on[p.g.id]));
+  // ── Дома и квартиры ──
+  const HC = { free: '#ffffff', taken: '#ff2b3d', family: '#a24dff', auction: '#ffc300', sale: '#0fe36b' } as const;
+  const LEVEL = { taken: 0, family: 1, free: 2, sale: 3, auction: 4 } as const;
+  /** Искали — дома видны и при выключенном слое */
+  const homes = $derived(f.q.trim().length > 1 || on.estate ? filter(houses.list, { ...f }) : []);
+  const gr = $derived(blocks(homes.map((x) => ({ h: x, ...world(x) }))).sort((a, b) => a.pins.length - b.pins.length || LEVEL[statusOf(a.pins[0]!.h)] - LEVEL[statusOf(b.pins[0]!.h)]));
+  let home1 = $state.raw<House | null>(null);
+  let block = $state.raw<Block | null>(null);
+  let hitB = $state.raw<Block | null>(null);
+  const owner = (h: House) => (h.free ? 'Государство' : h.family ? `Семья ${h.family}` : h.owner || 'Не указан');
+  /** Сколько всего домов и бизнесов у игрока на этом сервере */
+  const wealth = (n: string) => { let k = 0; for (const h of houses.list) if (!h.free && h.owner === n) k++; for (const b of houses.biz.values()) if (!b.free && b.owner === n) k++; return k; };
+  function homeRows(h: House): { k: string; v: string }[] {
+    const o: { k: string; v: string }[] = [];
+    if (h.auction) o.push({ k: 'Ставка', v: h.bid ? money(h.bid) : 'Нет' }); else if (h.sale) o.push({ k: 'Просят', v: money(h.sale) });
+    if (h.family && !h.free) o.push({ k: 'Записан на', v: h.owner || 'Не указан' });
+    o.push(h.floor ? { k: 'Этаж', v: String(h.floor) } : { k: 'Участок', v: h.garden ? 'Есть' : 'Нет' });
+    if (!h.free && h.days !== undefined) o.push({ k: h.floor ? 'Оплачена на' : 'Оплачен на', v: `${h.days.toLocaleString('ru-RU')} д.` });
+    return o;
+  }
+  const HOME_ART = ['nedvizimost/doma-vxod-i-zamok', 'nedvizimost/doma-prodaza', 'nedvizimost/doma-arenda'];
+  function chooseHome(h: House) { choose(null); home1 = h; }
+  /** Из каталога — на карту, сразу к нужному месту */
+  function toHome(h: House) { view = 'map'; setTimeout(() => { const p = world(h); chooseHome(h); fly(p.x - (w > CARD * 2 ? CARD / 2 : CARD / 3) / 0.32, p.y, 0.32); }, 60); }
+  function toBiz(id: number) { const p = places.find((x) => x.id === id)!; view = 'map'; setTimeout(() => { choose(p); fly(p.x - (w > CARD * 2 ? CARD / 2 : CARD / 3) / 0.32, p.y, 0.32); }, 60); }
   /** Показать все найденные разом */
-  $effect(() => { const f = found; if (f?.size) untrack(() => near([...f])); });
-  function near(p: Place[]) {
+  $effect(() => { const a = found, b = f.q.trim().length > 1 ? homes : []; if (view === 'map' && ((a?.size ?? 0) || (b.length && b.length < 400))) untrack(() => near([...(a ?? []), ...(b.length < 400 ? b.map(world) : [])])); });
+  function near(p: { x: number; y: number }[]) {
     const xs = p.map((v) => v.x), ys = p.map((v) => v.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     fly((x0 + x1) / 2, (y0 + y1) / 2, Math.min(0.2, (w * 0.8) / Math.max(20, x1 - x0), (h * 0.8) / Math.max(20, y1 - y0)));
   }
@@ -90,18 +119,21 @@
     const step = (t: number) => { const k = Math.min(1, (t - t0) / 260), e = 1 - (1 - k) ** 3; scale = k < 1 ? Math.exp(a.l + (l - a.l) * e) : s1; cx = a.cx + (x - a.cx) * e; cy = a.cy + (y - a.cy) * e; if (k < 1) anim = requestAnimationFrame(step); };
     anim = requestAnimationFrame(step);
   }
+  const total = $derived((found?.size ?? 0) + (f.q.trim().length > 1 ? homes.length : 0));
   const count = $derived(Object.values(on).filter(Boolean).length);
   let open = $state(false);
   let menu: HTMLElement | undefined = $state();
   /** Меню закрывается щелчком мимо и клавишей Esc */
   function away(e: PointerEvent) { if (open && !menu?.contains(e.target as Node)) open = false; }
-  function esc(e: KeyboardEvent) { if ((open || pick) && e.key === 'Escape') { if (open) open = false; else pick = null; e.stopPropagation(); e.preventDefault(); } }
+  function esc(e: KeyboardEvent) { if ((open || pick || home1 || block) && e.key === 'Escape') { if (open) open = false; else if (home1) home1 = null; else if (block) block = null; else pick = null; e.stopPropagation(); e.preventDefault(); } }
   let el: HTMLElement | undefined = $state();
   let base: HTMLCanvasElement | undefined = $state();
   let top: HTMLCanvasElement | undefined = $state();
   let w = $state(0), h = $state(0);
   let cx = $state(LAND.x + LAND.w / 2), cy = $state(LAND.y + LAND.h / 2), scale = $state(0);
   const fit = $derived(w && h ? Math.min(w / LAND.w, h / LAND.h) * 0.98 : 0);
+  const radius = $derived(scale ? Math.max(1.9, Math.min(6.5, 5.2 + Math.log2(scale / 0.3) * 1.15)) : 2);
+  const bigR = (n: number) => (radius < 2.1 ? radius + 1.8 : n < 100 ? 12 : 14.5);
   /** Полуразмер значка: когда мест на экране много, издалека они мельче */
   const size = $derived(Math.min(15, (visible.length <= 45 ? 10.5 : 7) + Math.max(0, Math.log2(scale / (fit || 1))) * 2));
   let hot = $state.raw<Zone | null>(null);
@@ -133,12 +165,12 @@
   const nb = (t: string) => t.replace(/(\d) (?=[$%\d])/g, '$1\u00a0');
   const CARD = 350;
   function choose(p: Place | null) {
-    pick = p; noPic = false; tip = null; tab = 'place';
+    pick = p; home1 = null; block = null; noPic = false; tip = null; tab = 'place';
     // Место не должно оказаться под карточкой
     if (p && (p.x - cx) * scale + w / 2 < CARD + 30) fly(p.x - (w > CARD * 2 ? CARD / 2 : CARD / 3) / scale, p.y, scale);
   }
   const when = (iso: string) => { const d = new Date(iso); return Number.isNaN(+d) ? '' : d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }); };
-  let tip = $state<{ x: number; y: number; kind: Kind | null; spot?: boolean; place?: Place } | null>(null);
+  let tip = $state<{ x: number; y: number; kind: Kind | null; spot?: boolean; place?: Place; block?: Block } | null>(null);
 
   const cache = new Map<string, HTMLImageElement>();
   let raf = 0, movedAt = 0, rest: ReturnType<typeof setTimeout> | undefined;
@@ -150,7 +182,7 @@
   }
   function ask() { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); }
   $effect(() => { void w; void h; void cx; void cy; void scale; movedAt = performance.now(); clearTimeout(rest); rest = setTimeout(ask, 170); ask(); });
-  $effect(() => { void hot; void hit; void pick; void visible; void JSON.stringify(on); ask(); });
+  $effect(() => { void hot; void hit; void pick; void visible; void gr; void home1; void block; void hitB; void JSON.stringify(on); ask(); });
   $effect(() => () => { cancelAnimationFrame(raf); cancelAnimationFrame(anim); clearTimeout(rest); });
   function draw() {
     if (!base || !top || !w || !scale) return;
@@ -175,7 +207,9 @@
       const c = of(z.kind).color, lit = hot === z;
       let path = z.path; if (z.spot) { path = new Path2D(); path.arc(z.spot.x, z.spot.y, spotR(), 0, 7); }
       // Зелёная зона внутри людного места остаётся чисто зелёной
-      if (z.kind === 'green') { t.globalCompositeOperation = 'destination-out'; t.fillStyle = '#000'; t.fill(path); t.globalCompositeOperation = 'source-over'; }
+      if (z.kind === 'green' && !on.estate) { t.globalCompositeOperation = 'destination-out'; t.fillStyle = '#000'; t.fill(path); t.globalCompositeOperation = 'source-over'; }
+      // Дома красятся по статусу теми же цветами, что и зоны, — зоны остаются тонким контуром
+      if (on.estate) { t.globalAlpha = lit ? 0.9 : 0.5; t.strokeStyle = c; t.lineWidth = (lit ? 2 : 1.1) / scale; t.stroke(path); if (lit) { t.globalAlpha = 0.12; t.fillStyle = c; t.fill(path); } continue; }
       t.globalAlpha = (z.kind === 'green' ? 0.42 : 0.26 * soft) + (lit ? 0.12 * soft : 0); t.fillStyle = c; t.fill(path);
       t.globalAlpha = lit ? 1 : 0.85; t.strokeStyle = c; t.lineWidth = (lit ? 2.4 : 1.4) / scale; t.stroke(path);
     }
@@ -191,6 +225,18 @@
       t.beginPath(); t.arc(x, y, 4.6, 0, 7); t.fillStyle = 'rgba(12,12,13,0.78)'; t.fill();
       t.beginPath(); t.arc(x, y, 3.5, 0, 7); t.fillStyle = blipColor(p.type); t.fill();
     };
+    const dot = (x: number, y: number, c: string, R: number) => { t.beginPath(); t.arc(x, y, R + (R < 3 ? 0.6 : 1), 0, 7); t.fillStyle = 'rgba(12,12,13,0.6)'; t.fill(); t.beginPath(); t.arc(x, y, R, 0, 7); t.fillStyle = c; t.fill(); };
+    for (const b of gr) {
+      const x = sx(b.x), y = sy(b.y), n = b.pins.length, lit = b === hitB;
+      if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
+      if (n === 1) { const k = statusOf(b.pins[0]!.h); dot(x, y, HC[k], (LEVEL[k] > 2 ? radius + 1 : radius) + (lit ? 2 : 0)); continue; }
+      const R = bigR(n); t.beginPath(); t.arc(x, y, R, 0, 7); t.fillStyle = lit ? '#2a2a2d' : '#121213'; t.fill();
+      let a = -Math.PI / 2;
+      for (const k of ['auction', 'sale', 'free', 'family', 'taken'] as const) { const m = b.pins.filter((v) => statusOf(v.h) === k).length / n; if (!m) continue; t.beginPath(); t.arc(x, y, R > 8 ? R : R * 0.65, a, a + m * Math.PI * 2); t.strokeStyle = HC[k]; t.lineWidth = R > 8 ? 3 : R * 0.7; t.stroke(); a += m * Math.PI * 2; }
+      if (R > 8) { t.fillStyle = '#fff'; t.textAlign = 'center'; t.textBaseline = 'middle'; t.font = `700 ${n < 100 ? 11.5 : 11}px Geologica, sans-serif`; t.fillText(String(n), x, y + 0.5); }
+    }
+    const mark = home1 ? world(home1) : block;
+    if (mark) { const x = sx(mark.x), y = sy(mark.y), R = Math.max(14, radius + 9); t.beginPath(); t.arc(x, y, R, 0, 7); t.fillStyle = 'rgba(255,195,0,0.28)'; t.fill(); t.strokeStyle = '#ffc300'; t.lineWidth = 2; t.stroke(); if (home1) dot(x, y, HC[statusOf(home1)], Math.max(5, radius + 1)); }
     if (pick) {
       const x = sx(pick.x), y = sy(pick.y), R = size * 1.3 + 7;
       t.beginPath(); t.arc(x, y, R, 0, 7); t.fillStyle = 'rgba(255,195,0,0.28)'; t.fill(); t.strokeStyle = '#ffc300'; t.lineWidth = 2; t.stroke();
@@ -220,7 +266,10 @@
   function up(e: PointerEvent) {
     const still = drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5;
     drag = null;
-    if (still) { move(e); choose(hit); }
+    if (!still) return;
+    move(e);
+    if (hitB && !hit) { if (hitB.pins.length === 1) chooseHome(hitB.pins[0]!.h); else { const b = hitB; choose(null); block = b; } } else choose(hit);
+    tip = null;
   }
   function move(e: PointerEvent) {
     if (drag) { cx = drag.cx - (e.clientX - drag.x) / scale; cy = drag.cy - (e.clientY - drag.y) / scale; tip = null; keep(); return; }
@@ -229,6 +278,9 @@
     // Место под курсором важнее зоны; в подсказке видно и то и другое
     let d = Math.max(9, size + 4) / scale; hit = null;
     for (const p of visible) { const c = Math.hypot(p.x - x, p.y - y); if (c < d) { d = c; hit = p; } }
+    hitB = null;
+    if (!hit) { let bd = 1e9; for (const g of gr) { const c = Math.hypot(g.x - x, g.y - y) * scale, R = Math.max(7, (g.pins.length === 1 ? radius : bigR(g.pins.length)) + 4); if (c < R && c < bd) { hitB = g; bd = c; } } }
+    if (hitB) { tip = { x: Math.max(150, Math.min(w - 150, (hitB.x - cx) * scale + w / 2)), y: (hitB.y - cy) * scale + h / 2, kind: null, block: hitB }; hot = null; return; }
     // Зона — та, где стоит само место, а не курсор рядом с ним
     if (hit) hot = zoneAt(hit.x, hit.y);
     tip = hot || hit ? { x: Math.max(150, Math.min(w - 150, hit ? (hit.x - cx) * scale + w / 2 : px)), y: hit ? (hit.y - cy) * scale + h / 2 : py, kind: hot?.kind ?? null, spot: !!hot?.spot, place: hit ?? undefined } : null;
@@ -245,14 +297,15 @@
 <svelte:window onpointerdown={away} onkeydowncapture={esc} />
 
 {#snippet row(id: Layer, name: string, color: string, n?: number, sign?: string)}
-  <label style:--c={color}><input type="checkbox" bind:checked={on[id]} /><span class="bx"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#101011" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.3 5 8.7 9.5 3.6" /></svg></span>{#if sign}<canvas class="sg" use:blipIn={sign}></canvas>{/if}<span class="nm">{name}</span>{#if n}<em>{n}</em>{/if}</label>
+  <label style:--c={color}><input type="checkbox" bind:checked={on[id]} /><span class="bx"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#101011" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.3 5 8.7 9.5 3.6" /></svg></span>{#if id === 'estate'}<svg class="hs" width="19" height="19" viewBox="0 0 20 20" fill="#fff" aria-hidden="true"><path d="M10 2.600 2.200 9.300h2.100V17h4.300v-4.600h2.800V17h4.300V9.300h2.100z" /></svg>{:else if sign}<canvas class="sg" use:blipIn={sign}></canvas>{/if}<span class="nm">{name}</span>{#if n}<em>{n}</em>{/if}</label>
 {/snippet}
 
 <div class="zs">
   <div class="head">
     <h1>Карта штата</h1>
+    <span class="vw" role="group" aria-label="Вид"><button class:on={view === 'map'} aria-pressed={view === 'map'} onclick={() => (view = 'map')}>Карта</button><button class:on={view === 'list'} aria-pressed={view === 'list'} onclick={() => { open = false; view = 'list'; }}>Каталог</button></span>
     <!-- Фильтр — выпадающее меню с галочками (владелец, 01.01.2027: вместо панели сбоку) -->
-    <div class="flt" bind:this={menu}>
+    {#if view === 'map'}<div class="flt" bind:this={menu}>
       <button class="fb" aria-expanded={open} aria-haspopup="true" onclick={() => (open = !open)}>
         <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 2.500 7 10 11l7.500-4ZM2.500 10.500 10 14.500l7.500-4M2.500 14 10 18l7.500-4" /></svg>
         Слои<em>{count}</em>
@@ -266,19 +319,25 @@
           </div>
           <div class="col">
             <p>Места<button onclick={() => { const v = !GROUPS.every((g) => on[g.id]); for (const g of GROUPS) on[g.id] = v; }}>{GROUPS.every((g) => on[g.id]) ? 'Скрыть все' : 'Показать все'}</button></p>
+            {@render row('estate', 'Дома и квартиры', 'var(--accent)', houses.list.length)}
             {#each GROUPS as g (g.id)}{@render row(g.id, g.name, 'var(--accent)', spots[g.id].length, g.sign)}{/each}
           </div>
         </div>
       {/if}
-    </div>
+    </div>{/if}
     <select class="srv" aria-label="Сервер" title="Владельцы бизнесов — на этом сервере" value={houses.server} onchange={(e) => houses.setServer(Number(e.currentTarget.value))}>{#each houses.servers as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select>
-    <label class="find"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13.200 13.200 3.800 3.800" /></svg><input type="search" placeholder="Найти: место или владелец" aria-label="Найти место на карте" bind:value={q} />{#if found?.size}<em>{found.size}</em>{/if}</label>
+    <label class="find"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13.200 13.200 3.800 3.800" /></svg><input type="search" placeholder="Место, № дома, ник" aria-label="Найти место на карте" bind:value={f.q} />{#if total && view === 'map'}<em>{total}</em>{/if}</label>
   </div>
+  {#if view === 'list'}<Catalog bind:f onhome={toHome} onbiz={toBiz} />{:else}
+  {#if on.estate}<EstateFilters bind:f />{/if}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div class="hm" bind:this={el} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label="Карта штата" tabindex="0" onkeydown={key}>
     <canvas class="base" bind:this={base}></canvas>
-    <canvas class="top" bind:this={top} onpointerdown={(e) => { if (!e.button) { cancelAnimationFrame(anim); drag = { x: e.clientX, y: e.clientY, cx, cy }; top!.setPointerCapture(e.pointerId); } }} onpointermove={move} onpointerup={up} onpointercancel={() => (drag = null)} onpointerleave={() => { hot = null; hit = null; tip = null; }}></canvas>
-    {#if tip?.place}
+    <canvas class="top" bind:this={top} onpointerdown={(e) => { if (!e.button) { cancelAnimationFrame(anim); drag = { x: e.clientX, y: e.clientY, cx, cy }; top!.setPointerCapture(e.pointerId); } }} onpointermove={move} onpointerup={up} onpointercancel={() => (drag = null)} onpointerleave={() => { hot = null; hit = null; hitB = null; tip = null; }}></canvas>
+    {#if tip?.block}
+      {@const b = tip.block}{@const x = b.pins[0]!.h}
+      <div class="tip" class:below={tip.y < 110} style:left="{tip.x}px" style:top="{tip.y}px">{#if b.pins.length > 1}<b>Квартиры в здании: {b.pins.length}</b><span>Нажмите, чтобы открыть список</span>{:else}<b><i class="rd" style:--c={HC[statusOf(x)]}></i>{x.floor ? 'Квартира' : 'Дом'} #{x.id}</b><span>{owner(x)}</span><span>{money(x.state)}</span>{/if}</div>
+    {:else if tip?.place}
       {@const p = tip.place}
       <div class="tip" class:below={tip.y < 110} style:left="{tip.x}px" style:top="{tip.y}px" >
         <b><canvas class="sg" use:blipIn={p.type}></canvas>{p.type}</b>{#if p.name}<span>{p.name}</span>{/if}
@@ -286,7 +345,27 @@
       </div>
     {:else if tip?.kind}{@const k = of(tip.kind)}<div class="tip" class:below={tip.y < 150} style:left="{tip.x}px" style:top="{tip.y}px" style:--c={k.color}><b><i></i>{k.name}</b>{#each k.rules as t (t)}<span>{t}</span>{/each}{#if tip.spot}<span class="ab">АЗС — граница примерная</span>{/if}</div>{/if}
     {#snippet glyph(d: string)}<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path {d} /></svg>{/snippet}
-    {#if pick}
+    {#if home1}
+      {@const x = home1}{@const st = statusOf(x)}{@const hp = world(x)}{@const z = zoneAt(hp.x, hp.y, true)}{@const k = z ? of(z.kind) : undefined}{@const art = HOME_ART.flatMap((id) => wiki.article(id) ?? [])}{@const n = x.free || !x.owner ? 0 : wealth(x.owner)}
+      <aside class="card" style:width="{CARD}px" style:--c={k?.color} aria-label="О доме">
+        <header style:height="{Math.max(130, Math.min(196, h - 390))}px"><img src={x.image} alt="" /><div class="ttl"><div><h2>{x.floor ? 'Квартира' : 'Дом'} #{x.id}</h2><p class="hst" style:--c={HC[st]}><i></i>{statusName(x)}<span class="str" role="img" aria-label="Класс {x.cls} из 4">{#each Array(x.cls) as _, i (i)}<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 2.8l2.7 5.9 6.4.7-4.8 4.3 1.4 6.3L12 16.8 6.3 20l1.4-6.3L2.9 9.4l6.4-.7z" /></svg>{/each}</span></p></div></div><button class="x" aria-label="Закрыть" onclick={() => (home1 = null)}>{@render glyph('m3.500 3.500 9 9m0-9-9 9')}</button></header>
+        <div class="tabs" role="tablist">{#each [['place', x.floor ? 'Квартира' : 'Дом'], ...(k ? [['zone', 'Зона']] : []), ['guides', 'Гайды']] as [id, t] (id)}<button role="tab" aria-selected={tab === id} class:on={tab === id} onclick={() => (tab = id as Tab)}>{t}</button>{/each}</div>
+        <div class="bd" role="tabpanel">
+          {#if tab === 'zone' && k}<h3><i></i>{k.name}</h3><ul>{#each k.rules as t (t)}<li>{t}</li>{/each}</ul>
+          {:else if tab === 'guides'}<nav aria-label="Статьи">{#each art as a (a.id)}<button onclick={() => go(a.id)}><span><b>{a.title}</b>{#if a.lead}<em>{nb(a.lead)}</em>{/if}</span>{@render glyph('m6 3.500 4.500 4.500L6 12.500')}</button>{/each}</nav>
+          {:else}
+            <dl class="two"><div><dt>Владелец</dt><dd>{owner(x)}</dd></div><div><dt>Гос. цена</dt><dd>{money(x.state)}</dd></div></dl>
+            <dl class="rows">{#each homeRows(x) as v (v.k)}<div>{@render glyph(/этаж/i.test(v.k) ? 'M3 13.500h10M5 13.500V2.500h6v11M7.500 5.500h1M7.500 8.500h1' : /участок/i.test(v.k) ? 'M8 13.500V8M8 8c0-3 1.500-5 4.500-5.500C12.500 6 11 8 8 8zM8 10C5.500 10 4 8.500 3.500 6 6 6 8 7.500 8 10z' : /оплач/i.test(v.k) ? 'M2.500 4h11v9.500h-11zM2.500 7h11M5.500 2.500V5M10.500 2.500V5' : sign(v.k))}<dt>{v.k}</dt><dd>{v.v}</dd></div>{/each}</dl>
+            {#if k || n > 1}<footer>{#if k}<button class="chip" onclick={() => (tab = 'zone')}>{@render glyph('M8 1.800 13.300 3.800v3.900c0 3.200-2.200 5.300-5.300 6.500-3.100-1.200-5.300-3.300-5.300-6.500V3.800z')}{k.name}</button>{/if}{#if n > 1}<button class="all" onclick={() => (f.q = x.owner)}>Всё у игрока: {n}{@render glyph('m6 3.500 4.500 4.500L6 12.500')}</button>{/if}</footer>{/if}
+          {/if}
+        </div>
+      </aside>
+    {:else if block}
+      <aside class="card" style:width="{CARD}px" aria-label="Квартиры в здании">
+        <header class="bare" style:height="64px"><div class="ttl"><div><h2>Квартиры</h2><p>В здании: {block.pins.length}</p></div></div><button class="x" aria-label="Закрыть" onclick={() => (block = null)}>{@render glyph('m3.500 3.500 9 9m0-9-9 9')}</button></header>
+        <div class="bd fl">{#each [...block.pins].sort((a, b) => a.h.id - b.h.id) as v (v.h.id)}<button onclick={() => chooseHome(v.h)}><i style:background={HC[statusOf(v.h)]}></i><b>#{v.h.id}</b><span>{owner(v.h)}</span><em>{money(v.h.state)}</em></button>{/each}</div>
+      </aside>
+    {:else if pick}
       {@const p = pick}{@const k = zone ? of(zone) : undefined}{@const name = p.name && p.name !== 'ATM' ? p.name : p.type}
       <aside class="card" style:width="{CARD}px" style:--c={k?.color} aria-label="О месте">
         <header class:bare={!photo || noPic} style:height="{!photo || noPic ? 74 : Math.max(130, Math.min(196, h - 390))}px">
@@ -312,18 +391,19 @@
             {:else if arts[0]?.lead}<p>{nb(arts[0].lead)}</p>
             {:else if !rows.length}<p>Подробностей об этом месте на вики пока нет</p>{/if}
             {#if rows.length}<dl class="rows">{#each rows as f (f.k)}<div>{@render glyph(sign(f.k))}<dt>{f.k}</dt><dd>{nb(f.v)}</dd></div>{/each}</dl>{/if}
-            {#if k || (own && when(houses.bizUpdated))}<footer>{#if k}<button class="chip" onclick={() => (tab = 'zone')}>{@render glyph('M8 1.800 13.300 3.800v3.900c0 3.200-2.200 5.300-5.300 6.500-3.100-1.200-5.300-3.300-5.300-6.500V3.800z')}{k.name}</button>{/if}{#if own && when(houses.bizUpdated)}<small>Данные на {when(houses.bizUpdated)}</small>{/if}</footer>{/if}
+            {#if k || (own && when(houses.bizUpdated))}<footer>{#if k}<button class="chip" onclick={() => (tab = 'zone')}>{@render glyph('M8 1.800 13.300 3.800v3.900c0 3.200-2.200 5.300-5.300 6.500-3.100-1.200-5.300-3.300-5.300-6.500V3.800z')}{k.name}</button>{/if}{#if own && !own.free && wealth(own.owner) > 1}<button class="all" onclick={() => (f.q = own!.owner)}>Всё у игрока: {wealth(own.owner)}{@render glyph('m6 3.500 4.500 4.500L6 12.500')}</button>{/if}</footer>{/if}
           {/if}
         </div>
       </aside>
     {/if}
-    {#if found && !found.size}<div class="no">Ничего не нашлось. Попробуйте «банкомат», «АЗС» или «СТО»</div>{/if}
+    {#if found && !total}<div class="no">Ничего не нашлось. Попробуйте «банкомат», «АЗС» или «СТО»</div>{/if}
     <div class="ctl">
       <button aria-label="Приблизить" title="Приблизить" onclick={() => zoomAt(w / 2, h / 2, 1.7)}>+</button>
       <button aria-label="Отдалить" title="Отдалить" onclick={() => zoomAt(w / 2, h / 2, 1 / 1.7)}>−</button>
       <button aria-label="Весь остров" title="Весь остров" onclick={home}><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" /></svg></button>
     </div>
   </div>
+  {/if}
 </div>
 
 <style>
@@ -351,6 +431,11 @@
   .tip .in { display: flex; align-items: center; gap: 8px; margin-top: 3px; } .tip .in i { width: 9px; height: 9px; border-radius: 3px; }
   .tip b { display: flex; align-items: center; gap: 8px; font-size: 14px; } .tip span { font-size: 12.5px; line-height: 1.4; color: rgba(255, 255, 255, 0.72); }
   .tip .ab { color: rgba(255, 255, 255, 0.5); }
+  .vw { flex: none; display: flex; gap: 2px; padding: 3px; border-radius: 99px; background: var(--w-card); border: 1px solid var(--border); } .vw button { height: 30px; padding: 0 14px; border: 0; border-radius: 99px; background: none; color: rgba(255, 255, 255, 0.8); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; } .vw button.on { background: var(--accent); color: var(--on-accent); } .vw button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .hs { flex: none; margin: 0 2px 0 1px; }
+  .hst { display: flex; align-items: center; gap: 7px; margin-top: 3px; color: var(--c) !important; font-weight: 600; } .hst i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; } .str { display: inline-flex; margin-left: 6px; } .str path { fill: var(--accent); } .rd { border-radius: 50% !important; }
+  .card .all { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 0; background: none; color: var(--accent); font-size: 12.5px; font-weight: 600; } .all:hover { text-decoration: underline; } .all svg { width: 13px; }
+  .fl { gap: 0 !important; padding: 8px !important; } .fl button { display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 0 10px; border-radius: 10px; background: none; text-align: left; flex: none; } .fl button:hover { background: rgba(255, 255, 255, 0.08); } .fl i { width: 8px; height: 8px; border-radius: 50%; } .fl span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgba(255, 255, 255, 0.7); } .fl em { font-style: normal; font-weight: 600; }
   .srv { margin-left: auto; height: 38px; padding: 0 30px 0 14px; border-radius: 99px; border: 1px solid var(--border); background: var(--w-card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' fill='none' stroke='%2388878e' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 3.5 3 3 3-3'/%3E%3C/svg%3E") no-repeat right 12px center; color: rgba(255, 255, 255, 0.85); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; appearance: none; } .srv option { background: #1c1c1f; } .srv:focus-visible { border-color: var(--accent); outline: 0; }
   .card { position: absolute; z-index: 3; left: 14px; top: 14px; max-height: calc(100% - 28px); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border-radius: 22px; background: #161617; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6); font-size: 13px; line-height: 1.45; font-variant-numeric: tabular-nums; }
   .card p, .card ul, .card dl, .card dd, .card h2, .card h3 { margin: 0; padding: 0; } .card p { color: rgba(255, 255, 255, 0.8); } .card button { font: inherit; color: #fff; border: 0; cursor: pointer; } .card button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } .card svg { flex: none; }
