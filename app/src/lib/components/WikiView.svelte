@@ -14,6 +14,7 @@
   import housesArt from '../../assets/houses.webp';
   import zonesArt from '../../assets/zones.webp';
   import { isNew } from '../newmark.svelte';
+  import HousesView from './HousesView.svelte';
   import MapView from './MapView.svelte';
 
   let { id = $bindable('') }: { id?: string } = $props();
@@ -75,7 +76,11 @@
     return out;
   });
 
+  /** Между картой и каталогом домов «Назад» возвращает туда, откуда перешли, — к тому же дому */
+  let from = '';
   function go(to: string) {
+    const [a, n] = to.split('/'), b = id.split('/')[0];
+    from = n && a !== b && (a === 'houses' || a === 'zones') && (b === 'houses' || b === 'zones') ? `${b}/${n}` : '';
     id = to;
     query = '';
     scroller?.scrollTo({ top: 0 });
@@ -89,6 +94,7 @@
   /** «Назад»: из статьи — в её раздел, из раздела — на главную */
   function back() {
     if (searching) query = '';
+    else if (from) { const t = from; go(t); from = ''; }
     else if (ref && entry) go(ref[0] === 'catalog' ? `catalog/${ref[1]}` : ref[0]!);
     else if (art) open(art.section);
     else open();
@@ -221,7 +227,7 @@
       </label>
   </header>
 
-  {#if ref?.[0] === 'houses' && !searching}<MapView {go} start="list" />{:else if ref?.[0] === 'zones' && !searching}<MapView {go} />{:else}
+  {#if ref?.[0] === 'houses' && !searching}<HousesView {go} at={ref[1]} />{:else if ref?.[0] === 'zones' && !searching}<MapView {go} at={ref[1]} />{:else}
   <div class="scroll" bind:this={scroller}>
     {#if !wiki.db}
       <div class="state">
@@ -261,7 +267,7 @@
                 <img class="rt-bg" src={TILE_BG} alt="" loading="lazy" decoding="async" />
                 <span class="chip" class:more={isNew('zones')}>{isNew('zones') ? 'NEW' : 'Карта'}</span>
                 <img class="rt-art own" src={zonesArt} alt="" decoding="async" />
-                <span class="rt-b"><b>Карта штата</b><small>Зоны, банки, АЗС и магазины</small></span>
+                <span class="rt-b"><b>Карта штата</b><small>Зоны, дома, АЗС и магазины</small></span>
                 {@render arrow()}
               </button>
           </div>

@@ -112,3 +112,13 @@ class Houses {
   }
 }
 export const houses = new Houses();
+
+/** Фильтры общие у каталога и карты: выбрал «Аукцион» в одном — то же видно в другом. Поиск у каждого свой */
+export type Filters = Omit<Filter, 'q'>;
+const CLEAR: Filters = { kind: 'all', status: 'all', cls: 0, garden: false, sort: 'id' };
+export const filters = $state<Filters>({ ...CLEAR });
+export function clearFilters() { Object.assign(filters, CLEAR, { sort: filters.sort }); }
+/** Запрос каталога: остаётся, когда вернулись с карты */
+export const catalog = $state({ q: '' });
+/** Переходят к этому дому — фильтры не должны его прятать */
+export function reveal(h: House) { if (!pick([h], { ...filters, q: '' }).length) clearFilters(); }
