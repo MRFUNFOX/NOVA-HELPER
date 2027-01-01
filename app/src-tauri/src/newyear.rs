@@ -21,8 +21,22 @@ const ENOUGH: Duration = Duration::from_secs(7);
 static STAGE: AtomicU8 = AtomicU8::new(0);
 static WAV: &[u8] = include_bytes!("../sounds/newyear.wav");
 
+/// Сколько раз пробовать. Считаем в файле и до показа: даже если программа при показе упадёт, по кругу не пойдёт
+const TRIES: u8 = 3;
+
 fn mark(app: &AppHandle) -> Option<PathBuf> {
     app.path().app_config_dir().ok().map(|d| d.join("newyear-2027"))
+}
+fn tries(app: &AppHandle) -> u8 {
+    mark(app).map_or(TRIES, |p| std::fs::read_to_string(p).map_or(0, |s| s.trim().parse().unwrap_or(TRIES)))
+}
+/// false — записать не вышло: тогда не показываем, иначе показали бы снова и снова
+fn save(app: &AppHandle, n: u8) -> bool {
+    let Some(p) = mark(app) else { return false };
+    if let Some(dir) = p.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    std::fs::write(p, n.to_string()).is_ok()
 }
 
 /// Пора ли: игра идёт достаточно долго и праздники не кончились
@@ -31,27 +45,25 @@ fn due(now: i64, game: Option<u64>) -> bool {
 }
 
 pub fn start(app: &AppHandle) {
-    if crate::events::now() >= END || mark(app).is_none_or(|p| p.exists()) {
+    if crate::events::now() >= END || tries(app) >= TRIES {
         return;
     }
     let app = app.clone();
     std::thread::spawn(move || {
         // Хелпер мог запуститься посреди игры (например, обновился) — даём игроку минуту
         std::thread::sleep(Duration::from_secs(60));
-        let mut tries = 0;
-        while crate::events::now() < END && tries < 3 {
+        let mut n = tries(&app);
+        while crate::events::now() < END && n < TRIES {
             std::thread::sleep(Duration::from_secs(3));
             if !can_show(&app) || !due(crate::events::now(), crate::game::running_secs()) {
                 continue;
             }
-            tries += 1;
+            n += 1;
+            if !save(&app, n) {
+                return;
+            }
             if show(&app) {
-                if let Some(p) = mark(&app) {
-                    if let Some(dir) = p.parent() {
-                        let _ = std::fs::create_dir_all(dir);
-                    }
-                    let _ = std::fs::write(p, "");
-                }
+                save(&app, TRIES);
                 return;
             }
             // Свернул игру или окно не загрузилось — попробуем позже
