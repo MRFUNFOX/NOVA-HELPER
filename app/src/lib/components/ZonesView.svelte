@@ -1,5 +1,6 @@
 <script lang="ts">
-  // Карта зон: зелёные зоны, людные места (красные), гетто, субмарина.
+  // Карта зон: зелёные зоны, людные места, гетто, субмарина.
+  // Цвета гетто (красный) и людных мест (синий) — наоборот, чем на карте форума: решение владельца 01.01.2027.
   // Границы сняты с официальных карт форума: «Карта зеленых зон» (правила зелёных зон) и «Карта игровых зон»
   // (правила похищений и ограблений), совмещены с чёрной картой по береговой линии.
   import { untrack } from 'svelte';
@@ -12,11 +13,11 @@
   type Kind = 'green' | 'red' | 'ghetto' | 'sub';
   const KINDS: { id: Kind; name: string; color: string; brief: string; rules: string[] }[] = [
     { id: 'green', name: 'Зелёная зона', color: '#0fe36b', brief: 'Криминал запрещён', rules: ['Нельзя стрелять, грабить и похищать', 'Нельзя провоцировать и выталкивать людей из зоны'] },
-    { id: 'red', name: 'Людное место', color: '#ff2b3d', brief: 'Нельзя грабить и похищать', rules: ['Грабить и похищать людей нельзя', 'Исключение — ограбление банкомата, магазина или дома'] },
-    { id: 'ghetto', name: 'Гетто', color: '#338ced', brief: 'Опасный район', rules: ['Банды и криминальные семьи могут убить без разговора', 'С 22:00 до 07:00 МСК — «Война в гетто»: стреляют без причины'] },
+    { id: 'red', name: 'Людное место', color: '#338ced', brief: 'Нельзя грабить и похищать', rules: ['Грабить и похищать людей нельзя', 'Исключение — ограбление банкомата, магазина или дома'] },
+    { id: 'ghetto', name: 'Гетто', color: '#ff2b3d', brief: 'Опасный район', rules: ['Банды и криминальные семьи могут убить без разговора', 'С 22:00 до 07:00 МСК — «Война в гетто»: стреляют без причины'] },
     { id: 'sub', name: 'Субмарина', color: '#ffc300', brief: 'Место мероприятия', rules: ['Во время мероприятия стрелять можно только внутри зоны'] },
   ];
-  /** Снизу вверх: маленькие зелёные зоны лежат внутри красных */
+  /** Снизу вверх: маленькие зелёные зоны лежат внутри людных мест */
   const ORDER: Kind[] = ['red', 'ghetto', 'sub', 'green'];
   const zones = ORDER.flatMap((kind) => (data as Record<Kind, number[][][]>)[kind].map((pts) => {
     const path = new Path2D(); pts.forEach(([x, y], i) => (i ? path.lineTo(x!, y!) : path.moveTo(x!, y!))); path.closePath();
@@ -73,7 +74,7 @@
     for (const z of zones) {
       if (!on[z.kind]) continue;
       const c = of(z.kind).color, lit = hot === z;
-      // Зелёная зона внутри красной остаётся зелёной, а не бурой
+      // Зелёная зона внутри людного места остаётся чисто зелёной
       if (z.kind === 'green') { t.globalCompositeOperation = 'destination-out'; t.fillStyle = '#000'; t.fill(z.path); t.globalCompositeOperation = 'source-over'; }
       t.globalAlpha = (z.kind === 'green' ? 0.42 : 0.26 * soft) + (lit ? 0.12 * soft : 0); t.fillStyle = c; t.fill(z.path);
       t.globalAlpha = lit ? 1 : 0.85; t.strokeStyle = c; t.lineWidth = (lit ? 2.4 : 1.4) / scale; t.stroke(z.path);
