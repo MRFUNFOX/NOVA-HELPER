@@ -357,11 +357,8 @@ const mockState = {
   settings: { hotkey: 'Alt+Q', hint: 'always', closeToTray: true, firstRunDone: false, window: null } as Settings,
   autostart: true,
   dbLoaded: false,
-<<<<<<< ours
   wikiLoaded: false,
-=======
   subLoaded: new Set<string>(),
->>>>>>> theirs
   aiKey: '',
   aiGroq: '',
   aiZai: '',

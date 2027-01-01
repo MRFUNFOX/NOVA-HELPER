@@ -4,6 +4,7 @@
   import Icon from '../Icon.svelte';
   import DocView from '../DocView.svelte';
   import ServerPick from '../ServerPick.svelte';
+  import ServerSwitch from '../ServerSwitch.svelte';
   import { app, sectionOf, shortTitle, type Section } from '../../state.svelte';
   import { search } from '../../search';
 
@@ -49,7 +50,7 @@
       <Icon name="search" size={15} />
       <input type="search" bind:value={query} placeholder={law ? 'Поиск по законам: «ук 12.1»…' : 'Поиск по правилам: «дм», «4.1»…'} aria-label={law ? 'Поиск по законам' : 'Поиск по правилам'} />
     </label>
-    {#if law}<button class="server" onclick={() => (app.pickServer = true)} title="Выбрать другой сервер">Законы сервера {app.serverName} · <u>сменить</u></button>{/if}
+    {#if law && !app.center}<div class="server"><ServerSwitch small /></div>{/if}
     <div class="list">
       {#each groups as g (g.category)}
         {#if g.docs.length === 1}
@@ -99,9 +100,7 @@
   .soon h2 { margin: 4px 0 0; font-size: 19px; font-weight: 800; color: var(--text); }
   .soon p { margin: 0; max-width: 400px; color: var(--text-dim); font-size: 13.5px; line-height: 1.5; }
   .soon .btn { margin-top: 6px; }
-  .server { all: unset; cursor: pointer; display: block; margin: 2px 4px 6px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
-  .server:hover { color: var(--text); }
-  .server u { text-underline-offset: 2px; }
+  .server { margin: 0 10px 8px; }
   .docs { flex: 1; min-height: 0; display: flex; }
   .tree { width: 250px; flex-shrink: 0; display: flex; flex-direction: column; border-right: 1px solid var(--border); min-height: 0; }
   .find { display: flex; align-items: center; gap: 8px; margin: 10px; height: 38px; padding: 0 10px; border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text-muted); }

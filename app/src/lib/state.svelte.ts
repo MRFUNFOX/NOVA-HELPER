@@ -191,7 +191,8 @@ class AppState {
     if (!changed) return;
     this.lastView.laws = undefined;
     this.applyServer();
-    if (this.section === 'laws' && !this.query.trim()) this.open(this.mainDocId('laws'));
+    // Сервер могли сменить и в настройках, и в другом окне — с открытого экрана не уводим
+    if (this.section === 'laws' && !this.query.trim() && (this.view.kind === 'doc' || this.view.kind === 'category' || !this.center)) this.open(this.mainDocId('laws'));
     void this.switchServerDb();
   }
 
@@ -254,10 +255,12 @@ class AppState {
   private mergeDb() {
     const x = this.extra;
     this.all = x?.docs.length
-      ? { ...this.base, docs: [...this.base.docs, ...x.docs], changelogs: [...this.base.changelogs, ...x.changelogs] }
+      ? { ...this.base, docs: [...this.base.docs, ...x.docs], changelogs: [...this.base.changelogs, ...x.changelogs].sort((a, b) => b.dbVersion.localeCompare(a.dbVersion)) }
       : this.base;
     this.applyServer();
-    if (this.section === 'laws' && this.view.kind === 'home' && !this.query.trim()) {
+    // В Центре «home» — это его главная страница, оттуда не уводим; ждём законы на пустом экране раздела (docId '')
+    const waiting = this.center ? this.view.kind === 'doc' && !this.view.docId : this.view.kind === 'home';
+    if (this.section === 'laws' && waiting && !this.query.trim()) {
       const id = this.mainDocId('laws');
       if (id) this.open(id);
     }
@@ -279,7 +282,7 @@ class AppState {
     this.db = db;
     this.index = buildIndex(db.docs);
     // Открыт документ чужого сервера (сменили сервер) — вернуться к главному
-    if (this.view.kind === 'doc' && !this.doc(this.view.docId)) this.view = { kind: 'home' };
+    if (this.view.kind === 'doc' && !this.doc(this.view.docId)) this.view = this.center && this.section === 'laws' ? { kind: 'doc', docId: '' } : { kind: 'home' };
   }
 
   categories = $derived.by(() => this.categoriesOf(this.section));
@@ -385,10 +388,15 @@ class AppState {
     if (!this.rulePins.length) return;
     const removed: Pin[] = [];
     const next: Pin[] = [];
+    // Закреплён закон другого сервера (или сервер ещё не выбран) — сверяем со всей скачанной базой, а не только со своей.
+    // Базы того сервера на диске нет — окно не трогаем: иначе живой пункт «удалялся с форума» при смене сервера
+    const have = new Set(this.all.docs.map((d) => docServer(d)));
+    const index = this.pins.some((p) => !p.kind && docServer(p) && docServer(p) !== this.server) ? buildIndex(this.all.docs) : this.index;
     for (const p of this.pins) {
       // Окна скупщика сверяет и обновляет prices.svelte.ts, окна калькулятора берут данные сами
       if (p.kind) { next.push(p); continue; }
-      const e = this.index.byId.get(p.nodeId);
+      if (!have.has(docServer(p))) { next.push(p); continue; }
+      const e = index.byId.get(p.nodeId);
       if (!e || e.doc.id !== p.docId) { removed.push(p); continue; }
       const fresh = pinFrom(e, shortTitle(e.doc.title), categoryLabel(docCategory(e.doc)));
       next.push(sameContent(fresh, p) ? p : { ...p, ...fresh });
@@ -466,12 +474,8 @@ class AppState {
     this.version = version;
     this.quiet = quiet;
     this.setDb(db);
-<<<<<<< ours
-    if (this.ready && this.view.kind === 'home' && !this.center) this.open(this.mainDocId());
-=======
     await this.loadServerDb();
-    if (this.ready && this.view.kind === 'home') this.open(this.mainDocId());
->>>>>>> theirs
+    if (this.ready && this.view.kind === 'home' && !this.center) this.open(this.mainDocId());
     backend.on('overlay-shown', () => focusSearch());
     // Сервер выбрали в другом окне программы (меню в игре или большое окно) — переключиться и здесь
     window.addEventListener('storage', (e) => {

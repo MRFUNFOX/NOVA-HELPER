@@ -12,15 +12,9 @@ app/dist/
 # Тестовые картинки для скриншотов — никогда не в репозиторий
 app/public/__*
 prices-worker/dist/
-<<<<<<< ours
 app/public/wiki-mock.json
 app/public/houses-dev.json
 app/public/catalog-mock.json
-=======
 app/dev/mock-db-servers.json
-<<<<<<< ours
->>>>>>> theirs
-=======
 app/dev/mock-db-mirage.json
 app/dev/mock-db-new-era.json
->>>>>>> theirs

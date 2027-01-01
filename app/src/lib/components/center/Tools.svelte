@@ -10,6 +10,7 @@
   import WikiView from '../WikiView.svelte';
   import EventsView from '../EventsView.svelte';
   import Icon from '../Icon.svelte';
+  import ServerSwitch from '../ServerSwitch.svelte';
   import { app } from '../../state.svelte';
   import { ai } from '../../ai.svelte';
 
@@ -40,6 +41,8 @@
       <button role="tab" aria-selected={earn === 'calc'} class:on={earn === 'calc'} onclick={() => (app.view = { kind: 'calc' })}>Учёт{#if isNew('calc')}<i class="new">NEW</i>{/if}</button>
       <button role="tab" aria-selected={earn === 'ads'} class:on={earn === 'ads'} onclick={() => (app.view = { kind: 'ads' })}>Объявления{#if isNew('ads')}<i class="new">NEW</i>{/if}</button>
     </div>
+  {:else if kind === 'laws' && !app.needServer && !app.pickServer}
+    <div class="srv"><ServerSwitch /></div>
   {:else if kind === 'ai' && ai.ready && !app.aiPaused}
     <div class="c-seg">
       <button class:on={aiView === 'chat'} onclick={() => (aiView = 'chat')}>Чат</button>
@@ -61,6 +64,7 @@
 </div>
 
 <style>
+  .srv { position: absolute; right: 56px; top: 50px; z-index: 2; }
   .new { margin-left: 6px; padding: 1px 6px; border-radius: 99px; font-style: normal; font-size: 10px; font-weight: 900; letter-spacing: 0.04em; background: var(--accent); color: var(--on-accent); vertical-align: 1px; }
   [aria-selected='true'] .new { background: var(--on-accent); color: var(--accent); }
   .panel { flex: 1; min-height: 0; margin: 0 56px 24px; display: flex; flex-direction: column; overflow: hidden; background: var(--c-card); }
