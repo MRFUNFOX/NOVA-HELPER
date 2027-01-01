@@ -261,7 +261,7 @@
               <button class="rt" onclick={() => go('zones')}>
                 <img class="rt-bg" src={TILE_BG} alt="" loading="lazy" decoding="async" />
                 <span class="chip more">NEW</span>
-                <img class="rt-art zn" src={zonesArt} alt="" decoding="async" />
+                <img class="rt-art own" src={zonesArt} alt="" decoding="async" />
                 <span class="rt-b"><b>Карта зон</b><small>Зелёные и красные</small></span>
                 {@render arrow()}
               </button>
@@ -546,5 +546,4 @@
 
   button:focus-visible { outline: 2px solid var(--w-y); outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } .chev, .cov img, .pill, .tabs button { transition: none; } }
-  .rt-art.zn { height: 48%; top: 12px; right: 16px; }
 </style>
