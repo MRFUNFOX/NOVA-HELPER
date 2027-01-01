@@ -322,7 +322,7 @@
         <button class="nb" class:icon class:on={isOpen(it.id)} class:ai={it.id === 'ai'} aria-label={it.label} aria-pressed={isOpen(it.id)} onclick={() => gm.toggle(it.id)}>
           <Icon name={it.icon} size={18} />
           {#if !icon}<span>{it.label}</span>{/if}
-          {#if it.id === 'wiki' && (isNew('houses') || isNew('zones'))}<span class="newdot" title={isNew('zones') ? 'Новое: карта зон' : 'Новое: недвижимость'}></span>{/if}
+          {#if it.id === 'wiki' && (isNew('houses') || isNew('zones'))}<span class="newdot" title={isNew('zones') ? 'Новое: карта штата' : 'Новое: недвижимость'}></span>{/if}
           {#if it.id === 'events' && isNew('events')}<span class="newdot" title="Новое"></span>{/if}
           {#if it.badge}<span class="badge" class:yellow={it.yellow}>{it.badge}</span>{/if}
           {#if icon}<span class="tip">{it.label}</span>{/if}

@@ -15,7 +15,7 @@
   import zonesArt from '../../assets/zones.webp';
   import { isNew } from '../newmark.svelte';
   import HousesView from './HousesView.svelte';
-  import ZonesView from './ZonesView.svelte';
+  import MapView from './MapView.svelte';
 
   let { id = $bindable('') }: { id?: string } = $props();
 
@@ -33,7 +33,7 @@
   /** Список справочника: items | vehicles | вид каталога; пусто — не список */
   const listKind = $derived(!ref ? '' : ref[0] === 'catalog' ? (ref.length === 2 ? ref[1]! : '') : ref[0] !== 'changelog' && ref[0] !== 'houses' && ref[0] !== 'zones' && ref.length === 1 ? ref[0]! : '');
   const entry = $derived(!!ref && ((ref[0] === 'catalog' && ref.length === 3) || ((ref[0] === 'items' || ref[0] === 'vehicles') && ref.length === 2)));
-  const refTitle = (k: string) => (k === 'items' ? 'Предметы' : k === 'vehicles' ? 'Транспорт' : k === 'houses' ? 'Недвижимость' : k === 'zones' ? 'Карта зон' : k === 'changelog' ? 'Изменения' : catalog.data?.catalogs[k]?.name ?? 'Справочник');
+  const refTitle = (k: string) => (k === 'items' ? 'Предметы' : k === 'vehicles' ? 'Транспорт' : k === 'houses' ? 'Недвижимость' : k === 'zones' ? 'Карта штата' : k === 'changelog' ? 'Изменения' : catalog.data?.catalogs[k]?.name ?? 'Справочник');
   const refName = $derived.by(() => {
     if (!ref || !entry) return '';
     if (ref[0] === 'items') return catalog.item(Number(ref[1]))?.n ?? '';
@@ -222,7 +222,7 @@
       </label>
   </header>
 
-  {#if ref?.[0] === 'houses' && !searching}<HousesView />{:else if ref?.[0] === 'zones' && !searching}<ZonesView />{:else}
+  {#if ref?.[0] === 'houses' && !searching}<HousesView />{:else if ref?.[0] === 'zones' && !searching}<MapView />{:else}
   <div class="scroll" bind:this={scroller}>
     {#if !wiki.db}
       <div class="state">
@@ -262,7 +262,7 @@
                 <img class="rt-bg" src={TILE_BG} alt="" loading="lazy" decoding="async" />
                 <span class="chip" class:more={isNew('zones')}>{isNew('zones') ? 'NEW' : 'Карта'}</span>
                 <img class="rt-art own" src={zonesArt} alt="" decoding="async" />
-                <span class="rt-b"><b>Карта зон</b><small>Зелёные и красные</small></span>
+                <span class="rt-b"><b>Карта штата</b><small>Зоны, банки, АЗС и магазины</small></span>
                 {@render arrow()}
               </button>
           </div>
