@@ -27,6 +27,8 @@ const RE_ARTICLE_ITEM = /^(\d{1,2})\.\s*([^\d\s].*)$/;
 const RE_ANNOTATION = /^(примечани[ея]|исключени[ея]|пояснени[ея]|уточнени[ея]|комментари[йи])\s*(?:№?\s*\d+)?\s*(?::\s*(.*)|\.\s+(\S.*)|$)/i;
 /** «Наказание: …», «Санкция: …» (Horizon, New Era), «Наказание. Лишение свободы…» (Mirage с декабря 2026) и «Наказывается лишением свободы…» (Mirage) */
 const RE_PUNISHMENT_LINE = /^(?:наказани[ея]|санкци[яи]|меры?\s+наказани[яе])\s*(?:[:—–-]\s*|\.\s+)(.+)$/i;
+/** «— 4 года лишения свободы» отдельной строкой под статьёй (УК New Era с декабря 2026) */
+const RE_DASH_LINE = /^[—–]\s*((?:до\s+|от\s+)?(?:\d[^.;]{0,40}лишени\p{L}*\s+свобод|(?:административн\p{L}*\s+)?штраф|лишени\p{L}*\s+свобод|пожизненн\p{L}*\s+лишени).*)$/iu;
 /** «Санкции водителю: штраф 10.000$» / «Санкции пешеходу: …» (дорожные кодексы Mirage/New Era) */
 const RE_SANCTION_TO = /^санкци[яи]\s+([а-яё]+)\s*[:—–-]\s*(.+)$/i;
 const RE_PUNISHABLE_LINE = /^(?:наказыва[её]тся|карается)\s+\S/i;
@@ -230,6 +232,11 @@ export function parseStructure(lines: Line[], opts: ParseOptions): RuleNode[] {
       top()!.node.punishments.push(classifyPunishment(`${who}: ${m[2]!}`));
       continue;
     }
+    if ((m = RE_DASH_LINE.exec(t)) && !line.bullet && !line.tableRow && top() && ['article', 'part', 'point'].includes(top()!.node.kind)) {
+      closeAnnotation(top());
+      top()!.node.punishments.push(classifyPunishment(m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1)));
+      continue;
+    }
     if (RE_PUNISHABLE_LINE.test(t) && top()) {
       closeAnnotation(top());
       top()!.node.punishments.push(classifyPunishment(t));
@@ -246,7 +253,8 @@ export function parseStructure(lines: Line[], opts: ParseOptions): RuleNode[] {
     const head = top();
     if (head && !head.body.length && !head.node.children.length && !line.bullet && !line.tableRow && ['article', 'part', 'point'].includes(head.node.kind)) {
       if ((m = RE_JURISDICTION.exec(t)) && m[0].length === t.length) { head.node.jurisdiction = m[1]!.trim(); continue; }
-      if ((m = RE_STARS.exec(t))) {
+      // Звёзды — только рядом с видом статьи: в общей части УК New Era «★★★ Преступлениями средней тяжести…» — это сам текст
+      if (stack.some((d) => d.node.jurisdiction) && (m = RE_STARS.exec(t))) {
         const a = m[1]!.length, b = m[2]?.length ?? a;
         head.node.wanted = [Math.min(a, b), Math.max(a, b)];
         const rest = t.slice(m[0].length);
