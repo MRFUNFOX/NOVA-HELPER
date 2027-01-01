@@ -1,0 +1,548 @@
+{
+ "schema": 1,
+ "dbVersion": "2027.01.01-1419",
+ "generatedAt": "2027-01-01T14:19:53.983Z",
+ "minAppVersion": "0.1.0",
+ "parserVersion": 3,
+ "servers": [
+  {
+   "id": "new-era",
+   "name": "New Era",
+   "forumUrl": "https://forum.nova-rp.com/forums/1000/",
+   "lawBaseUrl": "https://forum.nova-rp.com/forums/1320/",
+   "missingRuns": 0,
+   "archived": false
+  }
+ ],
+ "documents": [
+  {
+   "id": "server/new-era/412045",
+   "title": "Административный кодекс Штата San Andreas",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412045/",
+   "sha256": "0d00b1e33248bb91513eb5dcd5ef185f057fc7977b34da5b24175c53448d602d",
+   "size": 63489,
+   "path": "docs/server_new-era_412045.863b000bc780.json",
+   "stats": {
+    "nodes": 99,
+    "punishments": 42,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412044",
+   "title": "Дорожный кодекс Штата San Andreas",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412044/",
+   "sha256": "285adf381f576858f610871a86fbbff2bdaf8011409159a763871ae8ad4d41f7",
+   "size": 56452,
+   "path": "docs/server_new-era_412044.2e51c0ededb4.json",
+   "stats": {
+    "nodes": 79,
+    "punishments": 63,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412067",
+   "title": "Закон ''Об управлении государственной собственностью, деятельности организаций''",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412067/",
+   "sha256": "9c346973b6159951de685c296e3ce32ac373af47c088cfd1fe849cf11895e83a",
+   "size": 20312,
+   "path": "docs/server_new-era_412067.686f450ced20.json",
+   "stats": {
+    "nodes": 37,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412062",
+   "title": "Закон \"О взаимодействии государственных структур штата Сан-Андреас\"",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412062/",
+   "sha256": "89e0565cfe0db8cb148429043446bf841dd8db2aec7546ab24af4d02667beca3",
+   "size": 84024,
+   "path": "docs/server_new-era_412062.b280da5e0a9c.json",
+   "stats": {
+    "nodes": 146,
+    "punishments": 0,
+    "images": 1
+   }
+  },
+  {
+   "id": "server/new-era/412060",
+   "title": "Закон “О государственной и служебной тайне”",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412060/",
+   "sha256": "8b2466b04b690f412092b344d3255fb3f98b82f14daaaff2a06b68cde3eaff47",
+   "size": 31499,
+   "path": "docs/server_new-era_412060.3b62cfc32d39.json",
+   "stats": {
+    "nodes": 22,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412071",
+   "title": "Закон “О деятельности органов следствия”",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412071/",
+   "sha256": "2b291a75b37194f428437bffb122c341d3cce8e3899e4ba1c085176697569fd3",
+   "size": 50831,
+   "path": "docs/server_new-era_412071.694ccbd94a7a.json",
+   "stats": {
+    "nodes": 59,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412073",
+   "title": "Закон \"О деятельности офиса Генерального прокурора Штата Сан-Андреас\"",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412073/",
+   "sha256": "6caf1cc6aa6b47811e126ccc36a417a75a5c3938815b4f628e069a59e5bae83b",
+   "size": 54105,
+   "path": "docs/server_new-era_412073.10847bac8da1.json",
+   "stats": {
+    "nodes": 91,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412041",
+   "title": "Закон \"О Правительстве штата Сан-Андреас\"",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412041/",
+   "sha256": "2ea9ae2901a30c6a7ab71233a9e892650ec092d93d7b2116e480348dc88ea58d",
+   "size": 56088,
+   "path": "docs/server_new-era_412041.b1c3c62205b9.json",
+   "stats": {
+    "nodes": 110,
+    "punishments": 9,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412064",
+   "title": "Закон \"О регулировании оборота оружия, боеприпасов и спецсредств в штате Сан-Андреас\"",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412064/",
+   "sha256": "3e557548255f525d2f4d6db155bd809b1f9063042dda0da02deee004a100b4c9",
+   "size": 49624,
+   "path": "docs/server_new-era_412064.f501694c2e9e.json",
+   "stats": {
+    "nodes": 77,
+    "punishments": 1,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412068",
+   "title": "Закон “О регулировании охоты\"",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412068/",
+   "sha256": "34d2fa66c081d2b07779069cd35bb3c9bc44c22a5ebacb7d2dd27d42cf5a5a1c",
+   "size": 8839,
+   "path": "docs/server_new-era_412068.eb2893a93fd3.json",
+   "stats": {
+    "nodes": 21,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412086",
+   "title": "Закон \"О Сенате штата Сан-Андреас”",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412086/",
+   "sha256": "9ce1f814778b8127e1bbd31efa0a6cb736c4aa38250779dd5f0c513dfe2a6510",
+   "size": 28809,
+   "path": "docs/server_new-era_412086.c4d3bd1ace6f.json",
+   "stats": {
+    "nodes": 54,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412059",
+   "title": "Закон “О системе ордеров”.",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412059/",
+   "sha256": "a4dcea48d9953eaf62325bdc2465a7750f6129549d7dfef5cb700b3128dfc8b0",
+   "size": 17277,
+   "path": "docs/server_new-era_412059.7e04cedcccc6.json",
+   "stats": {
+    "nodes": 27,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412082",
+   "title": "Закон \"О San Andreas Highway Patrol\"",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412082/",
+   "sha256": "c33331fd7715674561908ba11b9457aceb3ac482cdfa0d9ef2bf1927be4549c4",
+   "size": 51310,
+   "path": "docs/server_new-era_412082.3548724f8dd8.json",
+   "stats": {
+    "nodes": 106,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412078",
+   "title": "Закон \"Об исправительном учреждении Bolingbroke Penitentiary”",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412078/",
+   "sha256": "a073e967485623b5b0b93e1ee0992f7b65e7e219f4d163888698d93544879600",
+   "size": 38271,
+   "path": "docs/server_new-era_412078.b5b4a88e2dab.json",
+   "stats": {
+    "nodes": 60,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412058",
+   "title": "Закон \"Об обеспечении неприкосновенности государственных служащих\"",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412058/",
+   "sha256": "3838784403a40ea0b135c3f8d3843a17f96ad319c9dc67455e75df44d3470fe1",
+   "size": 19057,
+   "path": "docs/server_new-era_412058.d2e9fe9a9816.json",
+   "stats": {
+    "nodes": 30,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412070",
+   "title": "Закон “Об экспертизе и экспертной деятельности”",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412070/",
+   "sha256": "a62509e3e71feb39c07e0b06fa9c3c9874a768dea2f8867bde1a36fe5a6c0e47",
+   "size": 80965,
+   "path": "docs/server_new-era_412070.a4410ee688ff.json",
+   "stats": {
+    "nodes": 100,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412085",
+   "title": "Закон о \"Журналистской деятельности (СМИ)",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412085/",
+   "sha256": "1d75d85fd601b7f5a9042958eea0a834efcd8ef87eb4e53230dc0942d3e60bd7",
+   "size": 26525,
+   "path": "docs/server_new-era_412085.50fd993b53c8.json",
+   "stats": {
+    "nodes": 44,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412053",
+   "title": "Закон о \"Закрытых и охраняемых территориях\"",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412053/",
+   "sha256": "ddfc1d4500e8664c3322e0ec2e690e21cc3dbf54fe79160b617e4e1d57324018",
+   "size": 47408,
+   "path": "docs/server_new-era_412053.f1b074912115.json",
+   "stats": {
+    "nodes": 57,
+    "punishments": 0,
+    "images": 16
+   }
+  },
+  {
+   "id": "server/new-era/412072",
+   "title": "Закон о “Силах специального назначения”",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412072/",
+   "sha256": "19836a59f4b5422e87aaa24bbaec46a5e491a8d97bd7a13590ed3760925ff918",
+   "size": 14073,
+   "path": "docs/server_new-era_412072.fe94c67fed19.json",
+   "stats": {
+    "nodes": 25,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412084",
+   "title": "Закон о \"Emergency Medical Service\"",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412084/",
+   "sha256": "d44d91f2186cddcaa746285712a41465e98dc41b98b7fc63be75eb35c179a458",
+   "size": 39015,
+   "path": "docs/server_new-era_412084.6eb3481c16f6.json",
+   "stats": {
+    "nodes": 72,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412054",
+   "title": "Закон о \"Federal Investigation Bureau\"",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412054/",
+   "sha256": "06a4e4e41de13259dd9fa0f3ed8f49943fb709f37f53c9955224905562a296fd",
+   "size": 63443,
+   "path": "docs/server_new-era_412054.a17cf6533391.json",
+   "stats": {
+    "nodes": 83,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412080",
+   "title": "Закон о \"Los Santos Police Department\"",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412080/",
+   "sha256": "0ef0ebc7ba1c6ff359176e65f0857f19a8203235e67b8ca9d299c39d9417c552",
+   "size": 57609,
+   "path": "docs/server_new-era_412080.5ae593e24be4.json",
+   "stats": {
+    "nodes": 105,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412083",
+   "title": "Закон о \"National Guard\"",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412083/",
+   "sha256": "8e64f89bf65bb8da4363752a7af40f8424eeee052ff5a35d3359fdb8ccbff314",
+   "size": 58601,
+   "path": "docs/server_new-era_412083.614d6711a5ca.json",
+   "stats": {
+    "nodes": 75,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412077",
+   "title": "Закон о United States Secret Service",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412077/",
+   "sha256": "d322049a0e3aeaedf07a6f04765e23eb597ceb75e4556714e229c9f9ff598653",
+   "size": 43160,
+   "path": "docs/server_new-era_412077.fc0224eee643.json",
+   "stats": {
+    "nodes": 42,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412057",
+   "title": "Закон об \"Адвокатуре и адвокатской деятельности\"",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412057/",
+   "sha256": "6e87005f79c1b7581e62f5064826d4eb9cc27eb05cbf4a2a00eb4b0b903a19a0",
+   "size": 60759,
+   "path": "docs/server_new-era_412057.1798db0d0056.json",
+   "stats": {
+    "nodes": 44,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412069",
+   "title": "ЗАКОН об «Особых положениях»",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412069/",
+   "sha256": "81da23f4844ba05154302a3bf6a081c4649e4d912db02cf788d479b81af798ef",
+   "size": 27793,
+   "path": "docs/server_new-era_412069.7855afd46b56.json",
+   "stats": {
+    "nodes": 46,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412075",
+   "title": "Избирательный кодекс штата San Andreas",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412075/",
+   "sha256": "235baea39f977b19115766e90b3fd73e4ee56ed361262a21b9508158fa4005aa",
+   "size": 22489,
+   "path": "docs/server_new-era_412075.60485060f166.json",
+   "stats": {
+    "nodes": 50,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412049",
+   "title": "Конституционный закон \"О судебной системе штата Сан-Андреас\"",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412049/",
+   "sha256": "d30d479d778b1ec286faf2f16cec13ab118411939611750508456dfc5366628b",
+   "size": 216150,
+   "path": "docs/server_new-era_412049.10f665507540.json",
+   "stats": {
+    "nodes": 386,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412038",
+   "title": "Конституция штата Сан-Андреас",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412038/",
+   "sha256": "9c50d0feed98f3984ddf95ba7b4cde97ed1feb908ad8a9db0e023e1c22bbf70f",
+   "size": 103316,
+   "path": "docs/server_new-era_412038.a6cafb7e0c61.json",
+   "stats": {
+    "nodes": 255,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412042",
+   "title": "Процессуальный кодекс Штата San Andreas",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412042/",
+   "sha256": "bed81e7da5249e304f1544b915bbce4549fa817c57e2732f74fb8cf743fd254b",
+   "size": 88178,
+   "path": "docs/server_new-era_412042.cb35869240b0.json",
+   "stats": {
+    "nodes": 139,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412048",
+   "title": "Трудовой кодекс Штата San Andreas",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412048/",
+   "sha256": "3f725da13360b076a698d81070efa872d513a0e6f3ffdc301396965c6f34c780",
+   "size": 110142,
+   "path": "docs/server_new-era_412048.45c31aaa7871.json",
+   "stats": {
+    "nodes": 174,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412046",
+   "title": "Уголовный кодекс штата San Andreas",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412046/",
+   "sha256": "1ed554bcdc261469cb3835a43641c2d2bb4fd9faeb3d31a495a49129b55f71bf",
+   "size": 91311,
+   "path": "docs/server_new-era_412046.4c84e37f110b.json",
+   "stats": {
+    "nodes": 146,
+    "punishments": 77,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/new-era/412050",
+   "title": "Этический Кодекс Штата Сан-Андреас",
+   "scope": "server",
+   "serverId": "new-era",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412050/",
+   "sha256": "900b33b93eae22581af98a89de2a0b02c5fd45b1bda43fd9cba2522aae260e87",
+   "size": 22356,
+   "path": "docs/server_new-era_412050.919f47aefd17.json",
+   "stats": {
+    "nodes": 35,
+    "punishments": 0,
+    "images": 0
+   }
+  }
+ ],
+ "changelog": "changelog/2027.01.01-1419.json"
+}

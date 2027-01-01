@@ -1,0 +1,468 @@
+{
+ "schema": 1,
+ "dbVersion": "2027.01.01-1419",
+ "generatedAt": "2027-01-01T14:19:53.983Z",
+ "minAppVersion": "0.1.0",
+ "parserVersion": 3,
+ "servers": [
+  {
+   "id": "mirage",
+   "name": "Mirage",
+   "forumUrl": "https://forum.nova-rp.com/gta5/",
+   "lawBaseUrl": "https://forum.nova-rp.com/forums/929/",
+   "missingRuns": 0,
+   "archived": false
+  }
+ ],
+ "documents": [
+  {
+   "id": "server/mirage/414310",
+   "title": "Административный кодекс штата San Andreas",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/414310/",
+   "sha256": "3375e837c1b9d18fccf214bd6b85c47366816f72f32a52485de78d10f27d190b",
+   "size": 54449,
+   "path": "docs/server_mirage_414310.2fa34b165624.json",
+   "stats": {
+    "nodes": 92,
+    "punishments": 27,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/414969",
+   "title": "Дорожный кодекс штата San Andreas",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/414969/",
+   "sha256": "50eb9b13bb9f8c5de17a760f4954359d7cc9c48a1873768e65acff15ddb6fd3d",
+   "size": 84637,
+   "path": "docs/server_mirage_414969.e8594206bef2.json",
+   "stats": {
+    "nodes": 130,
+    "punishments": 66,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/413345",
+   "title": "Закон о взаимодействии государственных структур",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/413345/",
+   "sha256": "e4503c4606d5b4c3007d65487ed41da8336f79e920267c4ef8314230b5cd1e22",
+   "size": 25875,
+   "path": "docs/server_mirage_413345.8f816b699b45.json",
+   "stats": {
+    "nodes": 38,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/414977",
+   "title": "Закон о государственной и служебной тайне",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/414977/",
+   "sha256": "8d483605b328e710071d5ee71c908232083eee9917a32b003c733ebe74c93dd3",
+   "size": 17962,
+   "path": "docs/server_mirage_414977.a77715d8a21b.json",
+   "stats": {
+    "nodes": 20,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/412287",
+   "title": "Закон о закрытых, охраняемых и особо охраняемых территориях",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412287/",
+   "sha256": "abcebb13d7faf70ad018ad77ac45e3cccf9b1917e494ce3a8f8659b5b07cf7c2",
+   "size": 53865,
+   "path": "docs/server_mirage_412287.f4a0c69ffebe.json",
+   "stats": {
+    "nodes": 89,
+    "punishments": 0,
+    "images": 9
+   }
+  },
+  {
+   "id": "server/mirage/412286",
+   "title": "Закон о Конгрессе штата San Andreas",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412286/",
+   "sha256": "9e51ce5f6f35af3ae7fbe87a14976de1686bb85fc078d9d05dc8729be8258339",
+   "size": 160964,
+   "path": "docs/server_mirage_412286.86a28254f8f3.json",
+   "stats": {
+    "nodes": 354,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/412391",
+   "title": "Закон о налогообложении",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412391/",
+   "sha256": "207236b12e5017b952aee96489e5be2db803640eaa13016055583238878706fe",
+   "size": 30636,
+   "path": "docs/server_mirage_412391.8e6c9b1e481b.json",
+   "stats": {
+    "nodes": 64,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/412108",
+   "title": "Закон о Правительстве штата San Andreas",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412108/",
+   "sha256": "7cb34a1910860b0a4d419efb826f357e1d425b9d40e2b288e595aa55e14f248b",
+   "size": 106755,
+   "path": "docs/server_mirage_412108.a5d63ee22ab2.json",
+   "stats": {
+    "nodes": 183,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/412293",
+   "title": "Закон о прокуратуре",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412293/",
+   "sha256": "9cbba3bd40d55e18f56e1bf15d9f2619269a68826b9ecc3a6aeec15e92986d91",
+   "size": 70912,
+   "path": "docs/server_mirage_412293.5cd4d2debcec.json",
+   "stats": {
+    "nodes": 143,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/412292",
+   "title": "Закон о системе ордеров",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412292/",
+   "sha256": "c9771cbf7016d3e4c33b48f853ea4b374eb378600e06ca3ab1edff485829ca89",
+   "size": 19087,
+   "path": "docs/server_mirage_412292.3f6b14b793ed.json",
+   "stats": {
+    "nodes": 22,
+    "punishments": 0,
+    "images": 2
+   }
+  },
+  {
+   "id": "server/mirage/412298",
+   "title": "Закон о средствах массовой информации",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412298/",
+   "sha256": "f1266f5a1459fe877f4bb26c7af77258b9e6c903cab3d4c0932384eb903dc083",
+   "size": 41104,
+   "path": "docs/server_mirage_412298.8db754857add.json",
+   "stats": {
+    "nodes": 73,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/412297",
+   "title": "Закон о статусе Emergency Medical Service (EMS)",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412297/",
+   "sha256": "9e9e147c9da4295dec605c74f71acbbd09b623051b8a984baffd5cb2a9ed8550",
+   "size": 52239,
+   "path": "docs/server_mirage_412297.171753f66eeb.json",
+   "stats": {
+    "nodes": 96,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/414305",
+   "title": "Закон о статусе Federal Investigation Bureau (FIB)",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/414305/",
+   "sha256": "34a9f4f422b419b2efda9bbc81de412e65c6529dc1926204afa38843a99f9aa8",
+   "size": 91516,
+   "path": "docs/server_mirage_414305.f21effa791f8.json",
+   "stats": {
+    "nodes": 127,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/413368",
+   "title": "Закон о статусе Los Santos Police Department (LSPD)",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/413368/",
+   "sha256": "8a4a3e0145606d5e3b6f845685adcf39cf4849f903e9d1b9d9ef797c7b147eec",
+   "size": 41686,
+   "path": "docs/server_mirage_413368.6ac0ad9a7d82.json",
+   "stats": {
+    "nodes": 61,
+    "punishments": 1,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/413374",
+   "title": "Закон о статусе National Guard (NG)",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/413374/",
+   "sha256": "a706d18fd9b7f0aa7fba443e573fd0f93d2bd2fc3318d005ec6087db43c7f047",
+   "size": 69683,
+   "path": "docs/server_mirage_413374.8ea165ba7f83.json",
+   "stats": {
+    "nodes": 95,
+    "punishments": 1,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/413370",
+   "title": "Закон о статусе San Andreas Highway Patrol (SAHP)",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/413370/",
+   "sha256": "63e1228d70a723fb83baeee4652f34169dd9f6c28964c09fcf088ff17cb50006",
+   "size": 38184,
+   "path": "docs/server_mirage_413370.4ac5095174b0.json",
+   "stats": {
+    "nodes": 56,
+    "punishments": 1,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/413375",
+   "title": "Закон о статусе United States Secret Service (USSS)",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/413375/",
+   "sha256": "f6e3cacb60eed4d542703a59c694ac1749808ead7fa6751e2979445fa6553aa5",
+   "size": 30127,
+   "path": "docs/server_mirage_413375.4684d92e7510.json",
+   "stats": {
+    "nodes": 44,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/414932",
+   "title": "Закон об адвокатуре и адвокатской деятельности",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/414932/",
+   "sha256": "c20ba26867d354d65753c864ac6edca41d0b32a39b3198db10cc1dea8e265736",
+   "size": 93302,
+   "path": "docs/server_mirage_414932.69da8cd9a635.json",
+   "stats": {
+    "nodes": 134,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/413373",
+   "title": "Закон об исправительном учреждении Bolingbroke Penitentiary",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/413373/",
+   "sha256": "236a8ce30c1763f341c7cde4028b10cd1144ebe8a1b0a22f735508d1ea82ab6d",
+   "size": 34718,
+   "path": "docs/server_mirage_413373.43d1096b1b08.json",
+   "stats": {
+    "nodes": 58,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/412301",
+   "title": "Закон об обеспечении неприкосновенности государственных служащих",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412301/",
+   "sha256": "07f6a2c60df5e426f139b406e93f470a33bf290562b5f4a14b5662a9da8dc543",
+   "size": 19986,
+   "path": "docs/server_mirage_412301.0f213645d2a3.json",
+   "stats": {
+    "nodes": 30,
+    "punishments": 0,
+    "images": 2
+   }
+  },
+  {
+   "id": "server/mirage/412330",
+   "title": "Закон об оружии",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412330/",
+   "sha256": "66f944549b0c6c59ebbdeb28687db5cff5815173f77c6ad39c48af31ef50634a",
+   "size": 42978,
+   "path": "docs/server_mirage_412330.18614d13350e.json",
+   "stats": {
+    "nodes": 91,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/415027",
+   "title": "Закон об особом положении",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/415027/",
+   "sha256": "baf783df0974626e6af3952c75c70b48e14bdad95582a042a928984b80db87e8",
+   "size": 29006,
+   "path": "docs/server_mirage_415027.e5896cbaa7c8.json",
+   "stats": {
+    "nodes": 37,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/412288",
+   "title": "Кодекс о судопроизводстве и статусе судей",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412288/",
+   "sha256": "1c0c37e06bac52a0420a3f12d23de558d6c9746f693f034e7e468d16985051cc",
+   "size": 297208,
+   "path": "docs/server_mirage_412288.bb16852842dc.json",
+   "stats": {
+    "nodes": 610,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/414030",
+   "title": "Конституция штата San Andreas",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/414030/",
+   "sha256": "2937972f885b7ac5972315e2f494c9938c80112f844a066f0f08e8c05ae015a4",
+   "size": 74268,
+   "path": "docs/server_mirage_414030.1aa644887b2f.json",
+   "stats": {
+    "nodes": 101,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/414045",
+   "title": "Процессуальный кодекс штата San Andreas",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/414045/",
+   "sha256": "3c6ab203da8c60ce3560f88f7aaa950d2f1c18cc4b24bcb38f81549e10bf3488",
+   "size": 160316,
+   "path": "docs/server_mirage_414045.d96bc665604b.json",
+   "stats": {
+    "nodes": 265,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/414064",
+   "title": "Трудовой кодекс штата San Andreas",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/414064/",
+   "sha256": "e6c18303513813a1b1d84ba2b48e21844a61a46482481dd816551cf315614285",
+   "size": 40515,
+   "path": "docs/server_mirage_414064.f592d9234416.json",
+   "stats": {
+    "nodes": 51,
+    "punishments": 0,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/414308",
+   "title": "Уголовный кодекс штата San Andreas",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/414308/",
+   "sha256": "b52cb4156c28784ac58db745d0e6ebd6304f718236ba05d4e2af41be80887df3",
+   "size": 231623,
+   "path": "docs/server_mirage_414308.f1ed8195788e.json",
+   "stats": {
+    "nodes": 374,
+    "punishments": 141,
+    "images": 0
+   }
+  },
+  {
+   "id": "server/mirage/412296",
+   "title": "Этический кодекс штата San Andreas",
+   "scope": "server",
+   "serverId": "mirage",
+   "category": "Законодательная база",
+   "sourceUrl": "https://forum.nova-rp.com/threads/412296/",
+   "sha256": "92c6548f9656ab78e9a32e5e0fa9fb30cbef86e21a1aca28a8fbd5b85ff6a57e",
+   "size": 48771,
+   "path": "docs/server_mirage_412296.7eca167f4d57.json",
+   "stats": {
+    "nodes": 88,
+    "punishments": 0,
+    "images": 0
+   }
+  }
+ ],
+ "changelog": "changelog/2027.01.01-1419.json"
+}
