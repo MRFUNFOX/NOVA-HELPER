@@ -2,8 +2,23 @@
   // Основное окно — Центр (с 0.9.14, дизайн утверждён 10.12.2026). Правила, законы, поиск, скупщики и ИИ —
   // в меню в игре (Alt+Q); здесь — состояние хелпера, обновления, плагины, настройки и «Управление».
   import { untrack } from 'svelte';
+<<<<<<< ours
   import { fly, fade, scale } from 'svelte/transition';
   import Center from './lib/components/center/Center.svelte';
+=======
+  import { fly, fade } from 'svelte/transition';
+  import TitleBar from './lib/components/TitleBar.svelte';
+  import Garland from './lib/components/Garland.svelte';
+  import Sidebar from './lib/components/Sidebar.svelte';
+  import DocView from './lib/components/DocView.svelte';
+  import DocSkeleton from './lib/components/DocSkeleton.svelte';
+  import SearchResults from './lib/components/SearchResults.svelte';
+  import Changes from './lib/components/Changes.svelte';
+  import CategoryView from './lib/components/CategoryView.svelte';
+  import ServerPick from './lib/components/ServerPick.svelte';
+  import SettingsView from './lib/components/SettingsView.svelte';
+  import BuyersView from './lib/components/BuyersView.svelte';
+>>>>>>> theirs
   import { initAskGame } from './lib/askGame';
   import { learn } from './lib/learn.svelte';
   import { prices } from './lib/prices.svelte';
@@ -109,7 +124,75 @@
   {#if firstRun}
     <Wizard />
   {:else}
+<<<<<<< ours
     <Center />
+=======
+    <Sidebar />
+    <div class="column">
+      <TitleBar onSearchKey={(e) => results?.onKey(e)} />
+      {#if festive}<Garland />{/if}
+      {#if app.pinsEnabled && app.gameFullscreen}
+        <!-- Поверх полноэкранной игры Windows ничего не показывает -->
+        <p class="game-warn" role="status">
+          <Icon name="alert" size={15} />
+          <span><b>GTA запущена в полноэкранном режиме</b> — программа и закреплённые пункты не видны поверх игры. В настройках игры: Графика → Тип экрана → «Оконный без рамки».</span>
+        </p>
+      {/if}
+      <div class="body">
+        <main bind:this={main}>
+          {#if !started || !app.loaded || (app.updating && !app.ready)}
+            <DocSkeleton />
+          {:else}
+            {#key screen}
+              <div class="screen">
+                {#if app.query.trim()}
+                  <SearchResults bind:this={results} />
+                {:else if app.view.kind === 'settings'}
+                  <SettingsView />
+                {:else if app.view.kind === 'admin' && learn.staff}
+                  <AdminView />
+                {:else if app.view.kind === 'buyers' && app.buyersEnabled}
+                  <BuyersView />
+                {:else if app.view.kind === 'calc' && app.calcEnabled}
+                  <CalcView page />
+                {:else if app.view.kind === 'changes'}
+                  <Changes />
+                {:else if app.section === 'laws' && (app.needServer || app.pickServer)}
+                  <ServerPick />
+                {:else if app.section === 'laws' && !app.categories.length}
+                  <div class="empty">
+                    <div class="card">
+                      <span class="empty-ico"><Icon name="scale" size={22} /></span>
+                      <h1>Законы {app.serverName} скоро появятся</h1>
+                      <p>Законы этого сервера ещё не добавлены в программу. Они скачаются сами, как только появятся. Правила проекта уже работают.</p>
+                      <button class="btn" onclick={() => (app.pickServer = true)}>Сменить сервер</button>
+                    </div>
+                  </div>
+                {:else if app.view.kind === 'category'}
+                  <CategoryView category={app.view.category} />
+                {:else if currentDoc}
+                  <DocView doc={currentDoc} />
+                {:else}
+                  <div class="empty">
+                    <div class="card">
+                      <span class="empty-ico"><Icon name="download" size={22} /></span>
+                      <h1>Правила ещё не скачаны</h1>
+                      <p>Нужен интернет, чтобы один раз скачать правила с сервера. Дальше они работают и без него.</p>
+                      <button class="btn primary" onclick={() => app.applyUpdate(false)} disabled={app.updating}>
+                        <Icon name="download" size={16} />{app.updating ? 'Скачиваю…' : 'Скачать правила'}
+                      </button>
+                      {#if app.updateError}<p class="error">{app.updateError}</p>{/if}
+                    </div>
+                  </div>
+                {/if}
+              </div>
+            {/key}
+          {/if}
+        </main>
+        {#if app.aiOpen && app.aiEnabled}<AiPanel />{/if}
+      </div>
+    </div>
+>>>>>>> theirs
   {/if}
   <UpdateDialog />
   {#if ai.setupOpen && !firstRun && app.aiEnabled}

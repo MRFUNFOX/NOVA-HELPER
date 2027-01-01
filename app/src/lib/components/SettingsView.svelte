@@ -3,7 +3,11 @@
 </script>
 
 <script lang="ts">
+<<<<<<< ours
   // Карточки одного раздела настроек. Список разделов и оформление — SettingsPanel.
+=======
+  import { serverById } from '../servers';
+>>>>>>> theirs
   import Icon from './Icon.svelte';
   import HotkeyField from './HotkeyField.svelte';
   import { app, formatDate } from '../state.svelte';
@@ -344,7 +348,26 @@
   </section>
   {/if}
 
+<<<<<<< ours
   {#if show('rules')}
+=======
+  {#if app.hasLaws}
+  <section>
+    <h2>Сервер</h2>
+    <div class="row">
+      <div class="srv">
+        {#if serverById(app.server)}<img src={serverById(app.server)!.logo} alt="" width="30" height="30" />{/if}
+        <div>
+          <p class="value">{serverById(app.server)?.name ?? 'Не выбран'}</p>
+          <p class="hint">По его законам работают раздел «Законы» и ИИ-помощник</p>
+        </div>
+      </div>
+      <button class="btn" onclick={() => { app.setSection('laws'); app.pickServer = true; }}><Icon name="scale" size={16} />{app.server ? 'Сменить' : 'Выбрать'}</button>
+    </div>
+  </section>
+  {/if}
+
+>>>>>>> theirs
   <section>
     <h2>Правила</h2>
     <div class="row">
@@ -422,6 +445,7 @@
 </div>
 
 <style>
+<<<<<<< ours
   .vol { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding-left: 48px; }
   .vol.off { opacity: 0.5; }
   .vol .value { margin: 0; min-width: 80px; }
@@ -429,6 +453,10 @@
   .vol input[type='range']::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }
   .vol input[type='range']:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
   .pct { min-width: 40px; text-align: right; font-size: var(--fs-sm); }
+=======
+  .srv { display: flex; align-items: center; gap: 12px; }
+  .srv img { display: block; flex: none; }
+>>>>>>> theirs
   .pins-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
   .pins-row .hint { margin: 0; }
   .pins-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
