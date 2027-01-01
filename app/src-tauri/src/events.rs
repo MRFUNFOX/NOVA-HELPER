@@ -217,7 +217,7 @@ fn path(app: &AppHandle) -> Option<PathBuf> {
     app.path().app_config_dir().ok().map(|d| d.join("events.json"))
 }
 
-fn now() -> i64 {
+pub(crate) fn now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
 }
 
@@ -264,7 +264,7 @@ pub fn start(app: &AppHandle) {
 
 /// Игрок сейчас в игре: GTA открыта, не свёрнута, и впереди она или меню хелпера поверх неё.
 /// Одного in_game мало: пока впереди наше окно, он помнит прошлое — и с открытым Центром считал бы, что идёт игра
-fn playing(app: &AppHandle) -> bool {
+pub(crate) fn playing(app: &AppHandle) -> bool {
     let center = app.get_webview_window("main").is_some_and(|w| w.is_focused().unwrap_or(false));
     crate::game::in_game() && !center && crate::game::running_window().is_some()
 }
@@ -313,6 +313,16 @@ fn louder(wav: &[u8], volume: u8) -> Vec<u8> {
 }
 
 fn ding() {
+    play(include_bytes!("../sounds/event.wav"));
+}
+
+/// Включён ли звук в «Мероприятиях»
+pub(crate) fn sound_on() -> bool {
+    saved().sound
+}
+
+/// Сыграть звук с громкостью из «Мероприятий»
+pub(crate) fn play(wav: &'static [u8]) {
     let volume = saved().volume;
     if volume == 0 {
         return;
@@ -321,10 +331,9 @@ fn ding() {
     {
         use windows::core::PCWSTR;
         use windows::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_FLAGS, SND_MEMORY, SND_NODEFAULT};
-        static WAV: &[u8] = include_bytes!("../sounds/event.wav");
         // Windows играет прямо из этой памяти — держим её, пока звук не остановлен
         static PLAYING: Mutex<Vec<u8>> = Mutex::new(Vec::new());
-        let next = louder(WAV, volume);
+        let next = louder(wav, volume);
         let mut buf = PLAYING.lock().unwrap_or_else(|e| e.into_inner());
         unsafe {
             // Прошлый звук остановить до того, как его память освободится
@@ -332,6 +341,15 @@ fn ding() {
             *buf = next;
             let _ = PlaySoundW(PCWSTR(buf.as_ptr() as *const u16), None, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
         }
+    }
+}
+
+/// Остановить звук
+pub(crate) fn hush() {
+    #[cfg(windows)]
+    unsafe {
+        use windows::Win32::Media::Audio::{PlaySoundW, SND_FLAGS};
+        let _ = PlaySoundW(windows::core::PCWSTR::null(), None, SND_FLAGS(0));
     }
 }
 

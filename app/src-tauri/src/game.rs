@@ -134,6 +134,24 @@ mod win {
         (ctx.found != 0).then_some(ctx.found)
     }
 
+    /// Сколько секунд работает программа, которой принадлежит окно
+    pub fn age(hwnd: isize) -> Option<u64> {
+        use windows::Win32::Foundation::FILETIME;
+        use windows::Win32::System::SystemInformation::GetSystemTimeAsFileTime;
+        use windows::Win32::System::Threading::GetProcessTimes;
+        unsafe {
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(HWND(hwnd as *mut core::ffi::c_void), Some(&mut pid as *mut u32));
+            let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+            let (mut born, mut a, mut b, mut c) = (FILETIME::default(), FILETIME::default(), FILETIME::default(), FILETIME::default());
+            let ok = GetProcessTimes(h, &mut born, &mut a, &mut b, &mut c).is_ok();
+            let _ = CloseHandle(h);
+            let t = |f: FILETIME| (u64::from(f.dwHighDateTime) << 32) | u64::from(f.dwLowDateTime);
+            // Единица — 100 наносекунд
+            ok.then(|| t(GetSystemTimeAsFileTime()).saturating_sub(t(born)) / 10_000_000)
+        }
+    }
+
     /// Активное приложение работает в исключительном полноэкранном режиме (Direct3D)
     pub fn exclusive_fullscreen() -> bool {
         unsafe { SHQueryUserNotificationState().map(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN).unwrap_or(false) }
@@ -150,6 +168,7 @@ mod win {
     pub fn exe(_pid: u32) -> Option<String> { None }
     pub fn rect(_hwnd: isize) -> Option<(i32, i32, i32, i32)> { None }
     pub fn exclusive_fullscreen() -> bool { false }
+    pub fn age(_hwnd: isize) -> Option<u64> { None }
     pub fn find_game(_is_game: fn(&str) -> bool, _minimized: bool) -> Option<isize> { None }
 }
 
@@ -157,6 +176,11 @@ mod win {
 /// а клавиша сразу ведёт в меню поверх игры. Возвращает окно игры.
 pub fn running_window() -> Option<isize> {
     win::find_game(is_game_exe, false)
+}
+
+/// Сколько секунд назад запустили игру (окно видимо и не свёрнуто)
+pub fn running_secs() -> Option<u64> {
+    win::age(running_window()?)
 }
 
 /// Игра запущена (и свёрнутая тоже) — для главной Центра: «Игра найдена» или «Ждём игру».

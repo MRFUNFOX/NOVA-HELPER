@@ -34,6 +34,7 @@ mod settings;
 mod sync;
 mod update;
 mod names;
+mod newyear;
 mod notice;
 mod voice;
 mod wiki;
@@ -257,6 +258,8 @@ pub fn run() {
             events::events_shown,
             events::events_sound,
             events::events_schedule,
+            newyear::newyear_ready,
+            newyear::newyear_shown,
             update::update_check,
             update::update_install,
             names::name_count,
@@ -349,6 +352,8 @@ pub fn run() {
             game::watch(handle.clone());
             // Напоминания о мероприятиях
             events::start(&handle);
+            // Новогоднее поздравление (по 7 января)
+            newyear::start(&handle);
             // Плагин «Запись и откат»: клавиши и сторож, если установлен
             recorder::start(&handle);
             // Меню поверх игры создаётся, когда игрок заходит в GTA (game::watch → gamemenu::game_changed)
