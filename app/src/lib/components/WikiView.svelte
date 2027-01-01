@@ -260,7 +260,7 @@
               </button>
               <button class="rt" onclick={() => go('zones')}>
                 <img class="rt-bg" src={TILE_BG} alt="" loading="lazy" decoding="async" />
-                <span class="chip more">NEW</span>
+                <span class="chip" class:more={isNew('zones')}>{isNew('zones') ? 'NEW' : 'Карта'}</span>
                 <img class="rt-art own" src={zonesArt} alt="" decoding="async" />
                 <span class="rt-b"><b>Карта зон</b><small>Зелёные и красные</small></span>
                 {@render arrow()}

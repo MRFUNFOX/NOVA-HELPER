@@ -6,6 +6,8 @@
   import { LAND, OVERVIEW, WORLD, tileUrl, tilesFor } from '../housemap';
   import island from '../../assets/island.webp';
   import data from '../zones.json';
+  import { markSeen } from '../newmark.svelte';
+  markSeen('zones');
 
   type Kind = 'green' | 'red' | 'ghetto' | 'sub';
   const KINDS: { id: Kind; name: string; color: string; brief: string; rules: string[] }[] = [

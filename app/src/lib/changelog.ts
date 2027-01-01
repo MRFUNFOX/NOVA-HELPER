@@ -19,6 +19,15 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.77',
+    date: '2027-01-01',
+    test: true,
+    items: [
+      'Карта зон в «Вики»: зелёные зоны, людные места, гетто и субмарина. Наведите на зону — увидите, что в ней запрещено',
+      'Лишние зоны можно скрыть в фильтре над картой',
+    ],
+  },
+  {
     version: '0.9.76',
     date: '2027-01-01',
     test: true,

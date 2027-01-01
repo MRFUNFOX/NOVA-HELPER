@@ -53,7 +53,7 @@
     ...(app.aiEnabled ? [{ id: 'ai' as ToolId, name: 'ИИ-помощник', text: app.aiPaused ? 'Технические работы' : 'Вопрос своими словами', icon: 'spark' as const }] : []),
   ]);
   /** Новое в «Вики» — раздел «Недвижимость» */
-  const fresh = (id: ToolId) => isNew(id) || (id === 'wiki' && isNew('houses'));
+  const fresh = (id: ToolId) => isNew(id) || (id === 'wiki' && (isNew('houses') || isNew('zones')));
   let ddOpen = $state(false);
   let ddBox: HTMLElement | undefined = $state();
   function pick(id: ToolId) {
