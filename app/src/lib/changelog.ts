@@ -19,6 +19,15 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.76',
+    date: '2027-01-01',
+    test: true,
+    items: [
+      'На закреплённых поверх игры законах видно, какого они сервера: логотип и название справа сверху',
+      'Длинный путь к закону в закрепе сокращается под ширину окна: «О статусе LSPD › Гл. I», «УК › Часть I»',
+    ],
+  },
+  {
     version: '0.9.75',
     date: '2027-01-01',
     test: true,
