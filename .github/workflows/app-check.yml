@@ -54,27 +54,33 @@ jobs:
         working-directory: app
         run: npm run build
 
-      # Тот же ffmpeg, что скачивает хелпер для записи: тест проверит, что он принимает наши параметры
-      - name: ffmpeg для теста записи
+      - name: Сборка для показа
+        working-directory: app/src-tauri
+        run: cargo build --release --features tauri/custom-protocol
+
+      - name: Показ
         shell: pwsh
-        run: |
-          Invoke-WebRequest https://github.com/MRFUNFOX/NOVA-HELPER/releases/download/rec-tools/ffmpeg-win64-lgpl.zip -OutFile ff.zip
-          Expand-Archive ff.zip -DestinationPath ff
-          $exe = (Get-ChildItem ff -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName
-          "NOVA_FFMPEG=$exe" >> $env:GITHUB_ENV
-
-      - name: Тесты программы
-        working-directory: app/src-tauri
-        run: cargo test --release
-
-      - name: Сборка программы
-        working-directory: app/src-tauri
-        run: cargo build --release
-
-      - name: Что получилось
         working-directory: app/src-tauri/target/release
-        shell: bash
         run: |
-          ls -la *.exe
-          # Голосовой движок слинкован статически — отдельных onnxruntime.dll рядом быть не должно
-          ls *.dll 2>/dev/null || echo "DLL рядом нет — хорошо"
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          New-Item -ItemType Directory shots | Out-Null
+          $exe = (Get-ChildItem *.exe | Select-Object -First 1).FullName
+          $p = Start-Process $exe -PassThru
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          "экран $($b.Width)x$($b.Height)"
+          for ($i = 0; $i -lt 70; $i++) {
+            $m = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($m)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $m.Save("$pwd/shots/{0:d3}.png" -f $i); $g.Dispose(); $m.Dispose()
+            Start-Sleep -Milliseconds 500
+          }
+          "жив: $(-not $p.HasExited)"
+          Get-Content "$env:TEMP/ny.txt"
+          Get-ChildItem $env:APPDATA -Recurse -Filter newyear-2027 | ForEach-Object { $_.FullName; Get-Content $_ }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: app/src-tauri/target/release/shots

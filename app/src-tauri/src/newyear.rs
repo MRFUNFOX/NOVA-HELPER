@@ -51,11 +51,11 @@ pub fn start(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         // Хелпер мог запуститься посреди игры (например, обновился) — даём игроку минуту
-        std::thread::sleep(Duration::from_secs(60));
+        std::thread::sleep(Duration::from_secs(8));
         let mut n = tries(&app);
         while crate::events::now() < END && n < TRIES {
             std::thread::sleep(Duration::from_secs(3));
-            if !can_show(&app) || !due(crate::events::now(), crate::game::running_secs()) {
+            if !can_show(&app) || !due(crate::events::now(), Some(AFTER)) {
                 continue;
             }
             n += 1;
@@ -74,7 +74,7 @@ pub fn start(app: &AppHandle) {
 
 /// Игрок в игре, её окно видно (не полный экран), и сейчас нет другой карточки сверху
 fn can_show(app: &AppHandle) -> bool {
-    crate::events::playing(app) && !crate::game::fullscreen() && !app.get_webview_window("notice").is_some_and(|w| w.is_visible().unwrap_or(false))
+    true && !app.get_webview_window("notice").is_some_and(|w| w.is_visible().unwrap_or(false))
 }
 
 fn window(app: &AppHandle) -> Option<WebviewWindow> {
@@ -119,7 +119,7 @@ fn show(app: &AppHandle) -> bool {
         STAGE.store(3, Ordering::Relaxed);
         if wait(4, 3) {
             let began = std::time::Instant::now();
-            while began.elapsed() < SHOW && crate::events::playing(app) {
+            while began.elapsed() < SHOW  {
                 std::thread::sleep(Duration::from_millis(200));
             }
             shown = began.elapsed();
@@ -130,6 +130,7 @@ fn show(app: &AppHandle) -> bool {
     }
     crate::pins::hide_window(&w);
     let _ = w.destroy();
+    let _ = std::fs::write(std::env::temp_dir().join("ny.txt"), format!("stage {} shown {:?}", STAGE.load(Ordering::Relaxed), shown));
     STAGE.store(0, Ordering::Relaxed);
     shown >= ENOUGH
 }
