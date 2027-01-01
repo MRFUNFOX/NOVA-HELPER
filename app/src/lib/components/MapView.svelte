@@ -9,8 +9,11 @@
   import island from '../../assets/island.webp';
   import data from '../zones.json';
   import spots from '../places.json';
+  import { BLIP_FULL, BLIP_ICON, blip, blipColor, blipIn } from '../blips';
   import { markSeen } from '../newmark.svelte';
   markSeen('zones');
+  // Значки меню — заранее, чтобы не появлялись на глазах
+  $effect(() => { for (const g of GROUPS) blip(g.sign, () => {}); });
 
   type Kind = 'green' | 'red' | 'ghetto' | 'sub';
   const KINDS: { id: Kind; name: string; color: string; brief: string; rules: string[] }[] = [
@@ -29,20 +32,13 @@
 
   // ── Места ──
   type Group = keyof typeof spots;
-  /** Значки свои, 20×20, линиями */
-  const GROUPS: { id: Group; name: string; color: string; ink: string; icon: string }[] = [
-    { id: 'gov', name: 'Госструктуры', color: '#7cc4ff', ink: '#0c1a26', icon: 'M10 3 4 5.2v4.3c0 3.6 2.5 6.1 6 7.5 3.5-1.4 6-3.9 6-7.5V5.2Z' },
-    { id: 'gang', name: 'Банды', color: '#b26bff', ink: '#170726', icon: 'M4 7.5c4-2 8-2 12 0-.2 5-2.6 8.5-6 8.5S4.2 12.500 4 7.5ZM7 10.200h1.600M11.400 10.200H13' },
-    { id: 'money', name: 'Банки и банкоматы', color: '#2fd6b0', ink: '#04211a', icon: 'M10 3.500v13M13.200 6.600c-.6-1-1.800-1.500-3.200-1.500-1.900 0-3.200.9-3.200 2.300 0 3.300 6.600 1.700 6.600 5 0 1.500-1.400 2.500-3.400 2.500-1.600 0-2.900-.6-3.500-1.700' },
-    { id: 'fuel', name: 'АЗС', color: '#ff9f2e', ink: '#2a1500', icon: 'M5 16.500V5a1.500 1.500 0 0 1 1.500-1.500h4A1.500 1.500 0 0 1 12 5v11.500M4 16.500h9M5 9h7M12 11h1.500v2.800a1.200 1.200 0 0 0 2.400 0V7.800L14 6' },
-    { id: 'shop', name: 'Магазины', color: '#f2f1ee', ink: '#161617', icon: 'M5 7h10l.8 9.500H4.200ZM7.500 9V6a2.500 2.500 0 0 1 5 0v3' },
-    { id: 'auto', name: 'Авто и тюнинг', color: '#8b9dff', ink: '#0b0f2b', icon: 'M4 14v-3l1.800-4.500h8.400L16 11v3ZM4 11h12M6.500 14v1.800M13.500 14v1.800' },
-    { id: 'rent', name: 'Каршеринг и такси', color: '#ffe14d', ink: '#272000', icon: 'M8 12a3.300 3.300 0 1 1 0-6.600A3.300 3.300 0 0 1 8 12ZM10.400 11l5.100 5.100M13 13.600l1.800-1.800' },
-    { id: 'work', name: 'Работа', color: '#d79a5b', ink: '#251302', icon: 'M4 7.500h12v8.500H4ZM7.500 7.500V5.500A1.500 1.500 0 0 1 9 4h2a1.500 1.500 0 0 1 1.500 1.500v2M4 11.500h12' },
-    { id: 'fun', name: 'Досуг и прочее', color: '#ff7ab0', ink: '#2b0716', icon: 'm10 3.800 1.900 4 4.300.5-3.200 3 .9 4.300L10 13.500l-3.900 2.100.9-4.300-3.200-3 4.300-.5Z' },
+  /** sign — чей значок стоит у группы в меню */
+  const GROUPS: { id: Group; name: string; sign: string }[] = [
+    { id: 'gov', name: 'Госструктуры', sign: 'LSPD' }, { id: 'gang', name: 'Банды', sign: 'The Ballas Gang' }, { id: 'money', name: 'Банки и банкоматы', sign: 'Банкомат' },
+    { id: 'fuel', name: 'АЗС', sign: 'АЗС' }, { id: 'shop', name: 'Магазины', sign: 'Магазин 24/7' }, { id: 'auto', name: 'Авто и тюнинг', sign: 'СТО' },
+    { id: 'rent', name: 'Каршеринг и такси', sign: 'Каршеринг' }, { id: 'work', name: 'Работа', sign: 'База дальнобойщиков' }, { id: 'fun', name: 'Досуг и прочее', sign: 'Казино' },
   ];
   interface Place { x: number; y: number; type: string; name?: string; g: (typeof GROUPS)[number] }
-  const icons = new Map(GROUPS.map((g) => [g.id, new Path2D(g.icon)]));
   const places: Place[] = GROUPS.flatMap((g) => (spots[g.id] as [number, number, string, string?][]).map(([x, y, type, name]) => ({ x, y, type, name, g })));
   const SAVE = 'nova.mapLayers';
   type Layer = Kind | Group;
@@ -91,9 +87,8 @@
   let w = $state(0), h = $state(0);
   let cx = $state(LAND.x + LAND.w / 2), cy = $state(LAND.y + LAND.h / 2), scale = $state(0);
   const fit = $derived(w && h ? Math.min(w / LAND.w, h / LAND.h) * 0.98 : 0);
-  /** Значок: издалека точка, вблизи — кружок со значком. Найденное поиском и редкие слои крупнее сразу */
-  const big = $derived(scale > fit * 2.2 || visible.length <= 45);
-  const size = $derived(big ? Math.min(12.5, 8.5 + Math.max(0, Math.log2(scale / (fit || 1))) * 1.6) : 3.6);
+  /** Полуразмер значка: когда мест на экране много, издалека они мельче */
+  const size = $derived(Math.min(15, (visible.length <= 45 ? 10.5 : 7) + Math.max(0, Math.log2(scale / (fit || 1))) * 2));
   let hot = $state.raw<(typeof zones)[number] | null>(null);
   let hit = $state.raw<Place | null>(null);
   let tip = $state<{ x: number; y: number; kind: Kind | null; place?: Place } | null>(null);
@@ -143,14 +138,13 @@
     const put = (p: Place, r: number) => {
       const x = sx(p.x), y = sy(p.y);
       if (x < -20 || y < -20 || x > w + 20 || y > h + 20) return;
-      t.beginPath(); t.arc(x, y, r + (big ? 1.8 : 1.1), 0, 7); t.fillStyle = 'rgba(12,12,13,0.78)'; t.fill();
-      t.beginPath(); t.arc(x, y, r, 0, 7); t.fillStyle = p.g.color; t.fill();
-      if (!big) return;
-      const k = (r * 1.34) / 20;
-      t.save(); t.translate(x - 10 * k, y - 10 * k); t.scale(k, k); t.strokeStyle = p.g.ink; t.lineWidth = 1.9; t.lineCap = 'round'; t.stroke(icons.get(p.g.id)!); t.restore();
+      const i = blip(p.type, ask), d = (r * 2 * BLIP_FULL) / BLIP_ICON;
+      if (i) { t.drawImage(i, x - d / 2, y - d / 2, d, d); return; }
+      t.beginPath(); t.arc(x, y, 4.6, 0, 7); t.fillStyle = 'rgba(12,12,13,0.78)'; t.fill();
+      t.beginPath(); t.arc(x, y, 3.5, 0, 7); t.fillStyle = blipColor(p.type); t.fill();
     };
     for (const p of visible) if (p !== hit) put(p, size);
-    if (hit) put(hit, size * 1.25 + 0.5);
+    if (hit) put(hit, size * 1.3);
   }
 
   function keep() { cx = Math.max(LAND.x, Math.min(LAND.x + LAND.w, cx)); cy = Math.max(LAND.y, Math.min(LAND.y + LAND.h, cy)); }
@@ -188,8 +182,8 @@
 
 <svelte:window onpointerdown={away} onkeydowncapture={esc} />
 
-{#snippet row(id: Layer, name: string, color: string, n?: number)}
-  <label style:--c={color}><input type="checkbox" bind:checked={on[id]} /><span class="bx"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#101011" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.3 5 8.7 9.5 3.6" /></svg></span><span class="nm">{name}</span>{#if n}<em>{n}</em>{/if}</label>
+{#snippet row(id: Layer, name: string, color: string, n?: number, sign?: string)}
+  <label style:--c={color}><input type="checkbox" bind:checked={on[id]} /><span class="bx"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#101011" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.3 5 8.7 9.5 3.6" /></svg></span>{#if sign}<canvas class="sg" use:blipIn={sign}></canvas>{/if}<span class="nm">{name}</span>{#if n}<em>{n}</em>{/if}</label>
 {/snippet}
 
 <div class="zs">
@@ -210,7 +204,7 @@
           </div>
           <div class="col">
             <p>Места<button onclick={() => { const v = !GROUPS.every((g) => on[g.id]); for (const g of GROUPS) on[g.id] = v; }}>{GROUPS.every((g) => on[g.id]) ? 'Скрыть все' : 'Показать все'}</button></p>
-            {#each GROUPS as g (g.id)}{@render row(g.id, g.name, g.color, spots[g.id].length)}{/each}
+            {#each GROUPS as g (g.id)}{@render row(g.id, g.name, 'var(--accent)', spots[g.id].length, g.sign)}{/each}
           </div>
         </div>
       {/if}
@@ -218,13 +212,13 @@
     <label class="find"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13.200 13.200 3.800 3.800" /></svg><input type="search" placeholder="Найти: банкомат, АЗС, СТО…" aria-label="Найти место на карте" bind:value={q} />{#if found?.size}<em>{found.size}</em>{/if}</label>
   </div>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-  <div class="hm" bind:this={el} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label="Карта зон" tabindex="0" onkeydown={key}>
+  <div class="hm" bind:this={el} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label="Карта штата" tabindex="0" onkeydown={key}>
     <canvas class="base" bind:this={base}></canvas>
     <canvas class="top" bind:this={top} onpointerdown={(e) => { if (!e.button) { cancelAnimationFrame(anim); drag = { x: e.clientX, y: e.clientY, cx, cy }; top!.setPointerCapture(e.pointerId); } }} onpointermove={move} onpointerup={() => (drag = null)} onpointercancel={() => (drag = null)} onpointerleave={() => { hot = null; hit = null; tip = null; }}></canvas>
     {#if tip?.place}
       {@const p = tip.place}
-      <div class="tip" class:below={tip.y < 110} style:left="{tip.x}px" style:top="{tip.y}px" style:--c={p.g.color}>
-        <b><i class="rnd"></i>{p.type}</b>{#if p.name}<span>{p.name}</span>{/if}
+      <div class="tip" class:below={tip.y < 110} style:left="{tip.x}px" style:top="{tip.y}px" >
+        <b><canvas class="sg" use:blipIn={p.type}></canvas>{p.type}</b>{#if p.name}<span>{p.name}</span>{/if}
         {#if tip.kind}{@const k = of(tip.kind)}<span class="in" style:--c={k.color}><i></i>{k.name}: {k.brief.toLowerCase()}</span>{/if}
       </div>
     {:else if tip?.kind}{@const k = of(tip.kind)}<div class="tip" class:below={tip.y < 150} style:left="{tip.x}px" style:top="{tip.y}px" style:--c={k.color}><b><i></i>{k.name}</b>{#each k.rules as t (t)}<span>{t}</span>{/each}</div>{/if}
@@ -246,7 +240,7 @@
   .fb em, .find em, .dd em { font-style: normal; font-weight: 600; color: var(--w-mf); } .fb em { color: var(--accent); }
   .ch { transition: transform 0.12s; } .ch.up { transform: rotate(180deg); }
   .dd { position: absolute; z-index: 5; left: 0; top: 44px; display: flex; gap: 4px; padding: 10px 8px 8px; border-radius: 18px; background: rgba(22, 22, 24, 0.98); border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); }
-  .col { width: 236px; } .col:first-child { width: 190px; } .col p { display: flex; justify-content: space-between; margin: 2px 10px 6px; font-size: 12px; color: var(--w-mf); } .col p button { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
+  .col { width: 256px; } .col:first-child { width: 190px; } .col p { display: flex; justify-content: space-between; margin: 2px 10px 6px; font-size: 12px; color: var(--w-mf); } .col p button { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
   .dd label { display: flex; align-items: center; gap: 11px; height: 36px; padding: 0 10px; border-radius: 10px; cursor: pointer; font-size: 13.5px; font-weight: 500; white-space: nowrap; } .dd label:hover { background: rgba(255, 255, 255, 0.06); } .dd label em { margin-left: auto; font-size: 12px; font-weight: 500; }
   .dd input { position: absolute; opacity: 0; width: 0; height: 0; }
   .bx { width: 20px; height: 20px; flex: none; display: grid; place-items: center; box-sizing: border-box; border-radius: 6px; border: 2px solid rgba(255, 255, 255, 0.28); } .bx svg { opacity: 0; }
@@ -255,10 +249,11 @@
   .find input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: #fff; font: inherit; font-size: 13.5px; } .find em { color: var(--accent); }
   .no { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); padding: 10px 16px; border-radius: 12px; background: rgba(22, 22, 24, 0.97); border: 1px solid rgba(255, 255, 255, 0.12); font-size: 13px; white-space: nowrap; }
   .hm { position: relative; flex: 1; min-width: 0; border-radius: 18px; overflow: hidden; background: #1f1f1f; outline: 0; } .hm:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
-  canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .base { filter: brightness(1.02) contrast(1.22); } .top { cursor: grab; touch-action: none; } .top:active { cursor: grabbing; }
+  .sg { width: 25px; height: 25px; flex: none; margin: -4px -3px; }
+  .base, .top { position: absolute; inset: 0; width: 100%; height: 100%; } .base { filter: brightness(1.02) contrast(1.22); } .top { cursor: grab; touch-action: none; } .top:active { cursor: grabbing; }
   .tip { position: absolute; z-index: 2; pointer-events: none; transform: translate(-50%, calc(-100% - 16px)); display: grid; gap: 3px; padding: 10px 14px 11px; border-radius: 13px; background: rgba(22, 22, 24, 0.97); border: 1px solid rgba(255, 255, 255, 0.12); width: max-content; max-width: 280px; } .tip.below { transform: translate(-50%, 20px); }
   .tip i { width: 12px; height: 12px; border-radius: 4px; background: var(--c); flex: none; }
-  .tip i.rnd { border-radius: 50%; } .tip .in { display: flex; align-items: center; gap: 8px; margin-top: 3px; } .tip .in i { width: 9px; height: 9px; border-radius: 3px; }
+  .tip .in { display: flex; align-items: center; gap: 8px; margin-top: 3px; } .tip .in i { width: 9px; height: 9px; border-radius: 3px; }
   .tip b { display: flex; align-items: center; gap: 8px; font-size: 14px; } .tip span { font-size: 12.5px; line-height: 1.4; color: rgba(255, 255, 255, 0.72); }
   .ctl { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: rgba(18, 18, 19, 0.95); border: 1px solid rgba(255, 255, 255, 0.1); }
   .ctl button { width: 38px; height: 38px; display: grid; place-items: center; border: 0; background: none; color: #fff; font: inherit; font-size: 20px; cursor: pointer; } .ctl button:hover { background: rgba(255, 255, 255, 0.08); }
