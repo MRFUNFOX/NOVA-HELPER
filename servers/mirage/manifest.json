@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "dbVersion": "2027.01.01-1727",
- "generatedAt": "2027-01-01T17:27:16.465Z",
+ "dbVersion": "2027.01.01-2341",
+ "generatedAt": "2027-01-01T23:41:16.119Z",
  "minAppVersion": "0.1.0",
  "parserVersion": 3,
  "servers": [
@@ -150,11 +150,11 @@
    "serverId": "mirage",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412293/",
-   "sha256": "9cbba3bd40d55e18f56e1bf15d9f2619269a68826b9ecc3a6aeec15e92986d91",
-   "size": 70912,
-   "path": "docs/server_mirage_412293.5cd4d2debcec.json",
+   "sha256": "d2a7822830eba9e924e5147782c6eca214b3427baa6f81e0c51cbc30a9544d56",
+   "size": 76132,
+   "path": "docs/server_mirage_412293.9e1b20c25e95.json",
    "stats": {
-    "nodes": 143,
+    "nodes": 146,
     "punishments": 0,
     "images": 0
    }
@@ -214,9 +214,9 @@
    "serverId": "mirage",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/414305/",
-   "sha256": "52656bff794bfc78dc0f05dc85fdefdf443b78a833f8165556adf360d537b190",
+   "sha256": "31eed3173cd65ee455a44cdbb66a452e8252634b376de3d548ca84a6bb29e751",
    "size": 91516,
-   "path": "docs/server_mirage_414305.be459bef88d3.json",
+   "path": "docs/server_mirage_414305.f865c5d13d1f.json",
    "stats": {
     "nodes": 127,
     "punishments": 0,
@@ -246,9 +246,9 @@
    "serverId": "mirage",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/413374/",
-   "sha256": "a706d18fd9b7f0aa7fba443e573fd0f93d2bd2fc3318d005ec6087db43c7f047",
-   "size": 69683,
-   "path": "docs/server_mirage_413374.8ea165ba7f83.json",
+   "sha256": "8f282385a73ee099cc6345e53c8de9695c75c11fe9d5368d6a76bc2a244d4522",
+   "size": 70347,
+   "path": "docs/server_mirage_413374.cfa376d40993.json",
    "stats": {
     "nodes": 95,
     "punishments": 1,
@@ -406,11 +406,11 @@
    "serverId": "mirage",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/414045/",
-   "sha256": "3c6ab203da8c60ce3560f88f7aaa950d2f1c18cc4b24bcb38f81549e10bf3488",
-   "size": 160316,
-   "path": "docs/server_mirage_414045.d96bc665604b.json",
+   "sha256": "9706cee14a9207593ed4efc67da1538e1a4dc6a6647b9ebec730b7a7db2596b3",
+   "size": 162791,
+   "path": "docs/server_mirage_414045.3bbded59a791.json",
    "stats": {
-    "nodes": 265,
+    "nodes": 267,
     "punishments": 0,
     "images": 0
    }
@@ -464,5 +464,5 @@
    }
   }
  ],
- "changelog": "changelog/2027.01.01-1727.json"
+ "changelog": "changelog/2027.01.01-2341.json"
 }
