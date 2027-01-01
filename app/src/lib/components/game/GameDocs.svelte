@@ -29,6 +29,14 @@
 
 {#if law && (app.needServer || app.pickServer)}
 <div class="pickwrap"><ServerPick where="game" /></div>
+{:else if law && app.loaded && !groups.length}
+<!-- Законов выбранного сервера ещё нет в базе — как на рабочем столе (04.12.2026) -->
+<div class="soon">
+  <span class="soon-ico"><Icon name="scale" size={22} /></span>
+  <h2>Законы {app.serverName} скоро появятся</h2>
+  <p>Законы этого сервера ещё не добавлены в программу. Они скачаются сами, как только появятся. Правила проекта уже работают.</p>
+  <button class="btn" onclick={() => (app.pickServer = true)}>Сменить сервер</button>
+</div>
 {:else}
 <div class="docs">
   <nav class="tree" aria-label={law ? 'Разделы законов' : 'Разделы правил'}>
@@ -81,6 +89,11 @@
 {/if}
 <style>
   .pickwrap { height: 100%; overflow: auto; }
+  .soon { height: 100%; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; }
+  .soon-ico { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: rgba(255, 195, 0, .12); border: 1px solid var(--accent-line); color: var(--accent); }
+  .soon h2 { margin: 4px 0 0; font-size: 19px; font-weight: 800; color: var(--text); }
+  .soon p { margin: 0; max-width: 400px; color: var(--text-dim); font-size: 13.5px; line-height: 1.5; }
+  .soon .btn { margin-top: 6px; }
   .server { all: unset; cursor: pointer; display: block; margin: 2px 4px 6px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
   .server:hover { color: var(--text); }
   .server u { text-underline-offset: 2px; }
