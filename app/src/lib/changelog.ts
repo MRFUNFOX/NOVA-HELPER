@@ -19,6 +19,12 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.78',
+    date: '2027-01-01',
+    test: true,
+    items: ['Карта зон: гетто теперь красное, людные места — синие'],
+  },
+  {
     version: '0.9.77',
     date: '2027-01-01',
     test: true,
