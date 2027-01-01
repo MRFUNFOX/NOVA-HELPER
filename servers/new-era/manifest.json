@@ -1,9 +1,9 @@
 {
  "schema": 1,
- "dbVersion": "2026.12.04-1650",
- "generatedAt": "2026-12-04T16:50:55.124Z",
+ "dbVersion": "2027.01.01-1405",
+ "generatedAt": "2027-01-01T14:05:37.562Z",
  "minAppVersion": "0.1.0",
- "parserVersion": 1,
+ "parserVersion": 3,
  "servers": [
   {
    "id": "new-era",
@@ -22,12 +22,12 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412045/",
-   "sha256": "4504e8ad963b5b29553ae619b3e93d7c6b7fa7263b3f8da819e952ffef1f1a32",
-   "size": 102169,
-   "path": "docs/server_new-era_412045.ce23fcfbf657.json",
+   "sha256": "8a2862c075366199442d95f4664cdadf07026d8e2a098f6d98c79ea664831900",
+   "size": 63489,
+   "path": "docs/server_new-era_412045.863b000bc780.json",
    "stats": {
-    "nodes": 101,
-    "punishments": 68,
+    "nodes": 99,
+    "punishments": 42,
     "images": 0
    }
   },
@@ -38,11 +38,11 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412044/",
-   "sha256": "e4e57cbdb9466105b05c3b68aa57ef88b7a98e63d2c9b76e24424ab04ad2f9fd",
-   "size": 55685,
-   "path": "docs/server_new-era_412044.4b6e32bac562.json",
+   "sha256": "effe8070d7bbc6ffc22523a8f0ebde99cfa23a5ae83b47becfa6c96f233c0428",
+   "size": 56452,
+   "path": "docs/server_new-era_412044.2e51c0ededb4.json",
    "stats": {
-    "nodes": 75,
+    "nodes": 79,
     "punishments": 63,
     "images": 0
    }
@@ -54,11 +54,11 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412067/",
-   "sha256": "7e7522ee00e50eafba3fbf171d85119ff8077340eee333ea82da65fa1c8959d2",
-   "size": 19380,
-   "path": "docs/server_new-era_412067.fd136f4017c4.json",
+   "sha256": "cd72c7f95c32ae120006640017c819e73e27ad2d4fbdc2f13979573cffc66cb3",
+   "size": 20312,
+   "path": "docs/server_new-era_412067.686f450ced20.json",
    "stats": {
-    "nodes": 33,
+    "nodes": 37,
     "punishments": 0,
     "images": 0
    }
@@ -70,11 +70,11 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412062/",
-   "sha256": "7fc4347e1bc570bd3e1ef07a063f8755f320276d854c2ed03c2bd5cef289e019",
-   "size": 81312,
-   "path": "docs/server_new-era_412062.af248f626ce8.json",
+   "sha256": "3ed636821499b5301e7bd4649438a47a653dc553c367df6e587d810f32669e65",
+   "size": 84024,
+   "path": "docs/server_new-era_412062.b280da5e0a9c.json",
    "stats": {
-    "nodes": 133,
+    "nodes": 146,
     "punishments": 0,
     "images": 1
    }
@@ -86,11 +86,11 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412060/",
-   "sha256": "fc4d54076cb6cf1cafc7078385b9c8923fec39cfa80b2d62bff4e97dde756368",
-   "size": 32549,
-   "path": "docs/server_new-era_412060.2af34e351e25.json",
+   "sha256": "c39deb6a702b0c1570115a75d146b8484a5cd906807439e1d026a196462b6c02",
+   "size": 31499,
+   "path": "docs/server_new-era_412060.3b62cfc32d39.json",
    "stats": {
-    "nodes": 30,
+    "nodes": 22,
     "punishments": 0,
     "images": 0
    }
@@ -102,9 +102,9 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412071/",
-   "sha256": "68f3b5dba6300f785b3085b578547d7333484d155b74b6f9b0b25dc04e32a7fc",
-   "size": 50807,
-   "path": "docs/server_new-era_412071.690733bb305c.json",
+   "sha256": "95e289c26c7459a3773d801b9dc527dacf37b41b717adcf0dd371aff11b31f8e",
+   "size": 50831,
+   "path": "docs/server_new-era_412071.694ccbd94a7a.json",
    "stats": {
     "nodes": 59,
     "punishments": 0,
@@ -118,11 +118,11 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412073/",
-   "sha256": "1a79ad290997ce88f95b9204880a7b54a7cfd242cae92adf2698fb8e1a8996f1",
-   "size": 55205,
-   "path": "docs/server_new-era_412073.7d7042e6be64.json",
+   "sha256": "f2997de6196aaa5591edab654ac6d490b7fd93182df971884e6b7d01c71ac55d",
+   "size": 54105,
+   "path": "docs/server_new-era_412073.10847bac8da1.json",
    "stats": {
-    "nodes": 92,
+    "nodes": 91,
     "punishments": 0,
     "images": 0
    }
@@ -134,9 +134,9 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412041/",
-   "sha256": "b53dadc16da3acd5753dc65478bff59ffd732ed7f59e267b1a322278cdbf3025",
-   "size": 56042,
-   "path": "docs/server_new-era_412041.f7a33f979c41.json",
+   "sha256": "6532f18301d58303a2148195afb86f9919133cb94697b1e3fdfbb6b58fab72b8",
+   "size": 56088,
+   "path": "docs/server_new-era_412041.b1c3c62205b9.json",
    "stats": {
     "nodes": 110,
     "punishments": 9,
@@ -150,9 +150,9 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412064/",
-   "sha256": "200799b24ad7b8fb2d4e04aed20c8f5e60fc9ceec2a4fceb3ad52638656ea900",
-   "size": 49701,
-   "path": "docs/server_new-era_412064.cd1f9fabb6e3.json",
+   "sha256": "75b14c2d9f7e4913064ac6276af2d00da13981b17b242223ea5d0f6dbabbe0f1",
+   "size": 49624,
+   "path": "docs/server_new-era_412064.f501694c2e9e.json",
    "stats": {
     "nodes": 77,
     "punishments": 1,
@@ -166,9 +166,9 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412068/",
-   "sha256": "bc46a4be2013e5c2f117950ad13c985ab7792349b9c6fe798f99ab18f5512d32",
-   "size": 8817,
-   "path": "docs/server_new-era_412068.e122f403f2ac.json",
+   "sha256": "cbde582a41f45c63c87ebb9b5377bc67f2cca316ffc0ba31621c48915764597e",
+   "size": 8839,
+   "path": "docs/server_new-era_412068.eb2893a93fd3.json",
    "stats": {
     "nodes": 21,
     "punishments": 0,
@@ -182,9 +182,9 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412086/",
-   "sha256": "3b1d1fe22560fcbc89ba69832e698655bc003462daa6278d9ac3caaa8e921ab4",
-   "size": 28835,
-   "path": "docs/server_new-era_412086.2540f4a689e2.json",
+   "sha256": "3f472f86aa788b2ff0ca6b94d53090d8dcca379e273803f2b097000573844541",
+   "size": 28809,
+   "path": "docs/server_new-era_412086.c4d3bd1ace6f.json",
    "stats": {
     "nodes": 54,
     "punishments": 0,
@@ -198,11 +198,11 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412059/",
-   "sha256": "22f14362e4655f3d38eff07f8a287af40e8d27ffd065c83a724763356dc610a4",
-   "size": 22948,
-   "path": "docs/server_new-era_412059.e98913601551.json",
+   "sha256": "ecfb5f16ba9fd6db71c24f649a05ca25e24fd9cfb79a27c2d65554e4f994daa4",
+   "size": 17277,
+   "path": "docs/server_new-era_412059.7e04cedcccc6.json",
    "stats": {
-    "nodes": 29,
+    "nodes": 27,
     "punishments": 0,
     "images": 0
    }
@@ -214,11 +214,11 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412082/",
-   "sha256": "42357e820aad1d453992cc48eab72bae4d9d0f8ac0a54e10ddd6d2fb1e86247b",
-   "size": 38357,
-   "path": "docs/server_new-era_412082.347aad8a8d36.json",
+   "sha256": "a492d0f1810eb36d00f03f0f2e3a9e26fc22da04a9c4f2c22cc4d20cf4236ffb",
+   "size": 51310,
+   "path": "docs/server_new-era_412082.3548724f8dd8.json",
    "stats": {
-    "nodes": 31,
+    "nodes": 106,
     "punishments": 0,
     "images": 0
    }
@@ -230,9 +230,9 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412078/",
-   "sha256": "75d519ee587cd55c73202d1a6cbd7664252ce17ce4e93ccb79a6feec862214fa",
-   "size": 38383,
-   "path": "docs/server_new-era_412078.bc52b1506743.json",
+   "sha256": "6c2e062d52cd742c9fc5047b95e9be8418508348b756e1251ae94b485f34df80",
+   "size": 38271,
+   "path": "docs/server_new-era_412078.b5b4a88e2dab.json",
    "stats": {
     "nodes": 60,
     "punishments": 0,
@@ -246,9 +246,9 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412058/",
-   "sha256": "d5e8a3ef6bf737669d52194df02c380cb43f2ca9773535db0b021237462b5fe8",
-   "size": 19034,
-   "path": "docs/server_new-era_412058.e705e3c71d3b.json",
+   "sha256": "16c5cbdd50f5f4cfff30d744457375cc8163eb6247b4068bbc65377bf98a42f1",
+   "size": 19057,
+   "path": "docs/server_new-era_412058.d2e9fe9a9816.json",
    "stats": {
     "nodes": 30,
     "punishments": 0,
@@ -262,11 +262,11 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412070/",
-   "sha256": "9d3e7ec131de60f62ab73b7033966995bdc70a3571a7a2d67f98a604ac924d3e",
-   "size": 71277,
-   "path": "docs/server_new-era_412070.c330f97f8605.json",
+   "sha256": "cfa94e86edd942dba88bcefd10bc42247e8a016f4a87aa4371e9fb910089b9eb",
+   "size": 80965,
+   "path": "docs/server_new-era_412070.a4410ee688ff.json",
    "stats": {
-    "nodes": 44,
+    "nodes": 100,
     "punishments": 0,
     "images": 0
    }
@@ -278,11 +278,11 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412085/",
-   "sha256": "16acb81a6636c8b465d5616b53e07a6dae910473c14e7db288a75dc4b9c24d09",
-   "size": 25912,
-   "path": "docs/server_new-era_412085.ea5f7ad5a523.json",
+   "sha256": "137f8aa101dbd7ac22f233f77dca852b996dbf9d7ad792b3c734119c61bbc816",
+   "size": 26525,
+   "path": "docs/server_new-era_412085.50fd993b53c8.json",
    "stats": {
-    "nodes": 42,
+    "nodes": 44,
     "punishments": 0,
     "images": 0
    }
@@ -294,13 +294,13 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412053/",
-   "sha256": "f434e58edfa44e009d314e5f4f62eed1fa88c4a0a7283c0c5d44e9e8098d582c",
-   "size": 47422,
-   "path": "docs/server_new-era_412053.4c8675097fd5.json",
+   "sha256": "ae8d4b0296f30f32b3d2ebbf153be8ea6ce7f124d5f89994bc2b370b9e561af7",
+   "size": 47408,
+   "path": "docs/server_new-era_412053.f1b074912115.json",
    "stats": {
     "nodes": 57,
     "punishments": 0,
-    "images": 17
+    "images": 16
    }
   },
   {
@@ -310,11 +310,11 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412072/",
-   "sha256": "c03e83325fef0c5d1c862735475c294a3490069a28073779eadc78a49893a584",
-   "size": 14114,
-   "path": "docs/server_new-era_412072.ce4d3f215d7e.json",
+   "sha256": "d658ca69430070142310ce22417b1dd0f0104dd4d3667ec23bfdbde4473ee7d1",
+   "size": 14073,
+   "path": "docs/server_new-era_412072.fe94c67fed19.json",
    "stats": {
-    "nodes": 16,
+    "nodes": 25,
     "punishments": 0,
     "images": 0
    }
@@ -326,9 +326,9 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412084/",
-   "sha256": "4fb923992a0041ea43525c05a7ff13cb515dd25e5e230ac349fc49737090d4c8",
-   "size": 38844,
-   "path": "docs/server_new-era_412084.7d2db9737ef8.json",
+   "sha256": "905f5e0612028db805fa07930b11d58ea4e38897b42844b17cde19b9884e6116",
+   "size": 39015,
+   "path": "docs/server_new-era_412084.6eb3481c16f6.json",
    "stats": {
     "nodes": 72,
     "punishments": 0,
@@ -342,11 +342,11 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412054/",
-   "sha256": "28c23ccc0736674fdfa6a4b56fd32edf48118028106db98b467f0ad33e6d98e2",
-   "size": 63547,
-   "path": "docs/server_new-era_412054.417f658caf40.json",
+   "sha256": "db5887fa15ecdd37700273e9da10f54e053fa597cb27bd31b291fcf3ce215fd6",
+   "size": 63443,
+   "path": "docs/server_new-era_412054.a17cf6533391.json",
    "stats": {
-    "nodes": 86,
+    "nodes": 83,
     "punishments": 0,
     "images": 0
    }
@@ -358,9 +358,9 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412080/",
-   "sha256": "e616bcb27ce6c51022fb8ea708be895a84c12f7da6b3dbe4a5c272a72d65b143",
-   "size": 57241,
-   "path": "docs/server_new-era_412080.a69ca263e6bd.json",
+   "sha256": "8fab26f39a9a02c55c49c03780ada640e68559a54d1bbf920f6e83f6ba632908",
+   "size": 57609,
+   "path": "docs/server_new-era_412080.5ae593e24be4.json",
    "stats": {
     "nodes": 105,
     "punishments": 0,
@@ -374,11 +374,11 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412083/",
-   "sha256": "6bd80d995c04464f2c2a657b10458090468f7feff0e80d3fefdadb2d95111d4e",
-   "size": 57201,
-   "path": "docs/server_new-era_412083.6f3cbd8c733c.json",
+   "sha256": "b1fde4320dc84b39253eaab4a8631aa36b389acc0a0d1cdc27662c39d5576b1b",
+   "size": 58601,
+   "path": "docs/server_new-era_412083.614d6711a5ca.json",
    "stats": {
-    "nodes": 70,
+    "nodes": 75,
     "punishments": 0,
     "images": 0
    }
@@ -390,11 +390,11 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412077/",
-   "sha256": "9d2c7cc8c9e360699836255f14b2290076ce921595ce10fc65d740385de66972",
-   "size": 42213,
-   "path": "docs/server_new-era_412077.b900e2569865.json",
+   "sha256": "665dcdf0ed2e4d36b692c52e75c55393685b4633d22d28d04ee011509cb3802b",
+   "size": 43160,
+   "path": "docs/server_new-era_412077.fc0224eee643.json",
    "stats": {
-    "nodes": 38,
+    "nodes": 42,
     "punishments": 0,
     "images": 0
    }
@@ -406,11 +406,11 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412057/",
-   "sha256": "db7295e00bf8d58e17cb6fb384860a922a294e3dae0c72229e09bc2b55953555",
-   "size": 67043,
-   "path": "docs/server_new-era_412057.c62937c2fcc7.json",
+   "sha256": "3d2f9648abb50bcaa90fc2e78d2874523719150b7da732a617e29b6e30f1f344",
+   "size": 60759,
+   "path": "docs/server_new-era_412057.1798db0d0056.json",
    "stats": {
-    "nodes": 83,
+    "nodes": 44,
     "punishments": 0,
     "images": 0
    }
@@ -422,11 +422,11 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412069/",
-   "sha256": "725e15818e3d5f5b763ac56b7a8da4c2391c86d5a11bd937c36e2f39eaea637a",
-   "size": 28353,
-   "path": "docs/server_new-era_412069.7c52bdd01ae7.json",
+   "sha256": "c1db789fd0610a20e03525347fbd2435ad791177b0f0323a71f7d8862bc7004a",
+   "size": 27793,
+   "path": "docs/server_new-era_412069.7855afd46b56.json",
    "stats": {
-    "nodes": 50,
+    "nodes": 46,
     "punishments": 0,
     "images": 0
    }
@@ -438,11 +438,11 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412075/",
-   "sha256": "0b274b166624508291dca03630c110da98a409954b263f1e67803b8f64bf8a80",
-   "size": 17382,
-   "path": "docs/server_new-era_412075.97fb8f80efd4.json",
+   "sha256": "050978404804cc6528134cf6caacea8534b62bbd7e909002e6329c132e57a7a2",
+   "size": 22489,
+   "path": "docs/server_new-era_412075.60485060f166.json",
    "stats": {
-    "nodes": 21,
+    "nodes": 50,
     "punishments": 0,
     "images": 0
    }
@@ -454,11 +454,11 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412049/",
-   "sha256": "c94e046ceafcf1e8b109e1cb0447a975e851aa11139760f4c1d6594f79684230",
-   "size": 241539,
-   "path": "docs/server_new-era_412049.3453baa3d348.json",
+   "sha256": "16b490eb1624b9566727e319f3449db87e3a27e1de1bbe1d5a7e7339d48fea1d",
+   "size": 216150,
+   "path": "docs/server_new-era_412049.10f665507540.json",
    "stats": {
-    "nodes": 394,
+    "nodes": 386,
     "punishments": 0,
     "images": 0
    }
@@ -470,11 +470,11 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412038/",
-   "sha256": "35d5cab656fbdb2603e938f75266419c6354dc3e2ae48fc98305f5770ad388a3",
-   "size": 76251,
-   "path": "docs/server_new-era_412038.52fc460a94ef.json",
+   "sha256": "00591dac19e3050d46a0ed1eedb015d11618fcdf6eb18896de94e1f36e2d31e0",
+   "size": 103316,
+   "path": "docs/server_new-era_412038.a6cafb7e0c61.json",
    "stats": {
-    "nodes": 98,
+    "nodes": 255,
     "punishments": 0,
     "images": 0
    }
@@ -486,11 +486,11 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412042/",
-   "sha256": "45552f4397e7545f2537d9c7bf368d064fbb92aa3bf2b66b8bd134cfc9c135f5",
-   "size": 194777,
-   "path": "docs/server_new-era_412042.cfe83fe9dafc.json",
+   "sha256": "f31c776bc0d2a6efb5c1986f31b12638fc28fe11e094c8d048bd79a1150edac3",
+   "size": 88178,
+   "path": "docs/server_new-era_412042.cb35869240b0.json",
    "stats": {
-    "nodes": 296,
+    "nodes": 139,
     "punishments": 0,
     "images": 0
    }
@@ -502,11 +502,11 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412048/",
-   "sha256": "28d64057d02bb63f03afdf8e1b6abfd04a77591931272277cae3b2d223f48e04",
-   "size": 90728,
-   "path": "docs/server_new-era_412048.3a9b04132472.json",
+   "sha256": "45c4acd88dc155831cfd2964060e09500a55cc1ad5ce2e38a1eb6e185f5ee348",
+   "size": 110142,
+   "path": "docs/server_new-era_412048.45c31aaa7871.json",
    "stats": {
-    "nodes": 66,
+    "nodes": 174,
     "punishments": 0,
     "images": 0
    }
@@ -518,12 +518,12 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412046/",
-   "sha256": "51879d1fa2b1512a8f5af518426ae3ee6e4f79992ae96eb3738a8377cffc67de",
-   "size": 148789,
-   "path": "docs/server_new-era_412046.649fe1235c1c.json",
+   "sha256": "f7e715b4d576ddd216313c7bb841d03c2c17a012c955578fd948e30302e7bf76",
+   "size": 91311,
+   "path": "docs/server_new-era_412046.4c84e37f110b.json",
    "stats": {
-    "nodes": 194,
-    "punishments": 106,
+    "nodes": 146,
+    "punishments": 77,
     "images": 0
    }
   },
@@ -534,9 +534,9 @@
    "serverId": "new-era",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/412050/",
-   "sha256": "1130dadfa656472a18afd353cc0978e517973dacf4c6bc9fcffc5312da2a223e",
-   "size": 22370,
-   "path": "docs/server_new-era_412050.887d3f48a2a4.json",
+   "sha256": "13906dd6c50a7a9aef0861b9e95fa5211317b5dd6f519eb162cc11f15cecd1fc",
+   "size": 22356,
+   "path": "docs/server_new-era_412050.919f47aefd17.json",
    "stats": {
     "nodes": 35,
     "punishments": 0,
