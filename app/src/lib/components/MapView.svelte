@@ -11,7 +11,7 @@
   import spots from '../places.json';
   import { BLIP_FULL, BLIP_ICON, blip, blipColor, blipIn } from '../blips';
   import { houses, money } from '../houses.svelte';
-  import { BIZ, GREEN, GUIDES, bizNotes } from '../places';
+  import { BIZ, GREEN, GUIDES, bizNotes, bizRows } from '../places';
   import { wiki } from '../wiki.svelte';
   import { markSeen } from '../newmark.svelte';
   /** Открыть статью вики */
@@ -66,7 +66,7 @@
   let q = $state('');
   const norm = (t: string) => t.toLowerCase().replaceAll('ё', 'е');
   /** Как говорят игроки → как подписано */
-  const SLANG: Record<string, string> = { заправка: 'азс', заправки: 'азс', аммунация: 'оружейный', амуниция: 'оружейный', больничка: 'больница', емс: 'больница', ems: 'больница', мэрия: 'правительство', тюрьма: 'исправительная', полиция: 'lspd', шериф: 'sahp', барбер: 'барбершоп', парикмахерская: 'барбершоп', сервис: 'сто', электрозаправка: 'зарядка', электрозаправки: 'зарядка', балласы: 'ballas', баллас: 'ballas', вагос: 'vagos', фамилис: 'families', фэмилис: 'families', грув: 'families', марабунта: 'marabunta', бладс: 'bloods', блад: 'bloods' };
+  const SLANG: Record<string, string> = { заправка: 'азс', заправки: 'азс', аммунация: 'оружейный', амуниция: 'оружейный', больничка: 'больница', емс: 'больница', ems: 'больница', мэрия: 'правительство', тюрьма: 'исправительная', полиция: 'lspd', шериф: 'sahp', барбер: 'барбершоп', парикмахерская: 'барбершоп', сервис: 'сто', зарядка: 'электрозаправк', электрозаправки: 'электрозаправк', балласы: 'ballas', баллас: 'ballas', вагос: 'vagos', фамилис: 'families', фэмилис: 'families', грув: 'families', марабунта: 'marabunta', бладс: 'bloods', блад: 'bloods' };
   const found = $derived.by(() => {
     let t = norm(q.trim());
     if (t.length < 2) return null;
@@ -112,16 +112,28 @@
   const own = $derived(pick?.id ? houses.biz.get(pick.id) : undefined);
   const arts = $derived((pick ? (GUIDES[pick.type] ?? []) : []).flatMap((id) => wiki.article(id) ?? []));
   const biz = $derived(pick?.id ? wiki.article(BIZ) : undefined);
-  const more = $derived(bizNotes(biz, pick?.type ?? ''));
+  const more = $derived(bizRows(bizNotes(biz, pick?.type ?? '')));
   /** «Чтение 4 минуты» и дата статьи — не про место */
   const facts = $derived((arts[0]?.facts ?? []).filter((f) => !/^(чтение|обновлено)$/i.test(f.k)).slice(0, 4));
-  const inZone = $derived(pick ? zoneAt(pick.x, pick.y, true)?.kind : undefined);
+  const rows = $derived([...more.rows, ...facts]);
+  const zone = $derived(pick ? (GREEN.has(pick.type) ? 'green' : zoneAt(pick.x, pick.y, true)?.kind) : undefined);
+  const guides = $derived([...arts, ...(biz ? [biz] : [])]);
+  type Tab = 'place' | 'zone' | 'guides';
+  let tab = $state<Tab>('place');
+  const tabs = $derived<[Tab, string][]>([['place', 'Место'], ...(zone ? [['zone', 'Зона'] as [Tab, string]] : []), ...(guides.length ? [['guides', 'Гайды'] as [Tab, string]] : [])]);
+  /** Значок строки — по её названию */
+  const signs: [RegExp, string][] = [
+    [/бензин/i, 'M8 1.900c2.500 3 4 5 4 7.200a4 4 0 0 1-8 0c0-2.200 1.500-4.200 4-7.200z'], [/премиум|уровень|навык|наград/i, 'm8 2 1.800 3.800 4.200.5-3.100 2.900.8 4.100L8 11.300l-3.700 2 .8-4.100L2 6.300l4.200-.5z'],
+    [/канистра/i, 'M3.500 5.500 6 2.500h6.500v11h-9zM6 7.500l4 4m0-4-4 4'], [/лиценз/i, 'M2 3.500h12v9H2zM4.500 6.500h3M4.500 9.500h5'], [/этап|сеанс/i, 'M3 4h10M3 8h10M3 12h6'],
+    [/брон|пластин/i, 'M8 1.800 13.300 3.800v3.900c0 3.200-2.200 5.300-5.300 6.500-3.100-1.200-5.300-3.300-5.300-6.500V3.800z'], [/патрон|винтов/i, 'M5.500 14V6c0-2 1.200-3.400 2.500-4.200C9.300 2.600 10.500 4 10.500 6v8zM5.500 11h5'],
+  ];
+  const sign = (k: string) => signs.find(([re]) => re.test(k))?.[1] ?? 'M2.300 7.900V2.300h5.600l5.800 5.800-5.600 5.600zM5.300 5.300h.01';
   const photo = $derived(pick?.id ? `https://cdn.nova-gamecloud.com/images/statistic/${pick.fam ? 'family_' : ''}biz/${pick.id}.png` : arts[0]?.cover);
   /** Число не отрывается от «$», «%» и разрядов */
   const nb = (t: string) => t.replace(/(\d) (?=[$%\d])/g, '$1\u00a0');
-  const CARD = 336;
+  const CARD = 350;
   function choose(p: Place | null) {
-    pick = p; noPic = false; tip = null;
+    pick = p; noPic = false; tip = null; tab = 'place';
     // Место не должно оказаться под карточкой
     if (p && (p.x - cx) * scale + w / 2 < CARD + 30) fly(p.x - (w > CARD * 2 ? CARD / 2 : CARD / 3) / scale, p.y, scale);
   }
@@ -273,35 +285,35 @@
         {#if tip.kind || GREEN.has(p.type)}{@const k = of(GREEN.has(p.type) ? 'green' : tip.kind!)}<span class="in" style:--c={k.color}><i></i>{k.name}: {k.brief.toLowerCase()}</span>{/if}
       </div>
     {:else if tip?.kind}{@const k = of(tip.kind)}<div class="tip" class:below={tip.y < 150} style:left="{tip.x}px" style:top="{tip.y}px" style:--c={k.color}><b><i></i>{k.name}</b>{#each k.rules as t (t)}<span>{t}</span>{/each}{#if tip.spot}<span class="ab">АЗС — граница примерная</span>{/if}</div>{/if}
+    {#snippet glyph(d: string)}<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path {d} /></svg>{/snippet}
     {#if pick}
-      {@const p = pick}{@const z = GREEN.has(p.type) ? 'green' : inZone}
-      <aside class="card" style:width="{CARD}px" aria-label="О месте">
-        {#key p}{#if photo && !noPic}<img class="ph" src={photo} alt="" onerror={() => (noPic = true)} />{/if}{/key}
-        <button class="x" aria-label="Закрыть" onclick={() => (pick = null)}><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" /></svg></button>
-        <div class="in">
-          <div class="ttl"><canvas class="sg" use:blipIn={p.type}></canvas><div><h2>{p.name && p.name !== 'ATM' ? p.name : p.type}</h2>{#if p.id}<p>{p.name === 'ATM' ? 'Бизнес' : p.type} №{p.id}{p.fam ? ', семейный' : ''}</p>{/if}</div></div>
-          {#if p.id}
-            <dl>
-              <div><dt>Владелец</dt><dd>{#if own}{#if own.free}<b class="free">Свободен</b>{:else}{own.owner || 'Неизвестен'}{/if}{:else if houses.status === 'loading'}Загружаем…{:else}Нет данных{/if}</dd></div>
-              {#if p.price}<div><dt>Гос. цена</dt><dd>{money(p.price)}</dd></div>{/if}
-              {#if more.sets}<div><dt>Владелец настраивает</dt><dd>{nb(more.sets)}</dd></div>{/if}
-            </dl>
+      {@const p = pick}{@const k = zone ? of(zone) : undefined}{@const name = p.name && p.name !== 'ATM' ? p.name : p.type}
+      <aside class="card" style:width="{CARD}px" style:--c={k?.color} aria-label="О месте">
+        <header class:bare={!photo || noPic} style:height="{!photo || noPic ? 74 : Math.max(130, Math.min(196, h - 390))}px">
+          {#key p}{#if photo && !noPic}<img src={photo} alt="" onerror={() => (noPic = true)} />{/if}{/key}
+          <div class="ttl"><canvas class="sg" use:blipIn={p.type}></canvas><div><h2>{name}</h2>{#if p.id}<p>{p.name === 'ATM' ? 'Бизнес' : p.type} №{p.id}{p.fam ? ', семейный' : ''}</p>{:else if name !== p.type}<p>{p.type}</p>{/if}</div></div>
+          <button class="x" aria-label="Закрыть" onclick={() => (pick = null)}>{@render glyph('m3.500 3.500 9 9m0-9-9 9')}</button>
+        </header>
+        {#if tabs.length > 1}<div class="tabs" role="tablist">{#each tabs as [id, t] (id)}<button role="tab" aria-selected={tab === id} class:on={tab === id} onclick={() => (tab = id)}>{t}</button>{/each}</div>{/if}
+        <div class="bd" class:tall={tabs.length > 1} role="tabpanel">
+          {#if tab === 'zone' && k}
+            <h3><i></i>{k.name}</h3>
+            <ul>{#each k.rules as t (t)}<li>{t}</li>{/each}{#if p.type === 'Банкомат'}<li>Пока банкомат грабят, зона не действует</li>{/if}</ul>
+            {#if p.type === 'АЗС'}<small>Граница на карте примерная</small>{/if}
+          {:else if tab === 'guides'}
+            {#if more.notes.length}<ul>{#each more.notes as t (t)}<li>{nb(t)}</li>{/each}</ul>{/if}
+            <nav aria-label="Статьи">{#each guides as a (a.id)}<button onclick={() => go(a.id)}><span><b>{a.title.replace(/^Мероприятие «(.+)»$/, '$1')}</b>{#if a.lead}<em>{nb(a.lead)}</em>{/if}</span>{@render glyph('m6 3.500 4.500 4.500L6 12.500')}</button>{/each}</nav>
+          {:else}
+            {#if p.id}
+              <dl class="two">
+                <div><dt>Владелец</dt><dd>{#if own}{#if own.free}<b class="free">Свободен</b>{:else}{own.owner || 'Неизвестен'}{/if}{:else if houses.status === 'loading'}Загружаем…{:else}Нет данных{/if}</dd></div>
+                {#if p.price}<div><dt>Гос. цена</dt><dd>{money(p.price)}</dd></div>{/if}
+              </dl>
+            {:else if arts[0]?.lead}<p>{nb(arts[0].lead)}</p>
+            {:else if !rows.length}<p>Подробностей об этом месте на вики пока нет</p>{/if}
+            {#if rows.length}<dl class="rows">{#each rows as f (f.k)}<div>{@render glyph(sign(f.k))}<dt>{f.k}</dt><dd>{nb(f.v)}</dd></div>{/each}</dl>{/if}
+            {#if k || (own && when(houses.bizUpdated))}<footer>{#if k}<button class="chip" onclick={() => (tab = 'zone')}>{@render glyph('M8 1.800 13.300 3.800v3.900c0 3.200-2.200 5.300-5.300 6.500-3.100-1.200-5.300-3.300-5.300-6.500V3.800z')}{k.name}</button>{/if}{#if own && when(houses.bizUpdated)}<small>Данные на {when(houses.bizUpdated)}</small>{/if}</footer>{/if}
           {/if}
-          {#if z}
-            {@const k = of(z)}
-            <section class="zn" style:--c={k.color}><h3><i></i>{k.name}</h3>{#each k.rules as t (t)}<p>{t}</p>{/each}{#if p.type === 'Банкомат'}<p>Пока банкомат грабят, зона не действует</p>{/if}</section>
-          {/if}
-          {#if arts[0] || more.notes.length}
-            <section>
-              {#if arts[0]}<p>{nb(arts[0].lead || arts[0].excerpt)}</p>{/if}
-              {#each more.notes as t (t)}<p>{nb(t)}</p>{/each}
-              {#if facts.length}<dl>{#each facts as f (f.k)}<div><dt>{f.k}</dt><dd>{nb(f.v)}</dd></div>{/each}</dl>{/if}
-            </section>
-          {/if}
-          {#if arts.length || biz}
-            <nav aria-label="Статьи">{#each [...arts, ...(biz ? [biz] : [])] as a (a.id)}<button onclick={() => go(a.id)}>{a.title.replace(/^Мероприятие /, '')}<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.500 2 6.500 5 3.500 8" /></svg></button>{/each}</nav>
-          {/if}
-          {#if own && when(houses.bizUpdated)}<small>Владелец — по данным вики на {when(houses.bizUpdated)}</small>{/if}
         </div>
       </aside>
     {/if}
@@ -340,15 +352,19 @@
   .tip b { display: flex; align-items: center; gap: 8px; font-size: 14px; } .tip span { font-size: 12.5px; line-height: 1.4; color: rgba(255, 255, 255, 0.72); }
   .tip .ab { color: rgba(255, 255, 255, 0.5); }
   .srv { margin-left: auto; height: 38px; padding: 0 30px 0 14px; border-radius: 99px; border: 1px solid var(--border); background: var(--w-card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' fill='none' stroke='%2388878e' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 3.5 3 3 3-3'/%3E%3C/svg%3E") no-repeat right 12px center; color: rgba(255, 255, 255, 0.85); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; appearance: none; } .srv option { background: #1c1c1f; } .srv:focus-visible { border-color: var(--accent); outline: 0; }
-  .card { position: absolute; z-index: 3; left: 12px; top: 12px; max-height: calc(100% - 24px); box-sizing: border-box; overflow: hidden auto; border-radius: 18px; background: rgba(20, 20, 22, 0.98); border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.2) transparent; font-size: 13px; line-height: 1.45; }
-  .ph { display: block; width: 100%; height: 158px; object-fit: cover; background: #111; }
-  .x { position: absolute; right: 10px; top: 10px; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(12, 12, 13, 0.82); color: #fff; cursor: pointer; } .x:hover { background: #2c2c30; } .x:focus-visible { outline: 2px solid var(--accent); }
-  .card .in { display: grid; gap: 14px; padding: 15px 16px 16px; } .card p { margin: 0; color: rgba(255, 255, 255, 0.74); }
-  .ttl { display: flex; align-items: center; gap: 12px; padding-right: 24px; } .ttl .sg { width: 40px; height: 40px; margin: -5px; } .ttl h2 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; } .ttl p { margin-top: 2px; font-size: 12.5px; }
-  dl { margin: 0; display: grid; gap: 7px; } dl div { display: flex; justify-content: space-between; gap: 16px; } dt { color: rgba(255, 255, 255, 0.6); flex: none; max-width: 48%; } dd { margin: 0; text-align: right; font-weight: 600; overflow-wrap: anywhere; } .free { color: #0fe36b; }
-  .card section { display: grid; gap: 7px; } .card h3 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 13.5px; font-weight: 600; } .card h3 i { width: 11px; height: 11px; border-radius: 4px; background: var(--c); } .zn { padding: 11px 13px 12px; border-radius: 12px; background: color-mix(in srgb, var(--c) 13%, transparent); }
-  .card nav { display: grid; gap: 6px; } .card nav button { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; padding: 7px 13px; border: 0; border-radius: 11px; background: rgba(255, 255, 255, 0.07); color: #fff; font: inherit; font-weight: 500; text-align: left; cursor: pointer; } .card nav button:hover { background: rgba(255, 255, 255, 0.12); } .card nav button:focus-visible { outline: 2px solid var(--accent); } .card nav svg { flex: none; }
-  .card small { font-size: 11.5px; color: rgba(255, 255, 255, 0.5); }
+  .card { position: absolute; z-index: 3; left: 14px; top: 14px; max-height: calc(100% - 28px); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border-radius: 22px; background: #161617; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6); font-size: 13px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+  .card p, .card ul, .card dl, .card dd, .card h2, .card h3 { margin: 0; padding: 0; } .card p { color: rgba(255, 255, 255, 0.8); } .card button { font: inherit; color: #fff; border: 0; cursor: pointer; } .card button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } .card svg { flex: none; }
+  header { position: relative; flex: none; } header img { width: 100%; height: 100%; object-fit: cover; } header:not(.bare)::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 30%, #161617); }
+  .ttl { position: absolute; z-index: 1; left: 18px; right: 18px; bottom: 8px; display: flex; align-items: center; gap: 14px; } .bare .ttl { right: 52px; } .ttl .sg { width: 44px; height: 44px; margin: -6px; } .ttl h2 { font-size: 22px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; } .ttl p { font-size: 12.5px; }
+  .x { position: absolute; z-index: 1; right: 12px; top: 12px; width: 30px; height: 30px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: rgba(12, 12, 13, 0.72); } .x:hover { background: #2c2c30; }
+  .tabs { flex: none; display: flex; gap: 4px; margin: 10px 14px 0; padding: 4px; border-radius: 13px; background: rgba(255, 255, 255, 0.07); } .tabs button { flex: 1; height: 32px; border-radius: 10px; background: none; font-weight: 500; color: rgba(255, 255, 255, 0.75); } .tabs button:hover { color: #fff; } .tabs button.on { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .bd { flex: 1 1 auto; min-height: 0; overflow-y: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 18px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.2) transparent; } .bd.tall { min-height: min(226px, 45%); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } dt { color: rgba(255, 255, 255, 0.62); font-size: 12px; } .two dd { margin-top: 3px; font-size: 16px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; } .free { color: #0fe36b; }
+  .rows div { display: flex; align-items: center; gap: 11px; min-height: 34px; padding: 5px 0; box-sizing: border-box; border-top: 1px solid rgba(255, 255, 255, 0.09); } .rows svg { color: var(--accent); } .rows dt { flex: none; max-width: 75%; font-size: 13px; color: #fff; } .rows dd { margin-left: auto; text-align: right; font-weight: 600; }
+  footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; } .card small { font-size: 11.5px; color: rgba(255, 255, 255, 0.55); } .card .chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px 0 8px; border-radius: 99px; background: var(--c); color: #0b0b0c; font-size: 12.5px; font-weight: 600; } .chip:hover { filter: brightness(1.12); }
+  .card h3 { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; } .card h3 i { width: 13px; height: 13px; border-radius: 4px; background: var(--c); }
+  .card ul { display: grid; gap: 9px; list-style: none; color: rgba(255, 255, 255, 0.85); } .card li { position: relative; padding-left: 16px; } .card li::before { content: ''; position: absolute; left: 1px; top: 7px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+  .card nav { display: grid; gap: 7px; } .card nav button { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 11px 14px; border-radius: 13px; background: rgba(255, 255, 255, 0.07); text-align: left; } .card nav button:hover { background: rgba(255, 255, 255, 0.12); } .card nav span { min-width: 0; } .card nav b { display: block; font-weight: 600; } .card nav em { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; margin-top: 2px; font-style: normal; font-size: 12px; line-height: 1.4; color: rgba(255, 255, 255, 0.65); }
   .ctl { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: rgba(18, 18, 19, 0.95); border: 1px solid rgba(255, 255, 255, 0.1); }
   .ctl button { width: 38px; height: 38px; display: grid; place-items: center; border: 0; background: none; color: #fff; font: inherit; font-size: 20px; cursor: pointer; } .ctl button:hover { background: rgba(255, 255, 255, 0.08); }
 </style>

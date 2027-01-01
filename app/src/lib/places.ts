@@ -30,7 +30,7 @@ export const GREEN = new Map(Object.entries(P).flatMap(([n, l]) => l.map((t) => 
 
 const plain = (r: Run[]) => r.map((x) => x.t).join('').trim();
 /** Как вид места назван в таблице «Типы бизнесов» */
-const ROW: Record<string, string> = { 'Ферма': 'Ферма (зерно)', 'СТО': 'Тюнинг (СТО)', 'Прокат авто': 'Аренда транспорта', 'Магазин 24/7': 'Магазин', 'Бар': 'Клуб или бар' };
+const ROW: Record<string, string> = { 'Ферма': 'Ферма (зерно)', 'СТО': 'Тюнинг (СТО)', 'Прокат авто': 'Аренда транспорта', 'Магазин 24/7': 'Магазин', 'Бар': 'Клуб или бар', 'Садовая лавка': 'Магазин соков' };
 /** Что статья «Бизнесы» говорит именно об этом виде: что настраивает владелец и особенности. Берётся из статьи, поэтому обновляется вместе с вики */
 export function bizNotes(art: Article | undefined, type: string): { sets: string; notes: string[] } {
   const out = { sets: '', notes: [] as string[] }, row = ROW[type] ?? type;
@@ -42,4 +42,25 @@ export function bizNotes(art: Article | undefined, type: string): { sets: string
     else if (here && b.k === 'p') out.notes.push(plain(b.runs));
   }
   return out;
+}
+
+export interface Row { k: string; v: string }
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+/** Тот же текст вики — строками «название → число» для карточки; что не раскладывается, остаётся заметками */
+export function bizRows({ sets, notes }: { sets: string; notes: string[] }): { rows: Row[]; notes: string[] } {
+  const rows: Row[] = [], rest: string[] = [], other: string[] = [];
+  for (const part of sets.split(/, (?=\S)/).filter(Boolean)) {
+    const m = /^(.+?): (.+)$/.exec(part) ?? /^(.+?) (до \d.*)$/.exec(part), got = /^Получает (.+)$/.exec(part);
+    if (m) rows.push({ k: cap(m[1]!.replace(/^Цена бензина$/, 'Бензин')), v: m[2]! });
+    else if (got) rows.push({ k: 'Доля владельца', v: got[1]! });
+    else other.push(part);
+  }
+  for (const t of notes) {
+    const prem = /^Премиальн\S+ топливо стоит ([\d\s]+\$ за литр)/.exec(t), base = /^Базовые цены: (.+?)\.?$/.exec(t);
+    if (prem) rows.splice(1, 0, { k: 'Премиум', v: prem[1]! });
+    if (base) for (const x of base[1]!.split(/, (?=\S)/)) { const [k, v] = x.split(' — '); if (k && v) rows.push({ k: cap(k), v }); }
+    else rest.push(t);
+  }
+  if (other.length) rows.push({ k: 'Владелец задаёт', v: other.join(', ').toLowerCase().replace('dj', 'DJ') });
+  return { rows, notes: rest };
 }
