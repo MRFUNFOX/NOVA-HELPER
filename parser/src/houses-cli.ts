@@ -15,7 +15,9 @@ const NEED = ['id', 'x', 'y', 'owner', 'state_price', 'is_available', 'family', 
 const MIN = 1000;
 
 export interface Server { id: number; name: string }
-export interface HousesFile { schema: 1; servers?: Server[]; refreshed_at: string; image_base: string; server?: { id?: number; name: string }; columns: Record<string, unknown[]> }
+/** Бизнесы для «Карты штата»: номер, владелец, свободен ли. Места, названия и цены одинаковы на всех серверах и встроены в программу */
+export interface Biz { refreshed_at: string; id: number[]; owner: string[]; free: number[] }
+export interface HousesFile { schema: 1; biz?: Biz; servers?: Server[]; refreshed_at: string; image_base: string; server?: { id?: number; name: string }; columns: Record<string, unknown[]> }
 
 /** Проверить ответ сайта и оставить нужное. Ошибка — не публикуем, у игроков останется прошлый список */
 export function clean(raw: any, min = MIN): HousesFile {
@@ -30,6 +32,16 @@ export function clean(raw: any, min = MIN): HousesFile {
   if (!/^https:\/\/cdn\.nova-gamecloud\.com\//.test(raw.image_base)) throw new Error(`Неизвестный адрес картинок: ${raw.image_base}`);
   if (Number.isNaN(Date.parse(raw.refreshed_at))) throw new Error('Нет времени обновления');
   return { schema: 1, refreshed_at: raw.refreshed_at, image_base: raw.image_base, server: raw.server?.name ? { id: raw.server.id, name: raw.server.name } : undefined, columns };
+}
+
+/** Владельцы бизнесов; чужой сервер или обрезанный ответ — ошибка */
+export function cleanBiz(raw: any, server: number, min = 200): Biz {
+  const l = Array.isArray(raw?.data) ? raw.data : [];
+  if (raw?.server?.id !== server) throw new Error(`бизнесы: просили сервер ${server}, пришёл ${raw?.server?.id}`);
+  if (l.length < min) throw new Error(`бизнесов слишком мало (${l.length})`);
+  if (!l.every((b: any) => Number.isInteger(b?.id) && typeof b.is_available === 'boolean')) throw new Error('бизнесы: формат сайта изменился');
+  if (Number.isNaN(Date.parse(raw.refreshed_at))) throw new Error('бизнесы: нет времени обновления');
+  return { refreshed_at: raw.refreshed_at, id: l.map((b: any) => b.id), owner: l.map((b: any) => String(b.owner ?? '')), free: l.map((b: any) => Number(b.is_available)) };
 }
 
 /** Открытые серверы проекта */
@@ -57,6 +69,9 @@ async function main() {
     const file = clean(await get(`${API}/public/wiki/map-houses?format=columns&server_id=${srv.id}`));
     // Сайт молча отдаёт сервер по умолчанию, если не понял номер, — чужой список не публикуем
     if (file.server?.id !== srv.id) throw new Error(`Просили ${srv.name}, пришёл ${file.server?.name}`);
+    // Бизнесы — дополнение: не вышло — дома публикуем всё равно
+    await new Promise((ok) => setTimeout(ok, 1500));
+    try { file.biz = cleanBiz(await get(`${API}/public/wiki/map-businesses?server_id=${srv.id}`), srv.id); } catch (e: any) { console.warn(`${srv.name}: ${e?.message ?? e}`); }
     const manifest = JSON.stringify({ ...file, servers });
     const signature = sign(null, Buffer.from(manifest), createPrivateKey(key)).toString('base64');
     writeFileSync(join(out, `houses-${srv.id}.signed.json`), JSON.stringify({ manifest, signature }));

@@ -222,7 +222,7 @@
       </label>
   </header>
 
-  {#if ref?.[0] === 'houses' && !searching}<HousesView />{:else if ref?.[0] === 'zones' && !searching}<MapView />{:else}
+  {#if ref?.[0] === 'houses' && !searching}<HousesView />{:else if ref?.[0] === 'zones' && !searching}<MapView {go} />{:else}
   <div class="scroll" bind:this={scroller}>
     {#if !wiki.db}
       <div class="state">

@@ -11,6 +11,8 @@ export const BLIPS: Record<string, [name: string, color: string]> = {
   'Зоомагазин': ['animal_possessed', '#f0a030'], 'Торговый рынок': ['adversary_featured', GOLD], 'Риэлторское агентство': ['business', GOLD], 'Бизнес-центр': ['altruist', BLUE],
   'Чип-тюнинг': ['arena_workshop', ORANGE], 'СТО': ['arena_series', ORANGE], 'Парковка': ['property', BLUE], 'Автомойка': ['car_wash', W], 'Штрафстоянка': ['passive', RED], 'Автоярмарка': ['sports_car', '#9cc7f0'],
   'Автосвалка': ['junkyard', ORANGE], 'Автосалон': ['gang_vehicle', ORANGE], 'Продажа водного транспорта гос-ву': ['pickup_swap', RED], 'Продажа воздушного транспорта гос-ву': ['pickup_swap', RED],
+  // На вики этот бизнес подписан «Электростанция», но на фото — зарядные стойки; настоящая электростанция (работа электрика) — отдельная метка
+  'Зарядка электромобилей': ['boost', '#f5d63d'],
   'Такси': ['taxi', GOLD], 'Прокат авто': ['gang_bike', GREEN], 'Причал частных катеров': ['boat', '#7fc3e6'], 'Каршеринг': ['buffalo4', '#6bc7a4'],
   'Ферма': ['target_f', '#3aa374'], 'Плантация': ['franklin_family', GREEN], 'Нефтяная вышка': ['arena_trap_fire', GREEN], 'Коровник': ['shipping_container', '#7d7df0'], 'Электростанция': ['boost', '#f5d63d'], 'Склад': ['garage', '#9b6bd6'],
   'Лесопилка': ['custody_dropoff', BROWN], 'База дальнобойщиков': ['truck', BROWN], 'Автобусный парк': ['bus', GREEN], 'Материалы для бизнесов': ['multistorey_garage', BROWN], 'Сборка оружия': ['shooting_range', RED],

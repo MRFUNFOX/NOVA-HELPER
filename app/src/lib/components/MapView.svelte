@@ -10,14 +10,21 @@
   import data from '../zones.json';
   import spots from '../places.json';
   import { BLIP_FULL, BLIP_ICON, blip, blipColor, blipIn } from '../blips';
+  import { houses, money } from '../houses.svelte';
+  import { BIZ, GREEN, GUIDES, bizNotes } from '../places';
+  import { wiki } from '../wiki.svelte';
   import { markSeen } from '../newmark.svelte';
+  /** Открыть статью вики */
+  let { go }: { go: (id: string) => void } = $props();
   markSeen('zones');
+  // Владельцы бизнесов приходят в одном файле с домами и зависят от сервера (выбор общий с «Недвижимостью»)
+  $effect(() => { void houses.start(); const t = setInterval(() => houses.start(), 60e3); return () => clearInterval(t); });
   // Значки меню — заранее, чтобы не появлялись на глазах
   $effect(() => { for (const g of GROUPS) blip(g.sign, () => {}); });
 
   type Kind = 'green' | 'red' | 'ghetto' | 'sub';
   const KINDS: { id: Kind; name: string; color: string; brief: string; rules: string[] }[] = [
-    { id: 'green', name: 'Зелёная зона', color: '#0fe36b', brief: 'Криминал запрещён', rules: ['Нельзя стрелять, грабить и похищать', 'Нельзя провоцировать и выталкивать людей из зоны'] },
+    { id: 'green', name: 'Зелёная зона', color: '#0fe36b', brief: 'Криминал запрещён', rules: ['Нельзя стрелять, грабить и похищать людей', 'Нельзя провоцировать и выталкивать людей из зоны'] },
     { id: 'red', name: 'Людное место', color: '#338ced', brief: 'Нельзя грабить и похищать', rules: ['Грабить и похищать людей нельзя', 'Исключение — ограбление банкомата, магазина или дома'] },
     { id: 'ghetto', name: 'Гетто', color: '#ff2b3d', brief: 'Опасный район', rules: ['Банды и криминальные семьи могут убить без разговора', 'С 22:00 до 07:00 МСК — «Война в гетто»: стреляют без причины'] },
     { id: 'sub', name: 'Субмарина', color: '#ffc300', brief: 'Место мероприятия', rules: ['Во время мероприятия стрелять можно только внутри зоны'] },
@@ -32,7 +39,7 @@
   // Каждая АЗС — зелёная зона (правила зелёных зон, п. 2.3; владелец, 01.01.2027). Размера в правилах нет:
   // берём круг 30 м — на карте форума отдельные здания отмечены пятнами не больше ~34 м. 1 м = 1.9553 единицы карты.
   const SPOT_R = 30 * 1.9553;
-  for (const [x, y] of spots.fuel as [number, number, string][]) zones.push({ kind: 'green', path: new Path2D(), spot: { x, y } });
+  for (const [x, y] of spots.fuel as unknown as [number, number][]) zones.push({ kind: 'green', path: new Path2D(), spot: { x, y } });
   /** Издалека круг не мельче точки, иначе его не видно */
   const spotR = () => Math.max(SPOT_R, 3 / scale);
   const of = (k: Kind) => KINDS.find((x) => x.id === k)!;
@@ -45,8 +52,9 @@
     { id: 'fuel', name: 'АЗС', sign: 'АЗС' }, { id: 'shop', name: 'Магазины', sign: 'Магазин 24/7' }, { id: 'auto', name: 'Авто и тюнинг', sign: 'СТО' },
     { id: 'rent', name: 'Каршеринг и такси', sign: 'Каршеринг' }, { id: 'work', name: 'Работа', sign: 'База дальнобойщиков' }, { id: 'fun', name: 'Досуг и прочее', sign: 'Казино' },
   ];
-  interface Place { x: number; y: number; type: string; name?: string; g: (typeof GROUPS)[number] }
-  const places: Place[] = GROUPS.flatMap((g) => (spots[g.id] as [number, number, string, string?][]).map(([x, y, type, name]) => ({ x, y, type, name, g })));
+  /** id, price — только у бизнесов; fam — семейный бизнес */
+  interface Place { x: number; y: number; type: string; name?: string; id?: number; price?: number; fam?: boolean; g: (typeof GROUPS)[number] }
+  const places: Place[] = GROUPS.flatMap((g) => (spots[g.id] as unknown as [number, number, string, string?, number?, number?, number?][]).map(([x, y, type, name, id, price, fam]) => ({ x, y, type, name, id, price, fam: !!fam, g })));
   const SAVE = 'nova.mapLayers';
   type Layer = Kind | Group;
   const DEF: Record<Layer, boolean> = { green: true, red: true, ghetto: true, sub: true, gov: true, gang: true, money: false, fuel: false, shop: false, auto: false, rent: false, work: false, fun: false };
@@ -58,14 +66,14 @@
   let q = $state('');
   const norm = (t: string) => t.toLowerCase().replaceAll('ё', 'е');
   /** Как говорят игроки → как подписано */
-  const SLANG: Record<string, string> = { заправка: 'азс', заправки: 'азс', аммунация: 'оружейный', амуниция: 'оружейный', больничка: 'больница', емс: 'больница', ems: 'больница', мэрия: 'правительство', тюрьма: 'исправительная', полиция: 'lspd', шериф: 'sahp', барбер: 'барбершоп', парикмахерская: 'барбершоп', сервис: 'сто', балласы: 'ballas', баллас: 'ballas', вагос: 'vagos', фамилис: 'families', фэмилис: 'families', грув: 'families', марабунта: 'marabunta', бладс: 'bloods', блад: 'bloods' };
+  const SLANG: Record<string, string> = { заправка: 'азс', заправки: 'азс', аммунация: 'оружейный', амуниция: 'оружейный', больничка: 'больница', емс: 'больница', ems: 'больница', мэрия: 'правительство', тюрьма: 'исправительная', полиция: 'lspd', шериф: 'sahp', барбер: 'барбершоп', парикмахерская: 'барбершоп', сервис: 'сто', электрозаправка: 'зарядка', электрозаправки: 'зарядка', балласы: 'ballas', баллас: 'ballas', вагос: 'vagos', фамилис: 'families', фэмилис: 'families', грув: 'families', марабунта: 'marabunta', бладс: 'bloods', блад: 'bloods' };
   const found = $derived.by(() => {
     let t = norm(q.trim());
     if (t.length < 2) return null;
     t = SLANG[t] ?? t;
     // «банкоматы» → «банкомат»: множественное число без окончания
     const s = t.length > 4 ? t.replace(/[ыиа]$/, '') : t;
-    return new Set(places.filter((p) => (t.length < 4 ? norm(p.type).split(/[^a-zа-я0-9]+/).some((v) => v.startsWith(t)) : norm(p.type).includes(s)) || (t.length > 3 && norm(p.name ?? '').includes(t)) || norm(p.g.name).startsWith(t)));
+    return new Set(places.filter((p) => (t.length < 4 ? norm(p.type).split(/[^a-zа-я0-9]+/).some((v) => v.startsWith(t)) : norm(p.type).includes(s)) || (t.length > 3 && norm(p.name ?? '').includes(t)) || (t.length > 2 && !!p.id && norm(houses.biz.get(p.id)?.owner ?? '').includes(t)) || norm(p.g.name).startsWith(t)));
   });
   const visible = $derived(found ? places.filter((p) => found.has(p)) : places.filter((p) => on[p.g.id]));
   /** Показать все найденные разом */
@@ -87,7 +95,7 @@
   let menu: HTMLElement | undefined = $state();
   /** Меню закрывается щелчком мимо и клавишей Esc */
   function away(e: PointerEvent) { if (open && !menu?.contains(e.target as Node)) open = false; }
-  function esc(e: KeyboardEvent) { if (open && e.key === 'Escape') { open = false; e.stopPropagation(); e.preventDefault(); } }
+  function esc(e: KeyboardEvent) { if ((open || pick) && e.key === 'Escape') { if (open) open = false; else pick = null; e.stopPropagation(); e.preventDefault(); } }
   let el: HTMLElement | undefined = $state();
   let base: HTMLCanvasElement | undefined = $state();
   let top: HTMLCanvasElement | undefined = $state();
@@ -98,6 +106,26 @@
   const size = $derived(Math.min(15, (visible.length <= 45 ? 10.5 : 7) + Math.max(0, Math.log2(scale / (fit || 1))) * 2));
   let hot = $state.raw<Zone | null>(null);
   let hit = $state.raw<Place | null>(null);
+  // ── Карточка места: всё, что о нём известно ──
+  let pick = $state.raw<Place | null>(null);
+  let noPic = $state(false);
+  const own = $derived(pick?.id ? houses.biz.get(pick.id) : undefined);
+  const arts = $derived((pick ? (GUIDES[pick.type] ?? []) : []).flatMap((id) => wiki.article(id) ?? []));
+  const biz = $derived(pick?.id ? wiki.article(BIZ) : undefined);
+  const more = $derived(bizNotes(biz, pick?.type ?? ''));
+  /** «Чтение 4 минуты» и дата статьи — не про место */
+  const facts = $derived((arts[0]?.facts ?? []).filter((f) => !/^(чтение|обновлено)$/i.test(f.k)).slice(0, 4));
+  const inZone = $derived(pick ? zoneAt(pick.x, pick.y, true)?.kind : undefined);
+  const photo = $derived(pick?.id ? `https://cdn.nova-gamecloud.com/images/statistic/${pick.fam ? 'family_' : ''}biz/${pick.id}.png` : arts[0]?.cover);
+  /** Число не отрывается от «$», «%» и разрядов */
+  const nb = (t: string) => t.replace(/(\d) (?=[$%\d])/g, '$1\u00a0');
+  const CARD = 336;
+  function choose(p: Place | null) {
+    pick = p; noPic = false; tip = null;
+    // Место не должно оказаться под карточкой
+    if (p && (p.x - cx) * scale + w / 2 < CARD + 30) fly(p.x - (w > CARD * 2 ? CARD / 2 : CARD / 3) / scale, p.y, scale);
+  }
+  const when = (iso: string) => { const d = new Date(iso); return Number.isNaN(+d) ? '' : d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }); };
   let tip = $state<{ x: number; y: number; kind: Kind | null; spot?: boolean; place?: Place } | null>(null);
 
   const cache = new Map<string, HTMLImageElement>();
@@ -110,7 +138,7 @@
   }
   function ask() { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); }
   $effect(() => { void w; void h; void cx; void cy; void scale; movedAt = performance.now(); clearTimeout(rest); rest = setTimeout(ask, 170); ask(); });
-  $effect(() => { void hot; void hit; void visible; void JSON.stringify(on); ask(); });
+  $effect(() => { void hot; void hit; void pick; void visible; void JSON.stringify(on); ask(); });
   $effect(() => () => { cancelAnimationFrame(raf); cancelAnimationFrame(anim); clearTimeout(rest); });
   function draw() {
     if (!base || !top || !w || !scale) return;
@@ -151,7 +179,12 @@
       t.beginPath(); t.arc(x, y, 4.6, 0, 7); t.fillStyle = 'rgba(12,12,13,0.78)'; t.fill();
       t.beginPath(); t.arc(x, y, 3.5, 0, 7); t.fillStyle = blipColor(p.type); t.fill();
     };
-    for (const p of visible) if (p !== hit) put(p, size);
+    if (pick) {
+      const x = sx(pick.x), y = sy(pick.y), R = size * 1.3 + 7;
+      t.beginPath(); t.arc(x, y, R, 0, 7); t.fillStyle = 'rgba(255,195,0,0.28)'; t.fill(); t.strokeStyle = '#ffc300'; t.lineWidth = 2; t.stroke();
+    }
+    for (const p of visible) if (p !== hit && p !== pick) put(p, size);
+    if (pick && pick !== hit) put(pick, size * 1.3);
     if (hit) put(hit, size * 1.3);
   }
 
@@ -170,10 +203,16 @@
 
   const probe = document.createElement('canvas').getContext('2d')!;
   let drag: { x: number; y: number; cx: number; cy: number } | null = null;
+  /** Верхняя зона в точке; all — и среди выключенных слоёв */
+  function zoneAt(x: number, y: number, all = false) { return [...zones].reverse().find((z) => (all || on[z.kind]) && (z.spot ? Math.hypot(z.spot.x - x, z.spot.y - y) < (all ? SPOT_R : spotR()) : probe.isPointInPath(z.path, x, y))) ?? null; }
+  function up(e: PointerEvent) {
+    const still = drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5;
+    drag = null;
+    if (still) { move(e); choose(hit); }
+  }
   function move(e: PointerEvent) {
     if (drag) { cx = drag.cx - (e.clientX - drag.x) / scale; cy = drag.cy - (e.clientY - drag.y) / scale; tip = null; keep(); return; }
     const b = el!.getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top, x = (px - w / 2) / scale + cx, y = (py - h / 2) / scale + cy;
-    const zoneAt = (x: number, y: number) => [...zones].reverse().find((z) => on[z.kind] && (z.spot ? Math.hypot(z.spot.x - x, z.spot.y - y) < spotR() : probe.isPointInPath(z.path, x, y))) ?? null;
     hot = zoneAt(x, y);
     // Место под курсором важнее зоны; в подсказке видно и то и другое
     let d = Math.max(9, size + 4) / scale; hit = null;
@@ -220,19 +259,52 @@
         </div>
       {/if}
     </div>
-    <label class="find"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13.200 13.200 3.800 3.800" /></svg><input type="search" placeholder="Найти: банкомат, АЗС, СТО…" aria-label="Найти место на карте" bind:value={q} />{#if found?.size}<em>{found.size}</em>{/if}</label>
+    <select class="srv" aria-label="Сервер" title="Владельцы бизнесов — на этом сервере" value={houses.server} onchange={(e) => houses.setServer(Number(e.currentTarget.value))}>{#each houses.servers as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select>
+    <label class="find"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13.200 13.200 3.800 3.800" /></svg><input type="search" placeholder="Найти: место или владелец" aria-label="Найти место на карте" bind:value={q} />{#if found?.size}<em>{found.size}</em>{/if}</label>
   </div>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div class="hm" bind:this={el} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label="Карта штата" tabindex="0" onkeydown={key}>
     <canvas class="base" bind:this={base}></canvas>
-    <canvas class="top" bind:this={top} onpointerdown={(e) => { if (!e.button) { cancelAnimationFrame(anim); drag = { x: e.clientX, y: e.clientY, cx, cy }; top!.setPointerCapture(e.pointerId); } }} onpointermove={move} onpointerup={() => (drag = null)} onpointercancel={() => (drag = null)} onpointerleave={() => { hot = null; hit = null; tip = null; }}></canvas>
+    <canvas class="top" bind:this={top} onpointerdown={(e) => { if (!e.button) { cancelAnimationFrame(anim); drag = { x: e.clientX, y: e.clientY, cx, cy }; top!.setPointerCapture(e.pointerId); } }} onpointermove={move} onpointerup={up} onpointercancel={() => (drag = null)} onpointerleave={() => { hot = null; hit = null; tip = null; }}></canvas>
     {#if tip?.place}
       {@const p = tip.place}
       <div class="tip" class:below={tip.y < 110} style:left="{tip.x}px" style:top="{tip.y}px" >
         <b><canvas class="sg" use:blipIn={p.type}></canvas>{p.type}</b>{#if p.name}<span>{p.name}</span>{/if}
-        {#if tip.kind}{@const k = of(tip.kind)}<span class="in" style:--c={k.color}><i></i>{k.name}: {k.brief.toLowerCase()}</span>{/if}
+        {#if tip.kind || GREEN.has(p.type)}{@const k = of(GREEN.has(p.type) ? 'green' : tip.kind!)}<span class="in" style:--c={k.color}><i></i>{k.name}: {k.brief.toLowerCase()}</span>{/if}
       </div>
     {:else if tip?.kind}{@const k = of(tip.kind)}<div class="tip" class:below={tip.y < 150} style:left="{tip.x}px" style:top="{tip.y}px" style:--c={k.color}><b><i></i>{k.name}</b>{#each k.rules as t (t)}<span>{t}</span>{/each}{#if tip.spot}<span class="ab">АЗС — граница примерная</span>{/if}</div>{/if}
+    {#if pick}
+      {@const p = pick}{@const z = GREEN.has(p.type) ? 'green' : inZone}
+      <aside class="card" style:width="{CARD}px" aria-label="О месте">
+        {#key p}{#if photo && !noPic}<img class="ph" src={photo} alt="" onerror={() => (noPic = true)} />{/if}{/key}
+        <button class="x" aria-label="Закрыть" onclick={() => (pick = null)}><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" /></svg></button>
+        <div class="in">
+          <div class="ttl"><canvas class="sg" use:blipIn={p.type}></canvas><div><h2>{p.name && p.name !== 'ATM' ? p.name : p.type}</h2>{#if p.id}<p>{p.name === 'ATM' ? 'Бизнес' : p.type} №{p.id}{p.fam ? ', семейный' : ''}</p>{/if}</div></div>
+          {#if p.id}
+            <dl>
+              <div><dt>Владелец</dt><dd>{#if own}{#if own.free}<b class="free">Свободен</b>{:else}{own.owner || 'Неизвестен'}{/if}{:else if houses.status === 'loading'}Загружаем…{:else}Нет данных{/if}</dd></div>
+              {#if p.price}<div><dt>Гос. цена</dt><dd>{money(p.price)}</dd></div>{/if}
+              {#if more.sets}<div><dt>Владелец настраивает</dt><dd>{nb(more.sets)}</dd></div>{/if}
+            </dl>
+          {/if}
+          {#if z}
+            {@const k = of(z)}
+            <section class="zn" style:--c={k.color}><h3><i></i>{k.name}</h3>{#each k.rules as t (t)}<p>{t}</p>{/each}{#if p.type === 'Банкомат'}<p>Пока банкомат грабят, зона не действует</p>{/if}</section>
+          {/if}
+          {#if arts[0] || more.notes.length}
+            <section>
+              {#if arts[0]}<p>{nb(arts[0].lead || arts[0].excerpt)}</p>{/if}
+              {#each more.notes as t (t)}<p>{nb(t)}</p>{/each}
+              {#if facts.length}<dl>{#each facts as f (f.k)}<div><dt>{f.k}</dt><dd>{nb(f.v)}</dd></div>{/each}</dl>{/if}
+            </section>
+          {/if}
+          {#if arts.length || biz}
+            <nav aria-label="Статьи">{#each [...arts, ...(biz ? [biz] : [])] as a (a.id)}<button onclick={() => go(a.id)}>{a.title.replace(/^Мероприятие /, '')}<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.500 2 6.500 5 3.500 8" /></svg></button>{/each}</nav>
+          {/if}
+          {#if own && when(houses.bizUpdated)}<small>Владелец — по данным вики на {when(houses.bizUpdated)}</small>{/if}
+        </div>
+      </aside>
+    {/if}
     {#if found && !found.size}<div class="no">Ничего не нашлось. Попробуйте «банкомат», «АЗС» или «СТО»</div>{/if}
     <div class="ctl">
       <button aria-label="Приблизить" title="Приблизить" onclick={() => zoomAt(w / 2, h / 2, 1.7)}>+</button>
@@ -256,7 +328,7 @@
   .dd input { position: absolute; opacity: 0; width: 0; height: 0; }
   .bx { width: 20px; height: 20px; flex: none; display: grid; place-items: center; box-sizing: border-box; border-radius: 6px; border: 2px solid rgba(255, 255, 255, 0.28); } .bx svg { opacity: 0; }
   input:checked + .bx { background: var(--c); border-color: var(--c); } input:checked + .bx svg { opacity: 1; } input:focus-visible + .bx { outline: 2px solid #fff; outline-offset: 2px; }
-  .find { margin-left: auto; flex: 0 1 290px; min-width: 150px; height: 38px; display: flex; align-items: center; gap: 9px; padding: 0 14px; box-sizing: border-box; border-radius: 99px; background: var(--w-card); border: 1px solid var(--border); color: var(--w-mf); font-size: 13px; } .find:focus-within { border-color: var(--accent); }
+  .find { flex: 0 1 270px; min-width: 150px; height: 38px; display: flex; align-items: center; gap: 9px; padding: 0 14px; box-sizing: border-box; border-radius: 99px; background: var(--w-card); border: 1px solid var(--border); color: var(--w-mf); font-size: 13px; } .find:focus-within { border-color: var(--accent); }
   .find input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: #fff; font: inherit; font-size: 13.5px; } .find em { color: var(--accent); }
   .no { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); padding: 10px 16px; border-radius: 12px; background: rgba(22, 22, 24, 0.97); border: 1px solid rgba(255, 255, 255, 0.12); font-size: 13px; white-space: nowrap; }
   .hm { position: relative; flex: 1; min-width: 0; border-radius: 18px; overflow: hidden; background: #1f1f1f; outline: 0; } .hm:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
@@ -267,6 +339,16 @@
   .tip .in { display: flex; align-items: center; gap: 8px; margin-top: 3px; } .tip .in i { width: 9px; height: 9px; border-radius: 3px; }
   .tip b { display: flex; align-items: center; gap: 8px; font-size: 14px; } .tip span { font-size: 12.5px; line-height: 1.4; color: rgba(255, 255, 255, 0.72); }
   .tip .ab { color: rgba(255, 255, 255, 0.5); }
+  .srv { margin-left: auto; height: 38px; padding: 0 30px 0 14px; border-radius: 99px; border: 1px solid var(--border); background: var(--w-card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' fill='none' stroke='%2388878e' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 3.5 3 3 3-3'/%3E%3C/svg%3E") no-repeat right 12px center; color: rgba(255, 255, 255, 0.85); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; appearance: none; } .srv option { background: #1c1c1f; } .srv:focus-visible { border-color: var(--accent); outline: 0; }
+  .card { position: absolute; z-index: 3; left: 12px; top: 12px; max-height: calc(100% - 24px); box-sizing: border-box; overflow: hidden auto; border-radius: 18px; background: rgba(20, 20, 22, 0.98); border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.2) transparent; font-size: 13px; line-height: 1.45; }
+  .ph { display: block; width: 100%; height: 158px; object-fit: cover; background: #111; }
+  .x { position: absolute; right: 10px; top: 10px; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(12, 12, 13, 0.82); color: #fff; cursor: pointer; } .x:hover { background: #2c2c30; } .x:focus-visible { outline: 2px solid var(--accent); }
+  .card .in { display: grid; gap: 14px; padding: 15px 16px 16px; } .card p { margin: 0; color: rgba(255, 255, 255, 0.74); }
+  .ttl { display: flex; align-items: center; gap: 12px; padding-right: 24px; } .ttl .sg { width: 40px; height: 40px; margin: -5px; } .ttl h2 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; } .ttl p { margin-top: 2px; font-size: 12.5px; }
+  dl { margin: 0; display: grid; gap: 7px; } dl div { display: flex; justify-content: space-between; gap: 16px; } dt { color: rgba(255, 255, 255, 0.6); flex: none; max-width: 48%; } dd { margin: 0; text-align: right; font-weight: 600; overflow-wrap: anywhere; } .free { color: #0fe36b; }
+  .card section { display: grid; gap: 7px; } .card h3 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 13.5px; font-weight: 600; } .card h3 i { width: 11px; height: 11px; border-radius: 4px; background: var(--c); } .zn { padding: 11px 13px 12px; border-radius: 12px; background: color-mix(in srgb, var(--c) 13%, transparent); }
+  .card nav { display: grid; gap: 6px; } .card nav button { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; padding: 7px 13px; border: 0; border-radius: 11px; background: rgba(255, 255, 255, 0.07); color: #fff; font: inherit; font-weight: 500; text-align: left; cursor: pointer; } .card nav button:hover { background: rgba(255, 255, 255, 0.12); } .card nav button:focus-visible { outline: 2px solid var(--accent); } .card nav svg { flex: none; }
+  .card small { font-size: 11.5px; color: rgba(255, 255, 255, 0.5); }
   .ctl { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: rgba(18, 18, 19, 0.95); border: 1px solid rgba(255, 255, 255, 0.1); }
   .ctl button { width: 38px; height: 38px; display: grid; place-items: center; border: 0; background: none; color: #fff; font: inherit; font-size: 20px; cursor: pointer; } .ctl button:hover { background: rgba(255, 255, 255, 0.08); }
 </style>

@@ -13,7 +13,9 @@ export interface House {
 export type Kind = 'all' | 'house' | 'flat';
 export type Status = 'all' | 'free' | 'taken' | 'family' | 'auction' | 'sale';
 export interface Filter { q: string; kind: Kind; status: Status; cls: number; garden: boolean; sort: 'id' | 'cheap' | 'rich' }
-export interface RawHouses { refreshed_at: string; image_base: string; server?: { id?: number; name: string }; servers?: { id: number; name: string }[]; columns: Record<string, unknown[]> }
+/** Кто владеет бизнесом на выбранном сервере (в одном файле с домами) */
+export interface BizOwner { owner: string; free: boolean }
+export interface RawHouses { biz?: { refreshed_at: string; id: number[]; owner: string[]; free: number[] }; refreshed_at: string; image_base: string; server?: { id?: number; name: string }; servers?: { id: number; name: string }[]; columns: Record<string, unknown[]> }
 
 /** Сайт отдаёт таблицу по столбцам — собираем обычные записи */
 export function decode(raw: RawHouses): House[] {
@@ -75,6 +77,8 @@ class Houses {
   servers = $state.raw<{ id: number; name: string }[]>([{ id: HORIZON, name: 'Horizon' }]);
   list = $state.raw<House[]>([]);
   updated = $state('');
+  biz = $state.raw<Map<number, BizOwner>>(new Map());
+  bizUpdated = $state('');
   status = $state<'idle' | 'loading' | 'error'>('idle');
   #at = 0;
   setServer(id: number) {
@@ -83,6 +87,8 @@ class Houses {
     try { localStorage.setItem(SERVER, String(id)); } catch { /* нет хранилища */ }
     this.list = [];
     this.updated = '';
+    this.biz = new Map();
+    this.bizUpdated = '';
     void this.start(true);
   }
 
@@ -97,6 +103,9 @@ class Houses {
       if (raw.servers?.length) this.servers = raw.servers;
       this.list = decode(raw);
       this.updated = raw.refreshed_at;
+      const b = raw.biz;
+      this.biz = new Map((b?.id ?? []).map((id, i) => [id, { owner: b!.owner[i] ?? '', free: !!b!.free[i] }]));
+      this.bizUpdated = b?.refreshed_at ?? '';
       this.#at = Date.now();
       this.status = 'idle';
     } catch { if (server === this.server) this.status = 'error'; }
