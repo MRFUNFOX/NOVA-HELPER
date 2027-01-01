@@ -5,11 +5,12 @@
   import Stars from './Stars.svelte';
   import { variants } from '../punish';
   import { realTime } from '../lawmarks';
+  import { app } from '../state.svelte';
 
   /** `stars` — звёзды статьи УК (0 — без звёзд); не задано — не показываем. `law` — срок и в реальном времени */
   /** `bare` — только плашки под текстом пункта, без подписи и рамки (страница правил и законов) */
   let { items, compact = false, stars, law = false, bare = false }: { items: Punishment[]; compact?: boolean; stars?: number; law?: boolean; bare?: boolean } = $props();
-  const chips = $derived(items.flatMap((p) => variants(p)).map((c) => ({ ...c, real: law ? realTime(c.text) : null })));
+  const chips = $derived(items.flatMap((p) => variants(p)).map((c) => ({ ...c, real: law && app.server === 'horizon' ? realTime(c.text) : null })));
 </script>
 
 <div class="pun" class:compact class:bare>

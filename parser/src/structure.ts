@@ -23,9 +23,10 @@ const RE_POINT = /^(\d+(?:\.\d+)+)\s*\.?\s*(\S.*)?$/;
 const RE_SECTION_NUM = /^(\d{1,2})\.\s+(\S.*)$/;
 /** «1. Гражданам запрещено…», «4.Охотничье» — нумерованная часть статьи закона (как «ч. 1») */
 const RE_ARTICLE_ITEM = /^(\d{1,2})\.\s*([^\d\s].*)$/;
-const RE_ANNOTATION = /^(примечани[ея]|исключени[ея]|пояснени[ея]|уточнени[ея]|комментари[йи])\s*(?:№?\s*\d+)?\s*(?::\s*(.*)|$)/i;
-/** «Наказание: …», «Санкция: …» (Horizon, New Era) и «Наказывается лишением свободы…» (Mirage) */
-const RE_PUNISHMENT_LINE = /^(?:наказани[ея]|санкци[яи]|меры?\s+наказани[яе])\s*[:—–-]\s*(.+)$/i;
+/** «Примечание: …», «Примечание 1. …» (кодексы Mirage с декабря 2026 — через точку) */
+const RE_ANNOTATION = /^(примечани[ея]|исключени[ея]|пояснени[ея]|уточнени[ея]|комментари[йи])\s*(?:№?\s*\d+)?\s*(?::\s*(.*)|\.\s+(\S.*)|$)/i;
+/** «Наказание: …», «Санкция: …» (Horizon, New Era), «Наказание. Лишение свободы…» (Mirage с декабря 2026) и «Наказывается лишением свободы…» (Mirage) */
+const RE_PUNISHMENT_LINE = /^(?:наказани[ея]|санкци[яи]|меры?\s+наказани[яе])\s*(?:[:—–-]\s*|\.\s+)(.+)$/i;
 /** «Санкции водителю: штраф 10.000$» / «Санкции пешеходу: …» (дорожные кодексы Mirage/New Era) */
 const RE_SANCTION_TO = /^санкци[яи]\s+([а-яё]+)\s*[:—–-]\s*(.+)$/i;
 const RE_PUNISHABLE_LINE = /^(?:наказыва[её]тся|карается)\s+\S/i;
@@ -209,7 +210,7 @@ export function parseStructure(lines: Line[], opts: ParseOptions): RuleNode[] {
         closeAnnotation(d);
         const word = m[1]!.toLowerCase();
         const type = Object.entries(ANNOTATION_TYPES).find(([k]) => word.startsWith(k))?.[1] ?? 'note';
-        const rest = (m[2] ?? '').trim();
+        const rest = (m[2] ?? m[3] ?? '').trim();
         const a: Annotation = { type, text: rest };
         if (rest) d.node.annotations.push(a);
         else d.openAnnotation = { a, lines: [] };
@@ -240,6 +241,18 @@ export function parseStructure(lines: Line[], opts: ParseOptions): RuleNode[] {
       const b = m[2] ? Number(m[2]) : a;
       top()!.node.wanted = [Math.min(a, b), Math.max(a, b)];
       continue;
+    }
+    // «[Федеральная / Региональная]» и «★★★ Текст статьи» отдельными строками сразу под заголовком статьи (УК Mirage)
+    const head = top();
+    if (head && !head.body.length && !head.node.children.length && !line.bullet && !line.tableRow && ['article', 'part', 'point'].includes(head.node.kind)) {
+      if ((m = RE_JURISDICTION.exec(t)) && m[0].length === t.length) { head.node.jurisdiction = m[1]!.trim(); continue; }
+      if ((m = RE_STARS.exec(t))) {
+        const a = m[1]!.length, b = m[2]?.length ?? a;
+        head.node.wanted = [Math.min(a, b), Math.max(a, b)];
+        const rest = t.slice(m[0].length);
+        if (rest) addBody({ ...line, text: rest });
+        continue;
+      }
     }
     if ((m = RE_BOOK.exec(t))) { push('section', m[1], m[2] ?? '', 0.5, 'Часть'); continue; }
     if ((m = RE_SECTION_WORD.exec(t))) { push('section', m[1], m[2] ?? '', 1, 'Раздел'); continue; }

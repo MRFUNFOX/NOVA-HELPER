@@ -368,7 +368,7 @@
         {/if}
         <p class="text">{p.text}</p>
         {#if p.punish.length}
-          <div class="pun">{#each p.punish as x (x)}{@const r = p.law ? realTime(x) : null}<span>{x}{#if r}<i>&nbsp;({r})</i>{/if}</span>{/each}</div>
+          <div class="pun">{#each p.punish as x (x)}{@const r = p.docId?.startsWith('server/horizon/') ? realTime(x) : null}<span>{x}{#if r}<i>&nbsp;({r})</i>{/if}</span>{/each}</div>
         {/if}
         {#if p.stars !== undefined}
           <div class="want">{#if p.stars}<Stars n={p.stars} size={13} />{:else}Без звёзд{/if}</div>

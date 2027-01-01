@@ -61,6 +61,7 @@ function minutes(s: string): number | null {
 
 /**
  * Реальное время для наказания «… лишения свободы»: «(до 12 мин)», «(30–50 мин)», «(50 мин — больше нельзя)».
+ * Только для Horizon: у Mirage и New Era своих правил перевода нет (New Era пишет минуты прямо в статье).
  * null — наказание не о сроке.
  */
 export function realTime(raw: string): string | null {
