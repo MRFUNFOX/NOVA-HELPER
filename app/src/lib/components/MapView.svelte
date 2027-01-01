@@ -24,10 +24,17 @@
   ];
   /** Снизу вверх: маленькие зелёные зоны лежат внутри людных мест */
   const ORDER: Kind[] = ['red', 'ghetto', 'sub', 'green'];
-  const zones = ORDER.flatMap((kind) => (data as Record<Kind, number[][][]>)[kind].map((pts) => {
+  interface Zone { kind: Kind; path: Path2D; spot?: { x: number; y: number } }
+  const zones: Zone[] = ORDER.flatMap((kind) => (data as Record<Kind, number[][][]>)[kind].map((pts) => {
     const path = new Path2D(); pts.forEach(([x, y], i) => (i ? path.lineTo(x!, y!) : path.moveTo(x!, y!))); path.closePath();
     return { kind, path };
   }));
+  // Каждая АЗС — зелёная зона (правила зелёных зон, п. 2.3; владелец, 01.01.2027). Размера в правилах нет:
+  // берём круг 30 м — на карте форума отдельные здания отмечены пятнами не больше ~34 м. 1 м = 1.9553 единицы карты.
+  const SPOT_R = 30 * 1.9553;
+  for (const [x, y] of spots.fuel as [number, number, string][]) zones.push({ kind: 'green', path: new Path2D(), spot: { x, y } });
+  /** Издалека круг не мельче точки, иначе его не видно */
+  const spotR = () => Math.max(SPOT_R, 3 / scale);
   const of = (k: Kind) => KINDS.find((x) => x.id === k)!;
 
   // ── Места ──
@@ -89,9 +96,9 @@
   const fit = $derived(w && h ? Math.min(w / LAND.w, h / LAND.h) * 0.98 : 0);
   /** Полуразмер значка: когда мест на экране много, издалека они мельче */
   const size = $derived(Math.min(15, (visible.length <= 45 ? 10.5 : 7) + Math.max(0, Math.log2(scale / (fit || 1))) * 2));
-  let hot = $state.raw<(typeof zones)[number] | null>(null);
+  let hot = $state.raw<Zone | null>(null);
   let hit = $state.raw<Place | null>(null);
-  let tip = $state<{ x: number; y: number; kind: Kind | null; place?: Place } | null>(null);
+  let tip = $state<{ x: number; y: number; kind: Kind | null; spot?: boolean; place?: Place } | null>(null);
 
   const cache = new Map<string, HTMLImageElement>();
   let raf = 0, movedAt = 0, rest: ReturnType<typeof setTimeout> | undefined;
@@ -126,10 +133,11 @@
     for (const z of zones) {
       if (!on[z.kind]) continue;
       const c = of(z.kind).color, lit = hot === z;
+      let path = z.path; if (z.spot) { path = new Path2D(); path.arc(z.spot.x, z.spot.y, spotR(), 0, 7); }
       // Зелёная зона внутри людного места остаётся чисто зелёной
-      if (z.kind === 'green') { t.globalCompositeOperation = 'destination-out'; t.fillStyle = '#000'; t.fill(z.path); t.globalCompositeOperation = 'source-over'; }
-      t.globalAlpha = (z.kind === 'green' ? 0.42 : 0.26 * soft) + (lit ? 0.12 * soft : 0); t.fillStyle = c; t.fill(z.path);
-      t.globalAlpha = lit ? 1 : 0.85; t.strokeStyle = c; t.lineWidth = (lit ? 2.4 : 1.4) / scale; t.stroke(z.path);
+      if (z.kind === 'green') { t.globalCompositeOperation = 'destination-out'; t.fillStyle = '#000'; t.fill(path); t.globalCompositeOperation = 'source-over'; }
+      t.globalAlpha = (z.kind === 'green' ? 0.42 : 0.26 * soft) + (lit ? 0.12 * soft : 0); t.fillStyle = c; t.fill(path);
+      t.globalAlpha = lit ? 1 : 0.85; t.strokeStyle = c; t.lineWidth = (lit ? 2.4 : 1.4) / scale; t.stroke(path);
     }
     t.globalAlpha = 1;
     t.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -165,11 +173,14 @@
   function move(e: PointerEvent) {
     if (drag) { cx = drag.cx - (e.clientX - drag.x) / scale; cy = drag.cy - (e.clientY - drag.y) / scale; tip = null; keep(); return; }
     const b = el!.getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top, x = (px - w / 2) / scale + cx, y = (py - h / 2) / scale + cy;
-    hot = [...zones].reverse().find((z) => on[z.kind] && probe.isPointInPath(z.path, x, y)) ?? null;
+    const zoneAt = (x: number, y: number) => [...zones].reverse().find((z) => on[z.kind] && (z.spot ? Math.hypot(z.spot.x - x, z.spot.y - y) < spotR() : probe.isPointInPath(z.path, x, y))) ?? null;
+    hot = zoneAt(x, y);
     // Место под курсором важнее зоны; в подсказке видно и то и другое
     let d = Math.max(9, size + 4) / scale; hit = null;
     for (const p of visible) { const c = Math.hypot(p.x - x, p.y - y); if (c < d) { d = c; hit = p; } }
-    tip = hot || hit ? { x: Math.max(150, Math.min(w - 150, hit ? (hit.x - cx) * scale + w / 2 : px)), y: hit ? (hit.y - cy) * scale + h / 2 : py, kind: hot?.kind ?? null, place: hit ?? undefined } : null;
+    // Зона — та, где стоит само место, а не курсор рядом с ним
+    if (hit) hot = zoneAt(hit.x, hit.y);
+    tip = hot || hit ? { x: Math.max(150, Math.min(w - 150, hit ? (hit.x - cx) * scale + w / 2 : px)), y: hit ? (hit.y - cy) * scale + h / 2 : py, kind: hot?.kind ?? null, spot: !!hot?.spot, place: hit ?? undefined } : null;
     if (hit) hot = null;
   }
   function key(e: KeyboardEvent) {
@@ -221,7 +232,7 @@
         <b><canvas class="sg" use:blipIn={p.type}></canvas>{p.type}</b>{#if p.name}<span>{p.name}</span>{/if}
         {#if tip.kind}{@const k = of(tip.kind)}<span class="in" style:--c={k.color}><i></i>{k.name}: {k.brief.toLowerCase()}</span>{/if}
       </div>
-    {:else if tip?.kind}{@const k = of(tip.kind)}<div class="tip" class:below={tip.y < 150} style:left="{tip.x}px" style:top="{tip.y}px" style:--c={k.color}><b><i></i>{k.name}</b>{#each k.rules as t (t)}<span>{t}</span>{/each}</div>{/if}
+    {:else if tip?.kind}{@const k = of(tip.kind)}<div class="tip" class:below={tip.y < 150} style:left="{tip.x}px" style:top="{tip.y}px" style:--c={k.color}><b><i></i>{k.name}</b>{#each k.rules as t (t)}<span>{t}</span>{/each}{#if tip.spot}<span class="ab">АЗС — граница примерная</span>{/if}</div>{/if}
     {#if found && !found.size}<div class="no">Ничего не нашлось. Попробуйте «банкомат», «АЗС» или «СТО»</div>{/if}
     <div class="ctl">
       <button aria-label="Приблизить" title="Приблизить" onclick={() => zoomAt(w / 2, h / 2, 1.7)}>+</button>
@@ -255,6 +266,7 @@
   .tip i { width: 12px; height: 12px; border-radius: 4px; background: var(--c); flex: none; }
   .tip .in { display: flex; align-items: center; gap: 8px; margin-top: 3px; } .tip .in i { width: 9px; height: 9px; border-radius: 3px; }
   .tip b { display: flex; align-items: center; gap: 8px; font-size: 14px; } .tip span { font-size: 12.5px; line-height: 1.4; color: rgba(255, 255, 255, 0.72); }
+  .tip .ab { color: rgba(255, 255, 255, 0.5); }
   .ctl { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: rgba(18, 18, 19, 0.95); border: 1px solid rgba(255, 255, 255, 0.1); }
   .ctl button { width: 38px; height: 38px; display: grid; place-items: center; border: 0; background: none; color: #fff; font: inherit; font-size: 20px; cursor: pointer; } .ctl button:hover { background: rgba(255, 255, 255, 0.08); }
 </style>
