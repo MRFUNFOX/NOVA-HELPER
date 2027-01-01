@@ -109,6 +109,41 @@ export function abbr(s: string, max = 26): string {
     .replace(/специальн[а-яё]*\s+средств[а-яё]*/gi, (w) => (w[0] === 'С' ? 'Спецсредства' : 'спецсредства'));
 }
 
+/** Ведомства: полное название (и с сокращением в скобках) → сокращение, как говорят игроки */
+const ORGS: [RegExp, string][] = ([
+  ['National Guard', 'NG'], ['Los Santos Police Department', 'LSPD'], ['San Andreas Highway Patrol', 'SAHP'],
+  ['Federal Investigation Bureau', 'FIB'], ['Emergency Medical Service', 'EMS'], ['United States Secret Service', 'USSS'],
+] as const).map(([name, short]) => [new RegExp(`(?:${short}\\s+)?${name}(?:\\s*[[(]${short}[\\])])?`, 'gi'), short]);
+const KODEKS: [RegExp, string][] = [
+  [/^Уголовный кодекс/i, 'УК'], [/^Административный кодекс/i, 'АК'], [/^Процессуальный кодекс/i, 'ПК'],
+  [/^Дорожный кодекс/i, 'ДК'], [/^Трудовой кодекс/i, 'ТК'], [/^Этический кодекс/i, 'ЭК'],
+];
+const SEP = ' › ';
+
+/**
+ * Путь закреплённого пункта от полного к самому короткому. Окно берёт первый, который влезает в строку
+ * (владелец, 01.01.2027: длинную цепочку сокращать, а не обрезать): ведомства — LSPD, NG; без «Закон»;
+ * затем без названий глав («Гл. I»); затем кодексы — УК, АК; в правилах — без раздела меню.
+ */
+export function pathSteps(path: string): string[] {
+  const steps = [path];
+  let parts = path.split(SEP);
+  const next = (f: (s: string, i: number) => string) => {
+    parts = parts.map(f);
+    const v = parts.join(SEP);
+    if (v !== steps.at(-1)) steps.push(v);
+  };
+  next((s) => {
+    for (const [re, short] of ORGS) s = s.replace(re, short);
+    s = s.replace(/^(?:Конституционный )?Закон (?=об? )/i, '').replace(/\s+штата\s+(?:San[\s-]*Andreas|Сан-Андреас)/gi, '');
+    return abbr(s.charAt(0).toUpperCase() + s.slice(1), 0);
+  });
+  next((s, i) => (i ? s.replace(/^((?:Гл\.|Ст\.|Часть|Раздел)\s+[\dIVXLC.]+)\s.*$/, '$1') : s));
+  next((s) => KODEKS.reduce((t, [re, short]) => t.replace(re, short), s));
+  if (parts.length > 1 && !/^(?:Гл\.|Ст\.|Часть|Раздел)\s/.test(parts.at(-1)!)) { parts = parts.slice(-1); steps.push(parts[0]!); }
+  return steps;
+}
+
 /** `doc` — короткое название документа (shortTitle из state), `group` — раздел меню («Семьи», «Кодексы») */
 export function pinFrom(e: Entry, doc: string, group = ''): Pin {
   const law = e.doc.scope === 'server';

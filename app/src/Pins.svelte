@@ -6,14 +6,26 @@
    */
   import { backend, type AskLayout, type HintInfo } from './lib/backend';
   import { keys } from './lib/hotkey';
-  import { BUYER_W, CALC_W, PIN_BG_DEFAULT, PIN_FONT, PIN_W, type Pin } from './lib/pins';
+  import { BUYER_W, CALC_W, PIN_BG_DEFAULT, PIN_FONT, PIN_W, pathSteps, type Pin } from './lib/pins';
   import CalcPin from './lib/components/CalcPin.svelte';
   import Stars from './lib/components/Stars.svelte';
   import { realTime } from './lib/lawmarks';
+  import { docServer, serverById } from './lib/servers';
   import { catalog, itemImage, lost, missing } from './lib/catalog.svelte';
   void catalog.load();
   import { fmtPrice, minutesLeft, timeLabel } from './lib/prices';
   import Icon from './lib/components/Icon.svelte';
+
+  /** Путь сокращается ровно настолько, чтобы влезть в строку; меняют ширину или шрифт окна — подбирается заново */
+  function fitPath(el: HTMLElement, path: string) {
+    let steps = pathSteps(path);
+    const fit = () => { for (const s of steps) { el.textContent = s; if (el.scrollWidth <= el.clientWidth) break; } };
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    fit();
+    void document.fonts.ready.then(fit);
+    return { update: (v: string) => { steps = pathSteps(v); fit(); }, destroy: () => ro.disconnect() };
+  }
 
   let pins = $state<Pin[]>([]);
   let editor = $state(false);
@@ -282,6 +294,12 @@
   });
 </script>
 
+<!-- Чей закон: справа сверху, у законов всех серверов (просьба владельца 01.01.2027) -->
+{#snippet server(p: Pin)}
+  {@const s = p.law ? serverById(docServer(p)) : undefined}
+  {#if s}<span class="srv" style:--s={s.color}><img src={s.logo} alt="" draggable="false" /><em>{s.name}</em></span>{/if}
+{/snippet}
+
 <svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><linearGradient id="pin-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe68a" /><stop offset="0.55" stop-color="#ffc300" /><stop offset="1" stop-color="#d99a00" /></linearGradient></defs></svg>
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="layer" class:editor onpointerdown={(e) => { if (e.target === e.currentTarget) selected = null; }}>
@@ -361,10 +379,10 @@
         {#if p.path !== undefined}
           <!-- Откуда пункт: сверху путь, ниже номер с названием раздела или статьи (вариант D, 22.12.2026).
                Номер у законов жёлтый, у правил алый -->
-          <div class="where">{p.path}</div>
+          <div class="where"><span use:fitPath={p.path}></span>{@render server(p)}</div>
           <div class="ttl" class:law={p.law}><b>{p.law || !/^\d/.test(p.badge) ? p.badge : `п. ${p.badge}`}</b>{#if p.title}<span>{p.title}</span>{/if}{#if p.jur}<span class="jur" data-j={p.jur}>{p.jur}</span>{/if}</div>
         {:else}
-          <div class="h"><span class="badge">{p.badge}</span>{#if p.jur}<span class="jur" data-j={p.jur}>{p.jur}</span>{/if}<span class="doc">{p.doc}</span></div>
+          <div class="h"><span class="badge">{p.badge}</span>{#if p.jur}<span class="jur" data-j={p.jur}>{p.jur}</span>{/if}<span class="doc">{p.doc}</span>{@render server(p)}</div>
         {/if}
         <p class="text">{p.text}</p>
         {#if p.punish.length}
@@ -466,7 +484,12 @@
   /* Вид как у вики: метки-«таблетки» (узор на окнах поверх игры владелец убрал 17.12.2026) */
   .badge { flex-shrink: 0; padding: 1px 8px; border-radius: 999px; background: rgba(255, 195, 0, 0.25); color: var(--accent-soft); font-weight: 800; font-size: 0.86em; }
   .doc { min-width: 0; font-size: 0.82em; color: rgba(255, 255, 255, 0.65); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .where { font-size: 0.72em; font-weight: 700; color: rgba(255, 255, 255, 0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
+  .where { display: flex; align-items: center; gap: 0.8em; font-size: 0.72em; font-weight: 700; color: rgba(255, 255, 255, 0.5); margin-bottom: 2px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
+  .where > span:first-child { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .srv { flex-shrink: 0; margin-left: auto; display: inline-flex; align-items: center; gap: 0.4em; color: var(--s); font-weight: 800; white-space: nowrap; }
+  .srv img { width: 1.5em; height: 1.5em; margin: -0.1em 0; object-fit: contain; transform: translateY(-0.12em); }
+  .srv em { font-style: normal; }
+  .h .srv { font-size: 0.78em; }
   .ttl { --c: #ff4d5e; display: flex; align-items: baseline; gap: 0.5em; min-width: 0; margin-bottom: 0.45em; padding-bottom: 0.45em; border-bottom: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
   .ttl.law { --c: var(--accent); }
   .ttl b { flex-shrink: 0; color: var(--c); font-weight: 800; white-space: nowrap; }
