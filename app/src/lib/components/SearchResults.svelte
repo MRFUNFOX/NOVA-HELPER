@@ -71,7 +71,7 @@
       {@const s = snip(e, app.query)}
       {@const where = e.path.slice(-2)}
       <button class="hit" class:active={i === active} class:sec={isStructural(e.node)} role="option" aria-selected={i === active}
-        onclick={() => pick(i)} onmouseenter={() => (active = i)} in:fly={{ y: 6, duration: ms(180), delay: ms(Math.min(i, 8) * 18) }}>
+        onclick={() => pick(i)} onmouseenter={() => (active = i)} in:fly={{ y: 6, duration: ms(120) }}>
         <span class="where">
           <span class="doc-ico"><Icon name={categoryIcon(docCategory(e.doc))} size={15} /></span>
           <span class="doc-name">{shortTitle(e.doc.title)}</span>

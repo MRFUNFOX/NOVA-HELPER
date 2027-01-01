@@ -29,6 +29,7 @@
   import { learn } from './lib/learn.svelte';
   import { prices } from './lib/prices.svelte';
   import { backend } from './lib/backend';
+  import { warmUp } from './lib/warm';
   import { gm, glassVars, RAIL, type WinId } from './lib/gamemenu.svelte';
 
   let started = $state(false);
@@ -38,7 +39,7 @@
     prices.quiet = true;
     void gm.load();
     app.start(true)
-      .then(async () => { started = true; await ai.init(); learn.init(); })
+      .then(async () => { started = true; warmUp(); await ai.init(); learn.init(); })
       .catch(() => { started = true; app.loaded = true; });
     const resize = () => { gm.vw = window.innerWidth; gm.vh = window.innerHeight; };
     window.addEventListener('resize', resize);

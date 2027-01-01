@@ -108,34 +108,54 @@ export function nodeBadge(n: RuleNode, law: boolean): string {
   return n.number;
 }
 
-export function buildIndex(docs: RuleDocument[]): Index {
+/** Разобранные пункты документа: документы не меняются, а сервер переключают туда-обратно — второй раз не разбираем */
+const PARSED = new WeakMap<RuleDocument, Entry[]>();
+
+function entriesOf(doc: RuleDocument): Entry[] {
+  const ready = PARSED.get(doc);
+  if (ready) return ready;
   const entries: Entry[] = [];
-  const byId = new Map<string, Entry>();
-  for (const doc of docs) {
-    const walk = (nodes: RuleNode[], path: string[], parent?: RuleNode) => {
-      for (const node of nodes) {
-        const firstLine = node.text.split('\n')[0] ?? '';
-        const extra = [
-          ...node.punishments.map((p) => p.raw),
-          ...node.annotations.map((a) => a.text),
-          ...node.amendments.map((a) => a.newText ?? a.message ?? ''),
-        ].join(' ');
-        const entry: Entry = {
-          node, doc, path,
-          head: new Set(terms(`${node.number ?? ''} ${firstLine}`)),
-          body: new Set(terms(`${node.text} ${extra}`)),
-          plain: [node.text, extra].filter(Boolean).join('\n'),
-          article: node.kind === 'part' && parent?.kind === 'article' ? parent.number : undefined,
-        };
-        entries.push(entry);
-        byId.set(node.id, entry);
-        const title = tameCaps(firstLine);
-        const label = node.kind === 'point' || node.kind === 'part' ? path : [...path, node.kind === 'heading' ? title : `${nodeLabel(node)}. ${title}`.trim()];
-        walk(node.children, label, node);
-      }
-    };
-    walk(doc.children, []);
-  }
+  const walk = (nodes: RuleNode[], path: string[], parent?: RuleNode) => {
+    for (const node of nodes) {
+      const firstLine = node.text.split('\n')[0] ?? '';
+      const extra = [
+        ...node.punishments.map((p) => p.raw),
+        ...node.annotations.map((a) => a.text),
+        ...node.amendments.map((a) => a.newText ?? a.message ?? ''),
+      ].join(' ');
+      const entry: Entry = {
+        node, doc, path,
+        head: new Set(terms(`${node.number ?? ''} ${firstLine}`)),
+        body: new Set(terms(`${node.text} ${extra}`)),
+        plain: [node.text, extra].filter(Boolean).join('\n'),
+        article: node.kind === 'part' && parent?.kind === 'article' ? parent.number : undefined,
+      };
+      entries.push(entry);
+      const title = tameCaps(firstLine);
+      const label = node.kind === 'point' || node.kind === 'part' ? path : [...path, node.kind === 'heading' ? title : `${nodeLabel(node)}. ${title}`.trim()];
+      walk(node.children, label, node);
+    }
+  };
+  walk(doc.children, []);
+  PARSED.set(doc, entries);
+  return entries;
+}
+
+export function buildIndex(docs: RuleDocument[]): Index {
+  // Всё — при первом обращении: открыть документ можно и без разбора, он нужен поиску, закрепкам и помощнику
+  let all: Entry[] | undefined, ids: Map<string, Entry> | undefined;
+  const entries = () => (all ??= docs.flatMap(entriesOf));
+  // Словарь для поиска нужен, только когда ищут, — собираем при первом запросе (или заранее, в простое)
+  let words: ReturnType<typeof wordsOf> | undefined;
+  const get = () => (words ??= wordsOf(entries()));
+  return {
+    get entries() { return entries(); },
+    get byId() { return (ids ??= new Map(entries().map((e) => [e.node.id, e]))); },
+    get head() { return get().head; }, get body() { return get().body; }, get vocab() { return get().vocab; },
+  };
+}
+
+function wordsOf(entries: Entry[]) {
   const head = new Map<string, number[]>();
   const body = new Map<string, number[]>();
   entries.forEach((e, i) => {
@@ -143,8 +163,11 @@ export function buildIndex(docs: RuleDocument[]): Index {
     for (const t of e.body) (body.get(t) ?? body.set(t, []).get(t)!).push(i);
   });
   const vocab = [...new Set([...head.keys(), ...body.keys()])].sort();
-  return { entries, byId, head, body, vocab };
+  return { head, body, vocab };
 }
+
+/** Разобрать документ заранее (в простое) — чтобы первое открытие раздела и смена сервера не ждали */
+export const warmDoc = (doc: RuleDocument) => { entriesOf(doc); };
 
 /** Основы слов словаря, начинающиеся с `v` (словарь отсортирован — ищем границу делением пополам) */
 function withPrefix(vocab: string[], v: string): string[] {

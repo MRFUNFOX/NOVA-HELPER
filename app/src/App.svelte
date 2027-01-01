@@ -18,6 +18,7 @@
   import { track, trackErrors, used } from './lib/stats';
   import { backend } from './lib/backend';
   import { ms } from './lib/motion';
+  import { warmUp } from './lib/warm';
   import { inGameUpdateNotice } from './lib/updateNotice';
   import UpdateNews from './lib/components/UpdateNews.svelte';
   import { markNewsSeen, NEWS_ID, newsSeen } from './lib/updateNews';
@@ -31,6 +32,7 @@
     app.start()
       .then(async () => {
         started = true;
+        warmUp();
         trackErrors();
         track('app_start', startProps());
         await ai.init();

@@ -81,7 +81,7 @@ export function searchWiki(articles: Article[], query: string, texts: Map<string
 }
 
 class Wiki {
-  db = $state<WikiDb | null>(null);
+  db = $state.raw<WikiDb | null>(null);
   /** idle | loading | error */
   status = $state<'idle' | 'loading' | 'error'>('idle');
   error = $state('');
@@ -113,6 +113,13 @@ class Wiki {
     const db = JSON.parse(json) as WikiDb;
     this.#texts = new Map(db.articles.map((a) => [a.id, plain(a)]));
     this.db = db;
+  }
+
+  /** Заранее, в простое: статьи и справочник с диска — чтобы «Вики» открывалась сразу. Сеть не трогаем */
+  async warm() {
+    if (this.#started || this.db) return;
+    try { const json = await backend.wikiLoad(); if (!this.db) this.#set(json); } catch { /* скачается при открытии */ }
+    await catalog.load();
   }
 
   /** Первый показ раздела: статьи с диска, затем сверка (не чаще раза в сутки или если статей нет) */

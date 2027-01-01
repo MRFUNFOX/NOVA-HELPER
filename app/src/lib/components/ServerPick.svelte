@@ -27,8 +27,8 @@
       card.style.setProperty('--py', `${e.clientY - r.top}px`);
     }
     chosen = s.id;
-    // Дать увидеть выбор, потом открыть законы
-    setTimeout(() => app.setServer(s.id), document.documentElement.classList.contains('fx') ? 850 : 250);
+    // Дать увидеть выбор и сразу открыть законы (раньше ждали 0,85 с — владелец попросил убрать задержки, 01.01.2027)
+    setTimeout(() => app.setServer(s.id), document.documentElement.classList.contains('fx') ? 320 : 120);
   }
 
   function move(e: PointerEvent) {

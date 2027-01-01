@@ -1,13 +1,14 @@
 import type { RuleDocument } from '@shared/types';
 import { backend, checkAppUpdate, type AppUpdate, type CheckResult, type Db, type Settings } from './backend';
-import { buildIndex, search, type Hit, type Index } from './search';
+import { buildIndex, search, warmDoc, type Hit, type Index } from './search';
+import { whenIdle } from './idle';
 import type { IconName } from './components/Icon.svelte';
 import { AI_PAUSED, PUBLIC } from './features';
 import { learn } from './learn.svelte';
 import { PIN_LIMIT, pinFrom, sameContent, type Pin } from './pins';
 import { changeCount } from './moves';
 import { reportError, used } from './stats';
-import { SERVER_KEY, docServer, serverById, serverDb } from './servers';
+import { SERVER_KEY, SPLIT_SERVERS, docServer, serverById, serverDb } from './servers';
 
 export type View =
   | { kind: 'home' }
@@ -101,12 +102,18 @@ class AppState {
   /** База как скачана: основная (правила проекта + Horizon) и база выбранного сервера (Mirage, New Era) */
   private all: Db = { manifest: null, docs: [], changelogs: [] };
   private base: Db = { manifest: null, docs: [], changelogs: [] };
-  private extra: Db | null = null;
+  /** Базы серверов в памяти: все сразу, чтобы переключение было мгновенным (просьба владельца 01.01.2027) */
+  private extras = new Map<string, Db>();
+  private get extra(): Db | undefined { return this.extras.get(serverDb(this.server) ?? ''); }
+  /** Уже собранное для каждого сервера — второй раз не собираем */
+  private built = new Map<string, { base: Db; extra?: Db; all: Db; db: Db; index: Index }>();
+  private syncing = new Map<string, Promise<void>>();
   /** Законы выбранного сервера скачиваются (первый раз после выбора) */
   serverLoading = $state(false);
   private quiet = false;
   /** То, с чем работает программа: правила проекта + законы выбранного сервера (и «Что изменилось» — только по ним) */
-  db = $state<Db>({ manifest: null, docs: [], changelogs: [] });
+  // raw: база только читается, заменяется целиком. С обычным $state каждое обращение к пункту шло через обёртку — заметно медленнее
+  db = $state.raw<Db>({ manifest: null, docs: [], changelogs: [] });
   /** Выбранный сервер для «Законов» и помощника (id, '' — ещё не выбран). Общий для всех окон программы. */
   server = $state(readStr('server'));
   /** Открыт экран выбора сервера (кнопка «сменить» в «Законах» или в Настройках) */
@@ -177,7 +184,7 @@ class AppState {
   /** Сервер ещё не выбран — раздел «Законы» и помощник по законам сначала просят выбрать */
   needServer = $derived(this.hasLaws && !serverById(this.server));
   /** Сервер выбран, но его законов в базе пока нет (Mirage, New Era до отдельных баз) */
-  get noServerLaws() { return this.hasLaws && !this.needServer && !this.serverLoading && !this.index.entries.some((e) => e.doc.scope === 'server'); }
+  get noServerLaws() { return this.hasLaws && !this.needServer && !this.serverLoading && !this.db.docs.some((d) => d.scope === 'server'); }
   /** Название сервера для подписи раздела законов */
   serverName = $derived(serverById(this.server)?.name ?? 'сервера');
 
@@ -190,100 +197,127 @@ class AppState {
     try { localStorage.setItem(SERVER_KEY, id); } catch { /* хранилище недоступно — выбор живёт до перезапуска */ }
     if (!changed) return;
     this.lastView.laws = undefined;
-    this.applyServer();
+    this.mergeDb();
     // Сервер могли сменить и в настройках, и в другом окне — с открытого экрана не уводим
     if (this.section === 'laws' && !this.query.trim() && (this.view.kind === 'doc' || this.view.kind === 'category' || !this.center)) this.open(this.mainDocId('laws'));
     void this.switchServerDb();
   }
 
-  /** Сменили сервер: взять его базу с диска, а основное окно ещё и скачает/обновит её */
+  /** Сменили сервер: его база обычно уже в памяти; нет — взять с диска, а основное окно ещё и скачает */
   private async switchServerDb() {
     const sub = serverDb(this.server);
-    this.serverLoading = !!sub;
-    await this.loadServerDb();
+    this.serverLoading = !!sub && !this.extra?.docs.length;
     if (!sub) return;
+    if (this.serverLoading) await this.loadServerDb(sub);
     if (this.quiet) {
       // Меню в игре: скачивает основное окно и сообщает через хранилище (nova.serverDb); ждём не дольше 40 с
-      if (this.extra?.docs.length) this.serverLoading = false;
-      else setTimeout(() => { if (serverDb(this.server) === sub) this.serverLoading = false; }, 40_000);
+      if (this.serverLoading) setTimeout(() => { if (serverDb(this.server) === sub) this.serverLoading = false; }, 40_000);
       return;
     }
-    await this.syncServerDb(false);
+    await this.syncServerDb(sub, false);
   }
 
-  /** База выбранного сервера с диска (у Horizon её нет — его законы в основной базе) */
-  private async loadServerDb() {
-    const sub = serverDb(this.server);
-    let extra: Db | null = null;
-    if (sub) {
-      try { extra = await backend.loadDb(sub); } catch { extra = null; }
-      if (serverDb(this.server) !== sub) return; // пока читали — выбрали другой сервер
-    }
-    this.extra = extra;
+  /** Положить базу сервера в память; открыт этот сервер — сразу показать */
+  private keepServerDb(sub: string, db: Db) {
+    this.extras.set(sub, db);
+    this.warm(db);
+    if (serverDb(this.server) !== sub) return;
     this.mergeDb();
+    if (db.docs.length) this.serverLoading = false;
   }
 
-  /** Скачать или обновить базу выбранного сервера (только основное окно). Ещё не опубликована — молча «скоро появятся». */
-  private async syncServerDb(manual: boolean) {
-    const sub = serverDb(this.server);
-    if (!sub) { this.serverLoading = false; return; }
-    const first = !this.extra?.docs.length;
-    if (first) this.serverLoading = true;
+  /** База сервера с диска (у Horizon её нет — его законы в основной базе) */
+  private async loadServerDb(sub = serverDb(this.server)) {
+    if (!sub) return;
+    try { this.keepServerDb(sub, await backend.loadDb(sub)); } catch { /* ещё не скачана */ }
+  }
+
+  /** Разобрать документы заранее, в простое */
+  private warm(db: Db) {
+    whenIdle(...db.docs.map((d) => () => warmDoc(d)));
+  }
+
+  /** Остальные серверы — про запас: с диска, а основное окно ещё и скачает */
+  private async warmServers(sync: boolean) {
+    for (const sub of SPLIT_SERVERS) {
+      if (!this.extras.get(sub)?.docs.length) await this.loadServerDb(sub);
+      if (sync) await this.syncServerDb(sub, false);
+    }
+  }
+
+  /** Скачать или обновить базу сервера (только основное окно). Ещё не опубликована — молча «скоро появятся». */
+  private syncServerDb(sub: string | undefined, manual: boolean): Promise<void> {
+    if (!sub) { this.serverLoading = false; return Promise.resolve(); }
+    const now = this.syncing.get(sub);
+    if (now) return now;
+    const p = this.fetchServerDb(sub, manual).finally(() => this.syncing.delete(sub));
+    this.syncing.set(sub, p);
+    return p;
+  }
+
+  private async fetchServerDb(sub: string, manual: boolean) {
+    const open = () => serverDb(this.server) === sub;
+    const first = !this.extras.get(sub)?.docs.length;
+    if (first && open()) this.serverLoading = true;
     try {
       const check = await backend.checkDb(sub);
       if (check.status === 'appTooOld') {
+        if (!open()) return;
         if (manual || !this.tooOldShown) this.updateDialog = true;
         this.tooOldShown = true;
       } else if (check.status === 'available' || check.status === 'firstInstall') {
         const db = await backend.updateDb(sub);
-        if (serverDb(this.server) !== sub) return;
-        this.extra = db;
-        this.mergeDb();
+        const waited = open() && this.serverLoading;
+        this.keepServerDb(sub, db);
         try { localStorage.setItem('nova.serverDb', `${sub}@${Date.now()}`); } catch { /* меню в игре перечитает при открытии */ }
-        if (first && db.docs.length) this.notify(`Законы ${this.serverName} загружены`, 'ok');
-        else if (!first && check.summary[0]) this.notify(`Законы ${this.serverName} обновлены с форума (${check.summary[0]})`, 'ok', 7000);
+        // О серверах, скачанных про запас, не сообщаем
+        if (waited && db.docs.length) this.notify(`Законы ${this.serverName} загружены`, 'ok');
+        else if (!first && open() && check.summary[0]) this.notify(`Законы ${this.serverName} обновлены с форума (${check.summary[0]})`, 'ok', 7000);
       }
     } catch (e) {
       // Базы сервера ещё нет на сервере или нет сети: остаётся то, что на диске («скоро появятся», если пусто)
-      if (manual && this.extra?.docs.length) this.notify(`Не удалось обновить законы ${this.serverName}: ${String(e)}`, 'error');
+      if (manual && open() && !first) this.notify(`Не удалось обновить законы ${this.serverName}: ${String(e)}`, 'error');
     } finally {
-      if (serverDb(this.server) === sub) this.serverLoading = false;
+      if (open()) this.serverLoading = false;
     }
   }
 
-  /** Основная база + база сервера → всё, что скачано */
+  /** Основная база + база сервера → законы выбранного сервера и правила проекта */
   private mergeDb() {
-    const x = this.extra;
-    this.all = x?.docs.length
-      ? { ...this.base, docs: [...this.base.docs, ...x.docs], // Первая публикация базы сервера — «все документы новые» — для игрока не новость
-        changelogs: [...this.base.changelogs, ...x.changelogs.filter((c) => !c.servers.added.length)].sort((a, b) => b.dbVersion.localeCompare(a.dbVersion)) }
-      : this.base;
-    this.applyServer();
+    const base = this.base, x = this.extra;
+    let m = this.built.get(this.server);
+    if (!m || m.base !== base || m.extra !== x) {
+      const all: Db = x?.docs.length
+        ? { ...base, docs: [...base.docs, ...x.docs], // Первая публикация базы сервера — «все документы новые» — для игрока не новость
+          changelogs: [...base.changelogs, ...x.changelogs.filter((c) => !c.servers.added.length)].sort((a, b) => b.dbVersion.localeCompare(a.dbVersion)) }
+        : base;
+      const mine = (d: { serverId?: string; id?: string; docId?: string }) => {
+        const s = docServer(d);
+        return !s || s === this.server;
+      };
+      const db: Db = {
+        ...all,
+        docs: all.docs.filter(mine),
+        changelogs: all.changelogs.map((c) => ({ ...c, documents: c.documents.filter(mine) })),
+      };
+      m = { base, extra: x, all, db, index: buildIndex(db.docs) };
+      this.built.set(this.server, m);
+      // Словарь поиска — в простое, чтобы первая буква в поиске не ждала
+      const index = m.index;
+      whenIdle(() => void index.vocab);
+    }
+    this.all = m.all;
+    this.hasLaws = m.all.docs.some((d) => d.scope === 'server');
+    this.db = m.db;
+    this.index = m.index;
+    // Открыт документ чужого сервера (сменили сервер) — вернуться к главному
+    if (this.view.kind === 'doc' && !this.doc(this.view.docId)) this.view = this.center && this.section === 'laws' ? { kind: 'doc', docId: '' } : { kind: 'home' };
     // В Центре «home» — это его главная страница, оттуда не уводим; ждём законы на пустом экране раздела (docId '')
     const waiting = this.center ? this.view.kind === 'doc' && !this.view.docId : this.view.kind === 'home';
     if (this.section === 'laws' && waiting && !this.query.trim()) {
       const id = this.mainDocId('laws');
       if (id) this.open(id);
     }
-  }
-
-  /** Законы выбранного сервера (и правила проекта) — из всей скачанной базы */
-  private applyServer() {
-    const mine = (x: { serverId?: string; id?: string; docId?: string; scope?: string }) => {
-      const s = docServer(x);
-      return !s || s === this.server;
-    };
-    const all = this.all;
-    const db: Db = {
-      ...all,
-      docs: all.docs.filter(mine),
-      changelogs: all.changelogs.map((c) => ({ ...c, documents: c.documents.filter(mine) })),
-    };
-    this.hasLaws = all.docs.some((d) => d.scope === 'server');
-    this.db = db;
-    this.index = buildIndex(db.docs);
-    // Открыт документ чужого сервера (сменили сервер) — вернуться к главному
-    if (this.view.kind === 'doc' && !this.doc(this.view.docId)) this.view = this.center && this.section === 'laws' ? { kind: 'doc', docId: '' } : { kind: 'home' };
   }
 
   categories = $derived.by(() => this.categoriesOf(this.section));
@@ -442,6 +476,7 @@ class AppState {
   setDb(db: Db) {
     this.base = db;
     this.mergeDb();
+    this.warm(db);
     this.loaded = true;
   }
 
@@ -455,7 +490,6 @@ class AppState {
       if (sub) {
         const v = await backend.dbVersion(sub);
         if (v && v !== (this.extra?.manifest?.generatedAt ?? '')) await this.loadServerDb();
-        if (this.extra?.docs.length) this.serverLoading = false;
       }
       const now = await backend.dbVersion();
       const was = this.base.manifest?.generatedAt ?? '';
@@ -476,13 +510,16 @@ class AppState {
     this.quiet = quiet;
     this.setDb(db);
     await this.loadServerDb();
+    // Не мешаем запуску: остальные серверы — чуть позже
+    setTimeout(() => void this.warmServers(!quiet && !!this.settings?.firstRunDone), 4000);
     if (this.ready && this.view.kind === 'home' && !this.center) this.open(this.mainDocId());
     backend.on('overlay-shown', () => focusSearch());
     // Сервер выбрали в другом окне программы (меню в игре или большое окно) — переключиться и здесь
     window.addEventListener('storage', (e) => {
       if (e.key === SERVER_KEY && e.newValue && e.newValue !== this.server && serverById(e.newValue)) this.setServer(e.newValue);
       // Основное окно скачало базу сервера — перечитать (меню в игре)
-      if (e.key === 'nova.serverDb' && e.newValue?.startsWith(`${serverDb(this.server)}@`)) void this.loadServerDb().then(() => { this.serverLoading = false; });
+      const sub = e.key === 'nova.serverDb' ? e.newValue?.split('@')[0] : undefined;
+      if (sub && SPLIT_SERVERS.includes(sub)) void this.loadServerDb(sub);
     });
     if (!quiet) backend.on('check-updates', () => this.analyze(true));
     backend.on('settings-changed', (s) => { this.settings = s as Settings; if (this.settings?.editorHotkey) this.editorKey = this.settings.editorHotkey; });
@@ -575,7 +612,8 @@ class AppState {
       }
       // База выбранного сервера (Mirage, New Era) — отдельно
       this.checking = false;
-      await this.syncServerDb(manual);
+      await this.syncServerDb(serverDb(this.server), manual);
+      if (this.extras.size) void this.warmServers(true);
     } catch (e) {
       if (manual) this.notify(String(e), 'error');
     } finally {

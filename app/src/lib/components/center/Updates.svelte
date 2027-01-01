@@ -50,8 +50,15 @@
   });
   const total = $derived(docs.reduce((a, d) => a + d.n, 0));
   // Карточек может быть больше тысячи (первое появление законов) — показываем частями
-  let limit = $state(60);
-  $effect(() => { void docFilter; void past; limit = 60; });
+  // Сначала — то, что видно на экране, остальное в следующих кадрах: вкладка открывается без заминки
+  let limit = $state(10);
+  $effect(() => {
+    void docFilter; void past; limit = 10;
+    let r = 0;
+    const more = () => { limit = Math.min(60, limit + 10); if (limit < 60) r = requestAnimationFrame(more); };
+    r = requestAnimationFrame(more);
+    return () => cancelAnimationFrame(r);
+  });
   const shownAll = $derived(days.map((d) => ({ ...d, items: d.items.filter((it) => !docFilter || it.docId === docFilter) })).filter((d) => d.items.length));
   const shownCount = $derived(shownAll.reduce((a, d) => a + d.items.length, 0));
   const shown = $derived.by(() => {
@@ -150,7 +157,7 @@
             </article>
           {/each}
         {/each}
-        {#if shownCount > limit}<button class="c-ghost more" onclick={() => (limit += 60)}>Показать ещё ({shownCount - limit})</button>{/if}
+        {#if shownCount > limit && limit >= 60}<button class="c-ghost more" onclick={() => (limit += 60)}>Показать ещё ({shownCount - limit})</button>{/if}
       {/if}
     </div>
   </div>

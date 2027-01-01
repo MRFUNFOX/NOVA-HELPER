@@ -45,7 +45,7 @@ export const priceText = (p: Row | null | undefined) => {
 };
 
 class Catalog {
-  data = $state<WikiCatalog | null>(null);
+  data = $state.raw<WikiCatalog | null>(null);
   #loaded = false;
 
   /** Загрузить с диска (после того как вики проверила обновления) */

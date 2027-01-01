@@ -10,6 +10,6 @@ export const ms = (n: number) => (reduced ? 0 : n);
 export const ease = cubicOut;
 
 /** Появление экрана: короткий подъём на 8px */
-export const enter = { y: 8, duration: ms(220), easing: cubicOut };
+export const enter = { y: 8, duration: ms(150), easing: cubicOut };
 /** Раскрытие/сворачивание блоков */
-export const fold = { duration: ms(220), easing: cubicOut };
+export const fold = { duration: ms(150), easing: cubicOut };
