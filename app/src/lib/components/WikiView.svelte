@@ -12,8 +12,10 @@
   import WikiChanges from './wiki/WikiChanges.svelte';
 
   import housesArt from '../../assets/houses.webp';
+  import zonesArt from '../../assets/zones.webp';
   import { isNew } from '../newmark.svelte';
   import HousesView from './HousesView.svelte';
+  import ZonesView from './ZonesView.svelte';
 
   let { id = $bindable('') }: { id?: string } = $props();
 
@@ -27,11 +29,11 @@
   // Адрес внутри вики, как на сайте: «jobs/lesorub» — статья, «items», «items/10», «vehicles/1»,
   // «catalog/armor», «catalog/armor/1270», «changelog» — справочник
   const parts = $derived(id.split('/'));
-  const ref = $derived(['items', 'vehicles', 'catalog', 'changelog', 'houses'].includes(parts[0] ?? '') ? parts : null);
+  const ref = $derived(['items', 'vehicles', 'catalog', 'changelog', 'houses', 'zones'].includes(parts[0] ?? '') ? parts : null);
   /** Список справочника: items | vehicles | вид каталога; пусто — не список */
-  const listKind = $derived(!ref ? '' : ref[0] === 'catalog' ? (ref.length === 2 ? ref[1]! : '') : ref[0] !== 'changelog' && ref[0] !== 'houses' && ref.length === 1 ? ref[0]! : '');
+  const listKind = $derived(!ref ? '' : ref[0] === 'catalog' ? (ref.length === 2 ? ref[1]! : '') : ref[0] !== 'changelog' && ref[0] !== 'houses' && ref[0] !== 'zones' && ref.length === 1 ? ref[0]! : '');
   const entry = $derived(!!ref && ((ref[0] === 'catalog' && ref.length === 3) || ((ref[0] === 'items' || ref[0] === 'vehicles') && ref.length === 2)));
-  const refTitle = (k: string) => (k === 'items' ? 'Предметы' : k === 'vehicles' ? 'Транспорт' : k === 'houses' ? 'Недвижимость' : k === 'changelog' ? 'Изменения' : catalog.data?.catalogs[k]?.name ?? 'Справочник');
+  const refTitle = (k: string) => (k === 'items' ? 'Предметы' : k === 'vehicles' ? 'Транспорт' : k === 'houses' ? 'Недвижимость' : k === 'zones' ? 'Карта зон' : k === 'changelog' ? 'Изменения' : catalog.data?.catalogs[k]?.name ?? 'Справочник');
   const refName = $derived.by(() => {
     if (!ref || !entry) return '';
     if (ref[0] === 'items') return catalog.item(Number(ref[1]))?.n ?? '';
@@ -220,7 +222,7 @@
       </label>
   </header>
 
-  {#if ref?.[0] === 'houses' && !searching}<HousesView />{:else}
+  {#if ref?.[0] === 'houses' && !searching}<HousesView />{:else if ref?.[0] === 'zones' && !searching}<ZonesView />{:else}
   <div class="scroll" bind:this={scroller}>
     {#if !wiki.db}
       <div class="state">
@@ -254,6 +256,13 @@
                 <span class="chip" class:more={isNew('houses')}>{isNew('houses') ? 'NEW' : 'Каталог'}</span>
                 <img class="rt-art own" src={housesArt} alt="" decoding="async" />
                 <span class="rt-b"><b>Недвижимость</b><small>Дома и квартиры</small></span>
+                {@render arrow()}
+              </button>
+              <button class="rt" onclick={() => go('zones')}>
+                <img class="rt-bg" src={TILE_BG} alt="" loading="lazy" decoding="async" />
+                <span class="chip more">NEW</span>
+                <img class="rt-art zn" src={zonesArt} alt="" decoding="async" />
+                <span class="rt-b"><b>Карта зон</b><small>Зелёные и красные</small></span>
                 {@render arrow()}
               </button>
           </div>
@@ -537,4 +546,5 @@
 
   button:focus-visible { outline: 2px solid var(--w-y); outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } .chev, .cov img, .pill, .tabs button { transition: none; } }
+  .rt-art.zn { height: 48%; top: 12px; right: 16px; }
 </style>
