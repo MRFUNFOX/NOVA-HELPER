@@ -19,6 +19,15 @@ export function withKey(text: string, hotkey: string | undefined): string {
 
 export const APP_CHANGELOG: AppRelease[] = [
   {
+    version: '0.9.75',
+    date: '2027-01-01',
+    test: true,
+    items: [
+      'Законы трёх серверов: New Era, Mirage и Horizon. При первом входе в «Законы» хелпер спросит ваш сервер, дальше он меняется одним нажатием — в «Законах», в меню в игре и в Настройках',
+      'Закреплённые поверх игры законы остаются на месте, если сменить сервер',
+    ],
+  },
+  {
     version: '0.9.74',
     date: '2027-01-01',
     items: [
