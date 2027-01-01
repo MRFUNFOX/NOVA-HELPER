@@ -25,6 +25,6 @@
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   /* Узкая колонка в меню в игре: три поровну */
   .small { display: flex; border-radius: 10px; padding: 3px; gap: 3px; }
-  .small button { flex: 1 1 auto; height: 30px; padding: 0 7px; gap: 6px; font-size: 12px; border-radius: 7px; }
-  .small img { width: 15px; height: 15px; }
+  .small button { flex: 1 1 auto; min-width: 0; height: 30px; padding: 0 4px; gap: 5px; font-size: 11.5px; border-radius: 7px; }
+  .small img { width: 14px; height: 14px; }
 </style>

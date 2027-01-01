@@ -28,7 +28,9 @@ export function buildDocument(pages: ThreadPage[], meta: DocMeta, now: Date): Bu
   const main = posts[0];
   if (!main) throw new Error(`Тема ${meta.threadId}: нет сообщений`);
   // New Era помечает действующие редакции словом «NEW» в начале названия темы — игроку оно не нужно
-  const title = (pages[0]?.title || meta.listTitle).replace(/^\s*NEW\s+/, '').trim();
+  const title = (pages[0]?.title || meta.listTitle).replace(/^\s*NEW\s+/, '').trim()
+    // «Уголовный кодекс штата San Andreas» — у Mirage всё название в кавычках
+    .replace(/^«([^«»]+)»$/, '$1');
   const docId = meta.scope === 'project' ? `project/${meta.threadId}` : `server/${meta.serverId}/${meta.threadId}`;
 
   const children = parseStructure(htmlToLines(main.bodyHtml), { docId, title });

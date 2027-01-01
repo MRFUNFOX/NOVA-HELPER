@@ -255,7 +255,8 @@ class AppState {
   private mergeDb() {
     const x = this.extra;
     this.all = x?.docs.length
-      ? { ...this.base, docs: [...this.base.docs, ...x.docs], changelogs: [...this.base.changelogs, ...x.changelogs].sort((a, b) => b.dbVersion.localeCompare(a.dbVersion)) }
+      ? { ...this.base, docs: [...this.base.docs, ...x.docs], // Первая публикация базы сервера — «все документы новые» — для игрока не новость
+        changelogs: [...this.base.changelogs, ...x.changelogs.filter((c) => !c.servers.added.length)].sort((a, b) => b.dbVersion.localeCompare(a.dbVersion)) }
       : this.base;
     this.applyServer();
     // В Центре «home» — это его главная страница, оттуда не уводим; ждём законы на пустом экране раздела (docId '')
