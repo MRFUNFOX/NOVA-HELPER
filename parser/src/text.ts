@@ -103,7 +103,9 @@ export function htmlToLines(html: string, baseUrl = 'https://forum.nova-rp.com')
       const h = Number(el.attribs.height) || undefined;
       if (isDecorativeImage(w, h)) return;
       const src = el.attribs['data-src'] || el.attribs.src;
-      if (src) acc.images.push({ src: new URL(src, baseUrl).href, alt: el.attribs.alt, width: w, height: h });
+      // Кривой адрес картинки в теме — пропускаем картинку, а не весь закон (New Era, январь 2027)
+      const url = src && URL.canParse(src, baseUrl) ? new URL(src, baseUrl).href : '';
+      if (url) acc.images.push({ src: url, alt: el.attribs.alt, width: w, height: h });
       return;
     }
 

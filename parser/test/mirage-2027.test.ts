@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseStructure } from '../src/structure.js';
-import type { Line } from '../src/text.js';
+import { htmlToLines, type Line } from '../src/text.js';
 
 // Кодексы Mirage с декабря 2026: пометки и наказание — отдельными строками, после «Наказание» точка, а не двоеточие
 const L = (text: string): Line => ({ text, emphasized: false, images: [] }) as unknown as Line;
@@ -28,5 +28,15 @@ describe('новый формат Mirage', () => {
     expect(a!.wanted).toBeUndefined();
     expect(b!.punishments.map((p) => p.raw)).toEqual(['4 года лишения свободы']);
     expect(b!.text).toBe('Умышленное причинение тяжкого вреда здоровью.\n— и ещё одна строка списка');
+  });
+});
+
+describe('кривые данные на форуме', () => {
+  it('картинка с неверным адресом не роняет тему', () => {
+    const lines = htmlToLines('<div>Статья 1. Охота<br><img src="https://"><br>Текст</div>');
+    expect(lines.map((l) => l.text).filter(Boolean)).toEqual(['Статья 1. Охота', 'Текст']);
+  });
+  it('«Наказание Штраф от…» без точки', () => {
+    expect(parse('9.1 Отсутствие страховки.', 'Наказание Штраф от $10.000 до $20.000.')[0]!.punishments[0]!.kinds).toEqual(['fine']);
   });
 });
