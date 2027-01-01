@@ -1,7 +1,8 @@
 name: База правил NOVA RP
 
-# Каждые 3 часа собирает правила проекта и законы сервера Horizon с forum.nova-rp.com
-# и публикует базу в ветку `data`. Программа NOVA HELPER скачивает её оттуда.
+# Каждые 3 часа собирает правила проекта и законы серверов с forum.nova-rp.com и публикует в ветку `data`:
+# основная база (правила проекта + Horizon) — в корне, Mirage и New Era — отдельно, в servers/<id>/.
+# Программа NOVA HELPER скачивает основную базу и базу выбранного сервера.
 on:
   schedule:
     - cron: '17 */3 * * *'
@@ -101,8 +102,10 @@ jobs:
       - name: Сброс кэша CDN для манифеста
         if: ${{ !inputs.dry_run && steps.scrape.outputs.changed == 'true' }}
         run: |
-          for f in manifest.signed.json manifest.json manifest.sig status.json changelog/index.json; do
-            curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@data/$f" >/dev/null || true
+          for p in "" servers/mirage/ servers/new-era/; do
+            for f in manifest.signed.json manifest.json manifest.sig status.json changelog/index.json; do
+              curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@data/$p$f" >/dev/null || true
+            done
           done
 
       - name: Уведомление о расхождениях на форуме

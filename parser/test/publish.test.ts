@@ -3,7 +3,7 @@ import { createHash, createPublicKey, generateKeyPairSync, verify } from 'node:c
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { publish, type Changelog, type Manifest } from '../src/publish.js';
+import { publish, publishSplit, type Changelog, type Manifest } from '../src/publish.js';
 import { nodeHash } from '../src/structure.js';
 import { documentHash } from '../src/document.js';
 import type { RuleDocument, RuleNode, ServerInfo } from '../src/types.js';
@@ -214,5 +214,41 @@ describe('целостность опубликованной базы', () => {
       expect(createHash('sha256').update(data).digest('hex')).toBe(d.sha256);
       expect(data.length).toBe(d.size);
     }
+  });
+});
+
+describe('отдельные базы серверов (04.12.2026)', () => {
+  const split = (dir: string, docs: RuleDocument[], servers: ServerInfo[], prev?: string) => publishSplit({
+    outDir: dir, now: new Date(prev ?? '2026-12-04T12:00:00Z'), servers, docs, failedDocIds: [], warnings: [],
+    discovered: docs.map((d) => ({ serverId: d.serverId })), splitServers: ['mirage', 'new-era'],
+  });
+  const project = doc('project/1', many(12));
+  const horizon = doc('server/horizon/2', many(12, 'УК Horizon'), 'horizon');
+  const mirage = doc('server/mirage/3', many(12, 'УК Mirage'), 'mirage');
+  const newEra = doc('server/new-era/4', many(12, 'УК New Era'), 'new-era');
+  const servers = [S('horizon'), S('mirage'), S('new-era')];
+
+  it('основная база — правила и Horizon; Mirage и New Era — каждый в своей папке', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nova-'));
+    const r = split(dir, [project, horizon, mirage, newEra], servers);
+    expect(r.changed).toBe(true);
+    const ids = (p: string) => read<Manifest>(dir, p).documents.map((d) => d.id).sort();
+    expect(ids('manifest.json')).toEqual(['project/1', 'server/horizon/2']);
+    expect(read<Manifest>(dir, 'manifest.json').servers.map((s) => s.id)).toEqual(['horizon']);
+    expect(ids('servers/mirage/manifest.json')).toEqual(['server/mirage/3']);
+    expect(ids('servers/new-era/manifest.json')).toEqual(['server/new-era/4']);
+    // Файлы документов лежат рядом со своим манифестом
+    const m = read<Manifest>(dir, 'servers/mirage/manifest.json');
+    expect(readdirSync(join(dir, 'servers/mirage/docs'))).toEqual([m.documents[0]!.path.replace('docs/', '')]);
+  });
+
+  it('основная база не меняется, если изменились только законы Mirage', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nova-'));
+    split(dir, [project, horizon, mirage, newEra], servers);
+    const before = readFileSync(join(dir, 'manifest.json'), 'utf8');
+    const mirage2 = doc('server/mirage/3', [...many(11, 'УК Mirage'), ['1.12', 'Новая редакция']], 'mirage');
+    const r = split(dir, [project, horizon, mirage2, newEra], servers, '2026-12-04T15:00:00Z');
+    expect(r.changed).toBe(true);
+    expect(readFileSync(join(dir, 'manifest.json'), 'utf8')).toBe(before);
   });
 });
