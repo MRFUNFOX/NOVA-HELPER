@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "dbVersion": "2027.01.01-2341",
- "generatedAt": "2027-01-01T23:41:16.119Z",
+ "dbVersion": "2027.01.02-0621",
+ "generatedAt": "2027-01-02T06:21:33.161Z",
  "minAppVersion": "0.1.0",
  "parserVersion": 3,
  "servers": [
@@ -214,9 +214,9 @@
    "serverId": "mirage",
    "category": "Законодательная база",
    "sourceUrl": "https://forum.nova-rp.com/threads/414305/",
-   "sha256": "31eed3173cd65ee455a44cdbb66a452e8252634b376de3d548ca84a6bb29e751",
+   "sha256": "03b511a79a8142efe0c59a9061ccefc044542ad3dc196cd6a6cac611e4de97dc",
    "size": 91516,
-   "path": "docs/server_mirage_414305.f865c5d13d1f.json",
+   "path": "docs/server_mirage_414305.d3bd3b7ad0e1.json",
    "stats": {
     "nodes": 127,
     "punishments": 0,
@@ -464,5 +464,5 @@
    }
   }
  ],
- "changelog": "changelog/2027.01.01-2341.json"
+ "changelog": "changelog/2027.01.02-0621.json"
 }
